@@ -1,0 +1,14 @@
+package com.qtutils.client.features.util;
+
+/** Something that wants to read incoming chat messages. */
+public interface ChatObserver {
+
+    /**
+     * Called for each chat message.
+     *
+     * @param text   the message without formatting
+     * @param now    the current time in milliseconds
+     * @param hidden {@code true} if another mod cancelled the message before it reached the screen
+     */
+    void onChat(String text, long now, boolean hidden);
+}

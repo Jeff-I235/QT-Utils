@@ -1,0 +1,58 @@
+# QTUtils
+
+A Fabric utility mod for Hypixel SkyBlock on Minecraft 26.2.
+
+## Features
+
+**Zealot Tracker.** Counts your Zealot kills in the Dragon's Nest and the Zealot Bruiser Hideout and
+shows them in a small HUD: total and lobby kills, kills per hour, kills since the last Special
+Zealot and active time. The HUD can be moved and scaled in the settings, and the count carries on
+after you close and reopen the game. The count is checked against the
+in-game Bestiary and aims to be within 2 kills per 1,000.
+
+The tracker is passive. It only reads what your client already shows (action bar, chat, sidebar,
+tab list, sounds, name tags and menus you open) and draws a HUD. It never sends packets, clicks or
+opens menus for you.
+
+A few values can only be read from a menu, such as your Bestiary coin bonus. When one is missing,
+the mod asks once in chat with a green button that runs the command for that menu, and a red
+button to stop asking. Pet bonuses (Grandma Wolf, Enderman) and the skill XP boost are picked up
+on their own from your Pets menu and chat; there is nothing to set by hand.
+
+**Dad Joke Responder.** Highlights "I'm <word>" in chat; click it to reply "Hi <word>", then
+"I'm <your name>".
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/qt` or `/qtutils` | Open the settings |
+| `/qt help` | List every command |
+| `/qt resetprompts` | Show the tips you chose not to see again |
+| `/qt debug` | Turn debug mode on or off (extra commands and HUD lines) |
+| `/qtzealot reset` | Start a new Zealot Tracker session at 0 kills |
+| `/qtzealot eventxp <percent>` | Set the skill XP boost by hand |
+| `/qtzealot record` | Start or stop a recording for bug reports (debug mode) |
+| `/qtzealot debug` | Show what the Zealot Tracker has read so far (debug mode) |
+
+## Getting the best count
+
+The mod tells you in chat when it needs something, with a green button that opens the right menu
+and the next item to click outlined in green. A red button stops that prompt for good (`/qt
+resetprompts` brings them back).
+
+- Turn on a tab list widget that shows Combat Wisdom (`/tablist`, Widgets in The End).
+- Open `/be` and The End page once, `/pets` once, and every page of `/ab` once. The mod remembers
+  what it read between sessions.
+- Optional: turn on the Special Zealot pity widget in the same menu. The tracker compares its count
+  with the widget and fixes missed or extra kills within about a minute (setting: Correct with Pity
+  Widget).
+
+## Installing
+
+Requires Fabric Loader 0.20.1 or newer, Fabric API and Java 25. Put the jar in your `mods` folder.
+
+## Building
+
+Run `gradlew build`. The jar is written to `build/libs`. The Zealot Tracker's counting can be
+tested without the game: see `harness/README.md`.

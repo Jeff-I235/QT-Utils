@@ -1,0 +1,38 @@
+{
+	"schemaVersion": 1,
+	"id": "qtutils",
+	"version": "${version}",
+	"name": "QTUtils",
+	"description": "Hypixel SkyBlock utilities. A passive Zealot kill tracker that matches your Bestiary, and more. Open the settings with /qt.",
+	"authors": [
+		"Me!"
+	],
+	"contact": {
+		"homepage": "https://modrinth.com/mod/qtutils",
+		"sources": "https://github.com/OWNER/qtutils"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/qtutils/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.qtutils.QTUtils"
+		],
+		"client": [
+			"com.qtutils.client.QTUtilsClient"
+		]
+	},
+	"mixins": [
+		"qtutils.mixins.json",
+		{
+			"config": "qtutils.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

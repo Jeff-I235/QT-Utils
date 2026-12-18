@@ -1,0 +1,218 @@
+package com.qtutils.client;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.qtutils.client.chat.QtChat;
+import com.qtutils.client.config.ConfigManager;
+import com.qtutils.client.config.DebugMode;
+import com.qtutils.client.featuremanager.core.Feature;
+import com.qtutils.client.featuremanager.core.FeatureManager;
+import com.qtutils.client.features.chat.DadJokeFeature;
+import com.qtutils.client.features.skyblock.ZealotTrackerFeature;
+import com.qtutils.client.gui.QTUtilsConfigScreen;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+import java.util.Map;
+
+public class QTUtilsClient implements ClientModInitializer {
+
+    public static final FeatureManager FEATURES = new FeatureManager();
+
+    //Id of the one-time welcome tip, saved with the dismissed prompts
+    private static final String WELCOME_TIP = "welcome";
+    //Ticks in a world before the welcome tip, so it lands after the join messages (20 ticks = 1 s)
+    private static final int WELCOME_DELAY_TICKS = 100;
+
+    private int worldTicks;
+
+    /**
+     * Initializes all client-side features, loads persisted settings, and registers Fabric event observers.
+     */
+    @Override
+    public void onInitializeClient() {
+        DadJokeFeature dadJokeFeature = new DadJokeFeature();
+        FEATURES.register(dadJokeFeature);
+
+        ZealotTrackerFeature zealotTrackerFeature = new ZealotTrackerFeature();
+        FEATURES.register(zealotTrackerFeature);
+
+        ConfigManager.load(FEATURES);
+
+        ClientReceiveMessageEvents.MODIFY_GAME.register(this::handleGameMessage);
+        ClientTickEvents.END_CLIENT_TICK.register(FEATURES::dispatchClientTick);
+        ClientTickEvents.END_CLIENT_TICK.register(this::showWelcomeTip);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> FEATURES.dispatchShutdown());
+
+        Identifier hudId = Identifier.fromNamespaceAndPath("qtutils", "hud");
+        HudElement hudElement = (graphics, tickCounter) -> {
+            float partialTick = tickCounter.getGameTimeDeltaPartialTick(true);
+            FEATURES.dispatchRenderHud(graphics, partialTick);
+        };
+        HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS, hudId, hudElement);
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            registerMainCommand(dispatcher, "qtutils");
+            registerMainCommand(dispatcher, "qt");
+            FEATURES.registerAllCommands(dispatcher);
+        });
+    }
+
+    /**
+     * Shows a one-time tip a few seconds after the player first enters a world with the mod, so a
+     * new player learns where the settings are.
+     *
+     * @param client the client
+     */
+    private void showWelcomeTip(Minecraft client) {
+        if (client.player == null || client.level == null) {
+            worldTicks = 0;
+            return;
+        }
+        if (++worldTicks != WELCOME_DELAY_TICKS) return;
+        boolean shown = QtChat.tipOnce(WELCOME_TIP,
+                "QTUtils is on. Open the settings with /qt, and see every command with /qt help.",
+                "Open /qt", "/qt", "Open the QTUtils settings");
+        if (shown) ConfigManager.save(FEATURES);
+    }
+
+    /**
+     * Registers a main command: on its own it opens the settings screen; {@code help} lists every
+     * command, {@code dontask <id>} hides a prompt for good, and {@code resetprompts} brings hidden
+     * prompts back. {@code /qt} and {@code /qtutils} are the same command.
+     *
+     * @param dispatcher the client command dispatcher
+     * @param name       the command name, without the slash
+     */
+    private void registerMainCommand(CommandDispatcher<FabricClientCommandSource> dispatcher, String name) {
+        LiteralArgumentBuilder<FabricClientCommandSource> help = ClientCommands.literal("help");
+        help.executes(this::showHelp);
+
+        RequiredArgumentBuilder<FabricClientCommandSource, String> promptId =
+                ClientCommands.argument("id", StringArgumentType.word());
+        promptId.executes(this::dismissPrompt);
+        LiteralArgumentBuilder<FabricClientCommandSource> dontAsk = ClientCommands.literal("dontask");
+        dontAsk.then(promptId);
+
+        LiteralArgumentBuilder<FabricClientCommandSource> resetPrompts = ClientCommands.literal("resetprompts");
+        resetPrompts.executes(this::resetPrompts);
+
+        LiteralArgumentBuilder<FabricClientCommandSource> debug = ClientCommands.literal("debug");
+        debug.executes(this::toggleDebug);
+
+        LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal(name);
+        root.executes(this::openConfigScreen);
+        root.then(help);
+        root.then(debug);
+        root.then(dontAsk);
+        root.then(resetPrompts);
+        dispatcher.register(root);
+    }
+
+    /**
+     * Lists every QTUtils command with what it does.
+     *
+     * @param context the command context
+     * @return {@code 1}
+     */
+    private int showHelp(CommandContext<FabricClientCommandSource> context) {
+        QtChat.info("QTUtils commands (click one to put it in the chat box):");
+        QtChat.commandHelp("/qt", "Open the QTUtils settings (same as /qtutils)");
+        QtChat.commandHelp("/qt help", "Show this list");
+        QtChat.commandHelp("/qt resetprompts", "Show the tips you chose not to see again");
+        QtChat.commandHelp("/qt debug", "Turn debug mode " + (DebugMode.isEnabled() ? "off" : "on")
+                + " (extra commands and HUD lines)");
+        for (Feature feature : FEATURES.getFeatures()) {
+            for (Map.Entry<String, String> entry : feature.getCommandHelp().entrySet()) {
+                QtChat.commandHelp(entry.getKey(), entry.getValue());
+            }
+        }
+        return 1;
+    }
+
+    /**
+     * Turns the global debug mode on or off.
+     *
+     * @param context the command context
+     * @return {@code 1}
+     */
+    private int toggleDebug(CommandContext<FabricClientCommandSource> context) {
+        DebugMode.setEnabled(!DebugMode.isEnabled());
+        ConfigManager.save(FEATURES);
+        if (DebugMode.isEnabled()) {
+            QtChat.info("Debug mode on. Debug commands and extra HUD lines are shown; see /qt help.");
+        } else {
+            QtChat.info("Debug mode off.");
+        }
+        return 1;
+    }
+
+    /**
+     * Hides a prompt for good. Run by the prompt's red button.
+     *
+     * @param context the command context, with the prompt id
+     * @return {@code 1}
+     */
+    private int dismissPrompt(CommandContext<FabricClientCommandSource> context) {
+        String id = StringArgumentType.getString(context, "id");
+        QtChat.dismiss(id);
+        ConfigManager.save(FEATURES);
+        QtChat.info("Got it, that tip won't show again. Use /qt resetprompts to bring tips back.");
+        return 1;
+    }
+
+    /**
+     * Brings back every prompt the player hid.
+     *
+     * @param context the command context
+     * @return {@code 1}
+     */
+    private int resetPrompts(CommandContext<FabricClientCommandSource> context) {
+        QtChat.restorePrompts();
+        ConfigManager.save(FEATURES);
+        QtChat.info("Tips you hid will show again when they apply.");
+        return 1;
+    }
+
+    /**
+     * Routes incoming game messages to either Action Bar handlers or regular chat modifiers.
+     *
+     * @param message the incoming chat or Action Bar component
+     * @param overlay {@code true} if the message is an Action Bar overlay, otherwise {@code false}
+     * @return the resulting chat component after active feature modifications
+     */
+    private Component handleGameMessage(Component message, boolean overlay) {
+        if (overlay) {
+            FEATURES.dispatchActionBarMessage(message);
+            return message;
+        }
+        return FEATURES.dispatchModifyGameMessage(message);
+    }
+
+    /**
+     * Schedules the main QTUtils configuration screen to open on the next client tick.
+     *
+     * @param context the active command execution context
+     * @return {@code 1} indicating successful command execution
+     */
+    private int openConfigScreen(CommandContext<FabricClientCommandSource> context) {
+        Minecraft client = Minecraft.getInstance();
+        QTUtilsConfigScreen configScreen = new QTUtilsConfigScreen(null);
+        client.execute(() -> client.setScreenAndShow(configScreen));
+        return 1;
+    }
+}
