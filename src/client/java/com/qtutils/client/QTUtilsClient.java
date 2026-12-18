@@ -10,6 +10,7 @@ import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
+import com.qtutils.client.features.chat.ChatHistoryFeature;
 import com.qtutils.client.features.chat.DadJokeFeature;
 import com.qtutils.client.features.skyblock.ZealotTrackerFeature;
 import com.qtutils.client.gui.QTUtilsConfigScreen;
@@ -47,6 +48,9 @@ public class QTUtilsClient implements ClientModInitializer {
     public void onInitializeClient() {
         DadJokeFeature dadJokeFeature = new DadJokeFeature();
         FEATURES.register(dadJokeFeature);
+
+        ChatHistoryFeature chatHistoryFeature = new ChatHistoryFeature();
+        FEATURES.register(chatHistoryFeature);
 
         ZealotTrackerFeature zealotTrackerFeature = new ZealotTrackerFeature();
         FEATURES.register(zealotTrackerFeature);

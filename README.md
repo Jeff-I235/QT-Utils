@@ -19,6 +19,13 @@ the mod asks once in chat with a green button that runs the command for that men
 button to stop asking. Pet bonuses (Grandma Wolf, Enderman) and the skill XP boost are picked up
 on their own from your Pets menu and chat; there is nothing to set by hand.
 
+**Chat History.** Keeps your last 5,000 chat lines on screen instead of Minecraft's 100, and puts
+them back when you rejoin the same server, with their colors and hover text. The messages and commands you
+typed come back in the up-arrow history, in order. Everything is saved on your computer only, per server, in
+`qtutils-chat` in the game folder, compressed once a day. Messages another mod hid are saved too
+but never shown again. `/qtchat clear` deletes it all. Singleplayer worlds are not saved, and
+commands that carry a password, such as `/login`, are never saved.
+
 **Dad Joke Responder.** Highlights "I'm <word>" in chat; click it to reply "Hi <word>", then
 "I'm <your name>".
 
@@ -30,6 +37,7 @@ on their own from your Pets menu and chat; there is nothing to set by hand.
 | `/qt help` | List every command |
 | `/qt resetprompts` | Show the tips you chose not to see again |
 | `/qt debug` | Turn debug mode on or off (extra commands and HUD lines) |
+| `/qtchat clear` | Delete the saved chat history of every server |
 | `/qtzealot reset` | Start a new Zealot Tracker session at 0 kills |
 | `/qtzealot eventxp <percent>` | Set the skill XP boost by hand |
 | `/qtzealot record` | Start or stop a recording for bug reports (debug mode) |

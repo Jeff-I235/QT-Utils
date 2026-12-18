@@ -3,7 +3,9 @@
 	"package": "com.qtutils.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"ClientPacketListenerMixin"
+		"ClientPacketListenerMixin",
+		"ChatComponentAccessor",
+		"ChatComponentMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
