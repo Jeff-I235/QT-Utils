@@ -19,6 +19,8 @@ public final class GuiModelTest {
         scroll();
         search();
         slider();
+        hud();
+        konami();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -247,5 +249,104 @@ public final class GuiModelTest {
         check(SliderMath.parse("99999999999") == null, "too long is refused");
         check(SliderMath.parse("2147483648") == null, "overflow is refused");
         check(SliderMath.parse(null) == null, "null is refused");
+    }
+
+    private static void hud() {
+        HudLayout layout = HudLayout.create();
+        layout.register("zealot", 0.02, 0.03);
+        layout.register("zealot", 0.9, 0.9);
+        HudLayout.Placement start = layout.get("zealot");
+        check(start.x() == 0.02 && start.y() == 0.03 && start.scale() == 100, "a registered element starts at its default");
+        check(layout.isRegistered("zealot") && !layout.isRegistered("nope"), "registered ids are known");
+        check(layout.isDefault("zealot") && layout.saved().isEmpty(), "defaults save nothing");
+        check(layout.get("nope").x() == 0 && layout.get("nope").scale() == 100, "an unknown id gives a harmless placement");
+
+        layout.set("nope", new HudLayout.Placement(0.5, 0.5, 100));
+        check(!layout.isRegistered("nope") && layout.saved().isEmpty(), "an unknown id is not stored");
+        layout.set("zealot", new HudLayout.Placement(0.5, 0.25, 150));
+        check(layout.get("zealot").x() == 0.5 && layout.get("zealot").scale() == 150, "set stores the placement");
+        check(!layout.isDefault("zealot") && layout.saved().size() == 1, "a changed element is saved");
+        layout.set("zealot", new HudLayout.Placement(2, -1, 999));
+        check(layout.get("zealot").x() == 1.0 && layout.get("zealot").y() == 0.0 && layout.get("zealot").scale() == 300, "set keeps values valid");
+        layout.set("zealot", new HudLayout.Placement(Double.NaN, 0.5, 100));
+        check(layout.get("zealot").x() == 0.0, "NaN becomes zero");
+        layout.reset("zealot");
+        check(layout.isDefault("zealot"), "reset returns to the default");
+        layout.set("zealot", new HudLayout.Placement(0.5, 0.5, 200));
+        layout.resetAll();
+        check(layout.isDefault("zealot") && layout.saved().isEmpty(), "reset all returns every element");
+
+        layout.load("zealot", 0.4, 0.6, 120);
+        check(layout.get("zealot").x() == 0.4 && layout.get("zealot").y() == 0.6 && layout.get("zealot").scale() == 120, "load restores a saved element");
+        layout.load("zealot", Double.NaN, Double.POSITIVE_INFINITY, 7);
+        check(layout.get("zealot").x() == 0.02 && layout.get("zealot").y() == 0.03 && layout.get("zealot").scale() == 20, "bad saved numbers fall back");
+        layout.load("ghost", 0.4, 0.6, 120);
+        check(!layout.isRegistered("ghost"), "a saved id nobody registered is ignored");
+
+        check(HudLayout.clampScale(100) == 100 && HudLayout.clampScale(103) == 105 && HudLayout.clampScale(102) == 100, "scale snaps to the step");
+        check(HudLayout.clampScale(10) == 20 && HudLayout.clampScale(9000) == 300, "scale is kept in range");
+        check(HudLayout.clampScale(20) == 20 && HudLayout.clampScale(25) == 25, "20 percent is allowed");
+        check(HudLayout.stepScale(100, 1) == 105 && HudLayout.stepScale(100, -3) == 95, "a scroll steps the scale");
+        check(HudLayout.stepScale(300, 1) == 300 && HudLayout.stepScale(20, -1) == 20 && HudLayout.stepScale(25, -1) == 20, "stepping stops at the ends");
+        check(HudLayout.stepScale(100, 0) == 100, "no scroll no change");
+
+        HudLayout.Placement mid = new HudLayout.Placement(0.5, 0.5, 100);
+        Rect box = HudLayout.bounds(mid, 400, 200, 80, 40);
+        check(box.x() == 200 && box.y() == 100 && box.w() == 80 && box.h() == 40, "bounds at 100%");
+        Rect big = HudLayout.bounds(new HudLayout.Placement(0.5, 0.5, 200), 400, 200, 80, 40);
+        check(big.w() == 160 && big.h() == 80, "bounds grow with the scale");
+        Rect odd = HudLayout.bounds(new HudLayout.Placement(0, 0, 150), 400, 200, 81, 41);
+        check(odd.w() == 122 && odd.h() == 62, "scaled size rounds up so the whole box is inside");
+        Rect right = HudLayout.bounds(new HudLayout.Placement(1.0, 1.0, 100), 400, 200, 80, 40);
+        check(right.x() == 320 && right.y() == 160, "an element at the far corner stays on screen");
+        Rect tiny = HudLayout.bounds(mid, 50, 20, 80, 40);
+        check(tiny.x() == 0 && tiny.y() == 0, "an element bigger than the screen sits at the corner");
+        check(HudLayout.bounds(mid, 0, 0, 80, 40).x() == 0, "a zero-size screen does not break");
+
+        HudLayout.Placement moved = HudLayout.placeAt(mid, 100, 50, 400, 200, 80, 40);
+        check(moved.x() == 0.25 && moved.y() == 0.25 && moved.scale() == 100, "placeAt converts pixels to shares");
+        HudLayout.Placement pushed = HudLayout.placeAt(mid, -30, 999, 400, 200, 80, 40);
+        Rect pushedBox = HudLayout.bounds(pushed, 400, 200, 80, 40);
+        check(pushedBox.x() == 0 && pushedBox.y() == 160, "placeAt keeps the element on screen");
+        HudLayout.Placement back = HudLayout.placeAt(mid, 137, 61, 427, 240, 80, 40);
+        Rect backBox = HudLayout.bounds(back, 427, 240, 80, 40);
+        check(backBox.x() == 137 && backBox.y() == 61, "a position survives the round trip to a share");
+        Rect otherSize = HudLayout.bounds(back, 854, 480, 80, 40);
+        check(Math.abs(otherSize.x() - 274) <= 1 && Math.abs(otherSize.y() - 122) <= 1, "the same share lands proportionally on another screen");
+
+        HudLayout.Placement grown = HudLayout.rescaled(new HudLayout.Placement(0.25, 0.25, 100), 200, 400, 200, 80, 40);
+        Rect grownBox = HudLayout.bounds(grown, 400, 200, 80, 40);
+        check(grown.scale() == 200 && grownBox.x() == 100 && grownBox.y() == 50, "rescaling keeps the top-left corner");
+        HudLayout.Placement cornered = HudLayout.rescaled(new HudLayout.Placement(0.8, 0.8, 100), 300, 400, 200, 80, 40);
+        Rect corneredBox = HudLayout.bounds(cornered, 400, 200, 80, 40);
+        check(cornered.scale() == 300 && corneredBox.right() <= 400 && corneredBox.bottom() <= 200, "growing at the edge pushes the element back in");
+        check(HudLayout.rescaled(mid, 7, 400, 200, 80, 40).scale() == 20, "rescaling keeps the scale valid");
+    }
+
+    private static boolean feed(KonamiTracker tracker, int... keys) {
+        boolean done = false;
+        for (int key : keys) done = tracker.accept(key);
+        return done;
+    }
+
+    private static void konami() {
+        int up = KonamiTracker.KEY_UP, down = KonamiTracker.KEY_DOWN, left = KonamiTracker.KEY_LEFT;
+        int right = KonamiTracker.KEY_RIGHT, b = KonamiTracker.KEY_B, a = KonamiTracker.KEY_A;
+        check(feed(new KonamiTracker(), up, up, down, down, left, right, left, right, b, a), "the Konami Code completes");
+        KonamiTracker tracker = new KonamiTracker();
+        check(!feed(tracker, up, up, down, down, left, right, left, right, b), "nine keys are not enough");
+        check(tracker.accept(a), "the last key completes it");
+        check(!feed(tracker, up, up, down, down, left, right, left, right, b), "it starts over after completing");
+        check(tracker.accept(a), "and can be entered again");
+        check(!feed(new KonamiTracker(), up, up, down, down, left, right, left, left, b, a), "a wrong key breaks it");
+        check(!feed(new KonamiTracker(), down, down, up, up, left, right, left, right, b, a), "the order matters");
+        check(feed(new KonamiTracker(), left, b, up, up, up, down, down, left, right, left, right, b, a), "stray keys before the code are fine");
+        check(feed(new KonamiTracker(), up, up, down, down, left, right, left, right, b, 340, 344, a), "shift and control are ignored");
+        check(feed(new KonamiTracker(), up, up, down, down, left, right, left, right, b, 280, a), "caps lock is ignored");
+        KonamiTracker reset = new KonamiTracker();
+        feed(reset, up, up, down, down, left);
+        reset.reset();
+        check(!feed(reset, right, left, right, b, a), "reset forgets the keys so far");
+        check(!new KonamiTracker().accept(0), "a lone key does nothing");
     }
 }

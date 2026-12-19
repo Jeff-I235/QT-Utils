@@ -5,17 +5,20 @@ import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.gui.model.GuiTheme;
+import com.qtutils.client.gui.model.KonamiTracker;
 import com.qtutils.client.gui.model.Rect;
 import com.qtutils.client.gui.model.ScreenLayout;
 import com.qtutils.client.gui.model.ScrollState;
 import com.qtutils.client.gui.model.ThemeColor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
@@ -47,6 +50,7 @@ public class QTUtilsConfigScreen extends Screen {
     private final List<SideLine> sideLines = new ArrayList<>();
     private final ScrollState pageScroll = new ScrollState();
     private final ScrollState sideScroll = new ScrollState();
+    private final KonamiTracker konami = new KonamiTracker();
 
     private UiContext ui;
     private ScreenLayout layout;
@@ -59,6 +63,8 @@ public class QTUtilsConfigScreen extends Screen {
     private List<FormattedCharSequence> descriptionLines = List.of();
     private int headerHeight;
     private Rect content = Rect.EMPTY;
+    private boolean secretUnlocked;
+    private boolean jumpToSecret;
     private Drag drag = Drag.NONE;
     private int dragGrab;
 
@@ -97,12 +103,21 @@ public class QTUtilsConfigScreen extends Screen {
         scale = GuiTheme.current().textScale();
 
         pages.clear();
+        pages.add(new AboutPage(ui, this::openEditor));
         for (Category category : Category.values()) {
             for (Feature feature : QTUtilsClient.FEATURES.getByCategory(category)) {
-                pages.add(new FeaturePage(ui, feature));
+                if (!feature.isSecret()) pages.add(new FeaturePage(ui, feature));
             }
         }
         pages.add(new ThemePage(ui));
+        //The secret pages are only there once the Konami Code was entered in this window
+        List<Page> secretPages = new ArrayList<>();
+        if (secretUnlocked) {
+            for (Feature feature : QTUtilsClient.FEATURES.getFeatures()) {
+                if (feature.isSecret()) secretPages.add(new FeaturePage(ui, feature));
+            }
+            pages.addAll(secretPages);
+        }
         layout = ScreenLayout.of(Math.round(this.width / scale), Math.round(this.height / scale), sidebarWidthFor());
 
         searchField = new TextField(ui, 40, text -> { }).hint("search").clearOnEscape();
@@ -112,9 +127,13 @@ public class QTUtilsConfigScreen extends Screen {
             refilter();
         });
         searchField.setBounds(layout.search());
-        searchField.focus();
 
         int keptScroll = pageScroll.offset();
+        if (jumpToSecret && !secretPages.isEmpty()) {
+            selectedKey = secretPages.get(0).key();
+            keptScroll = 0;
+        }
+        jumpToSecret = false;
         selected = null;
         for (Page page : pages) {
             if (page.key().equals(selectedKey)) selected = page;
@@ -149,6 +168,31 @@ public class QTUtilsConfigScreen extends Screen {
     private String fit(String text, int width) {
         if (this.font.width(text) <= width) return text;
         return this.font.plainSubstrByWidth(text, Math.max(0, width - this.font.width(".."))) + "..";
+    }
+
+    /**
+     * Shows the secret pages, plays a sound, and goes to the first one. Does nothing once unlocked.
+     */
+    private void unlockSecret() {
+        if (secretUnlocked) return;
+        secretUnlocked = true;
+        jumpToSecret = true;
+        //A search could hide the new page
+        searchQuery = "";
+        if (this.minecraft != null) {
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.0f));
+        }
+        this.rebuildWidgets();
+    }
+
+    /**
+     * Opens the GUI editor. Closing it comes back to this window, on the same page.
+     */
+    private void openEditor() {
+        ui.clearFocus();
+        if (this.minecraft != null) {
+            this.minecraft.setScreenAndShow(new HudEditScreen(this));
+        }
     }
 
     /**
@@ -213,11 +257,16 @@ public class QTUtilsConfigScreen extends Screen {
         }
         selectedKey = selected.key();
         Rect header = layout.pageHeader();
-        descriptionLines = selected.description().isEmpty() ? List.of()
-                : this.font.split(Component.literal(selected.description()), header.w());
-        headerHeight = Math.round(this.font.lineHeight * TITLE_SCALE) + 6;
-        if (!descriptionLines.isEmpty()) headerHeight += descriptionLines.size() * (this.font.lineHeight + 1) + 4;
-        headerHeight += 8;
+        if (selected.showHeader()) {
+            descriptionLines = selected.description().isEmpty() ? List.of()
+                    : this.font.split(Component.literal(selected.description()), header.w());
+            headerHeight = Math.round(this.font.lineHeight * TITLE_SCALE) + 6;
+            if (!descriptionLines.isEmpty()) headerHeight += descriptionLines.size() * (this.font.lineHeight + 1) + 4;
+            headerHeight += 8;
+        } else {
+            descriptionLines = List.of();
+            headerHeight = 0;
+        }
 
         content = layout.content(headerHeight);
         int rowWidth = Math.max(40, content.w() - ROW_SCROLLBAR_SPACE);
@@ -331,17 +380,19 @@ public class QTUtilsConfigScreen extends Screen {
             return;
         }
 
-        Rect header = layout.pageHeader();
-        Component title = Component.literal(selected.title()).withStyle(ChatFormatting.BOLD);
-        graphics.pose().pushMatrix();
-        graphics.pose().translate((float) header.x(), (float) header.y());
-        graphics.pose().scale(TITLE_SCALE, TITLE_SCALE);
-        graphics.text(this.font, title, 0, 0, ui.color(ThemeColor.TEXT));
-        graphics.pose().popMatrix();
-        int y = header.y() + Math.round(this.font.lineHeight * TITLE_SCALE) + 6;
-        for (FormattedCharSequence line : descriptionLines) {
-            graphics.text(this.font, line, header.x(), y, ui.color(ThemeColor.TEXT_DIM), false);
-            y += this.font.lineHeight + 1;
+        if (selected.showHeader()) {
+            Rect header = layout.pageHeader();
+            Component title = Component.literal(selected.title()).withStyle(ChatFormatting.BOLD);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate((float) header.x(), (float) header.y());
+            graphics.pose().scale(TITLE_SCALE, TITLE_SCALE);
+            graphics.text(this.font, title, 0, 0, ui.color(ThemeColor.TEXT));
+            graphics.pose().popMatrix();
+            int y = header.y() + Math.round(this.font.lineHeight * TITLE_SCALE) + 6;
+            for (FormattedCharSequence line : descriptionLines) {
+                graphics.text(this.font, line, header.x(), y, ui.color(ThemeColor.TEXT_DIM), false);
+                y += this.font.lineHeight + 1;
+            }
         }
 
         int offset = pageScroll.offset();
@@ -507,6 +558,11 @@ public class QTUtilsConfigScreen extends Screen {
         if (editing != null && editing.keyPressed(event)) return true;
         if (event.hasControlDown() && event.key() == KEY_F) {
             searchField.focus();
+            return true;
+        }
+        //Keys typed into a box never count; only keys pressed on the window itself do
+        if (editing == null && konami.accept(event.key())) {
+            unlockSecret();
             return true;
         }
         return super.keyPressed(event);

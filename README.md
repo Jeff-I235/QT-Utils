@@ -6,7 +6,7 @@ A Fabric utility mod for Hypixel SkyBlock on Minecraft 26.2.
 
 **Zealot Tracker.** Counts your Zealot kills in the Dragon's Nest and the Zealot Bruiser Hideout and
 shows them in a small HUD: total and lobby kills, kills per hour, kills since the last Special
-Zealot and active time. The HUD can be moved and scaled in the settings, and the count carries on
+Zealot and active time. The HUD is moved and resized with `/qt gui`, and the count carries on
 after you close and reopen the game. The count is checked against the
 in-game Bestiary and aims to be within 2 kills per 1,000.
 
@@ -26,14 +26,12 @@ typed come back in the up-arrow history, in order. Everything is saved on your c
 but never shown again. `/qtchat clear` deletes it all. Singleplayer worlds are not saved, and
 commands that carry a password, such as `/login`, are never saved.
 
-**Dad Joke Responder.** Highlights "I'm <word>" in chat; click it to reply "Hi <word>", then
-"I'm <your name>".
-
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `/qt` or `/qtutils` | Open the settings: a page for each feature, a search box, and a Theme page for the window's colors |
+| `/qt` or `/qtutils` | Open the settings: an About page, a page for each feature, a search box, and a Theme page for the accent color, background opacity and text size |
+| `/qt gui` | Open the GUI editor: every on-screen element is shown over a dimmed screen. Drag one to move it, scroll over it to resize it (down to 20%), right-click it to put it back |
 | `/qt help` | List every command |
 | `/qt resetprompts` | Show the tips you chose not to see again |
 | `/qt debug` | Turn debug mode on or off (extra commands and HUD lines) |

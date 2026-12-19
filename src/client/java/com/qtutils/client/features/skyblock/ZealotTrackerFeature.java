@@ -19,6 +19,7 @@ import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
+import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
@@ -42,7 +43,6 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
-import org.joml.Matrix3x2fStack;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -101,9 +101,6 @@ public class ZealotTrackerFeature extends Feature {
     private final BooleanSetting showZealotsPerEye;
     private final BooleanSetting showEyesPerHour;
     private final BooleanSetting pityCorrect;
-    private final IntSetting hudX;
-    private final IntSetting hudY;
-    private final IntSetting hudScale;
 
     private final ZealotKillEngine engine = new ZealotKillEngine();
     private final ZealotRecorder recorder = new ZealotRecorder();
@@ -167,14 +164,7 @@ public class ZealotTrackerFeature extends Feature {
                 "Correct with Pity Widget",
                 "If your tab list shows the Special Zealot pity widget, use it to fix missed or extra kills within about a minute.",
                 true));
-        this.hudX = registerSetting(new IntSetting(
-                "HUD X Position", "How far the HUD sits from the left edge of the screen.",
-                8, 0, 1920, 4, " px"));
-        this.hudY = registerSetting(new IntSetting(
-                "HUD Y Position", "How far the HUD sits from the top edge of the screen.",
-                8, 0, 1080, 4, " px"));
-        this.hudScale = registerSetting(new IntSetting(
-                "HUD Scale", "How big the HUD is drawn. 100% is normal size.", 100, 50, 300, 10, "%"));
+        registerHudWidget(new ZealotHud());
         this.eventPercent = registerSetting(new IntSetting(
                 "Event XP Bonus",
                 "Extra skill XP Hypixel is giving (events, maintenance), in percent. Checked on joining from a lobby.",
@@ -637,61 +627,68 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Renders the Zealot Tracker overlay card.
-     *
-     * @param graphics    the 26.2 GUI graphics extractor
-     * @param partialTick the frame interpolation tick delta
+     * The Zealot Tracker card. Where it sits and how big it is comes from the GUI editor.
      */
-    @Override
-    public void onRenderHud(GuiGraphicsExtractor graphics, float partialTick) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null) return;
+    private final class ZealotHud extends HudWidget {
 
-        long now = currentMillis();
-        int totalKills = engine.total();
-        ZealotKillEngine.Area area = effectiveArea(now);
-        if (endOnly.getValue() && area == ZealotKillEngine.Area.NONE) return;
-
-        List<Component> lines = buildHudLines(totalKills);
-
-        Font font = client.font;
-        //The HUD is drawn at 0,0 in its own space, moved to its position and scaled there
-        float scale = hudScale.getValue() / 100f;
-        Matrix3x2fStack pose = graphics.pose();
-        pose.pushMatrix();
-        pose.translate(hudX.getValue(), hudY.getValue());
-        pose.scale(scale, scale);
-        int x = 0;
-        int y = 0;
-
-        int maxTextWidth = 0;
-        for (Component line : lines) {
-            int width = font.width(line);
-            maxTextWidth = Math.max(maxTextWidth, width);
-        }
-
-        int padding = 6;
-        int lineHeight = 11;
-        int boxWidth = maxTextWidth + (padding * 2) + 2;
-        int boxHeight = (lines.size() * lineHeight) + (padding * 2) - 2;
-        int rightX = x + boxWidth;
-        int bottomY = y + boxHeight;
-        int accentRightX = x + 2;
-
-        int backgroundColor = 0x88181825;
+        private static final int PADDING = 6;
+        private static final int LINE_HEIGHT = 11;
+        private static final int BACKGROUND = 0x88181825;
         //Blue and white, matching the [QT] chat style
-        int accentColor = 0xFF5555FF;
-        graphics.fill(x, y, rightX, bottomY, backgroundColor);
-        graphics.fill(x, y, accentRightX, bottomY, accentColor);
+        private static final int ACCENT = 0xFF5555FF;
+        private static final int TEXT = 0xFFFFFFFF;
 
-        int textX = x + padding + 2;
-        int textY = y + padding;
-        int textColor = 0xFFFFFFFF;
-        for (Component line : lines) {
-            graphics.text(font, line, textX, textY, textColor);
-            textY += lineHeight;
+        private List<Component> lines = List.of();
+        private Size size = new Size(0, 0);
+
+        ZealotHud() {
+            super("zealot_tracker", "Zealot Tracker", 0.02, 0.03);
         }
-        pose.popMatrix();
+
+        /**
+         * Tells whether the card shows in the game now: always, or only in the Zealot areas.
+         *
+         * @return {@code true} to draw it
+         */
+        @Override
+        public boolean isShown() {
+            if (!endOnly.getValue()) return true;
+            return effectiveArea(currentMillis()) != ZealotKillEngine.Area.NONE;
+        }
+
+        /**
+         * Builds the rows and works out the card's size.
+         *
+         * @param font the font
+         * @return the size at 100%
+         */
+        @Override
+        public Size measure(Font font) {
+            lines = buildHudLines(engine.total());
+            int maxTextWidth = 0;
+            for (Component line : lines) {
+                maxTextWidth = Math.max(maxTextWidth, font.width(line));
+            }
+            size = new Size(maxTextWidth + (PADDING * 2) + 2, (lines.size() * LINE_HEIGHT) + (PADDING * 2) - 2);
+            return size;
+        }
+
+        /**
+         * Draws the card at the origin.
+         *
+         * @param graphics the graphics
+         * @param font     the font
+         */
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font) {
+            graphics.fill(0, 0, size.w(), size.h(), BACKGROUND);
+            graphics.fill(0, 0, 2, size.h(), ACCENT);
+            int textY = PADDING;
+            for (Component line : lines) {
+                graphics.text(font, line, PADDING + 2, textY, TEXT);
+                textY += LINE_HEIGHT;
+            }
+        }
     }
 
     /**

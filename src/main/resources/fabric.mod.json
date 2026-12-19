@@ -3,9 +3,9 @@
 	"id": "qtutils",
 	"version": "${version}",
 	"name": "QTUtils",
-	"description": "Hypixel SkyBlock utilities. A passive Zealot kill tracker that matches your Bestiary, and more. Open the settings with /qt.",
+	"description": "A Utility mod for Hypixel Skyblock. Various features that provide helpful information and improvements for different tasks.",
 	"authors": [
-		"Me!"
+		"JeffQT"
 	],
 	"contact": {
 		"homepage": "https://modrinth.com/mod/qtutils",

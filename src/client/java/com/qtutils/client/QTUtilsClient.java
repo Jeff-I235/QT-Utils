@@ -13,6 +13,7 @@ import com.qtutils.client.featuremanager.core.FeatureManager;
 import com.qtutils.client.features.chat.ChatHistoryFeature;
 import com.qtutils.client.features.chat.DadJokeFeature;
 import com.qtutils.client.features.skyblock.ZealotTrackerFeature;
+import com.qtutils.client.gui.HudEditScreen;
 import com.qtutils.client.gui.QTUtilsConfigScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -115,12 +116,16 @@ public class QTUtilsClient implements ClientModInitializer {
         LiteralArgumentBuilder<FabricClientCommandSource> resetPrompts = ClientCommands.literal("resetprompts");
         resetPrompts.executes(this::resetPrompts);
 
+        LiteralArgumentBuilder<FabricClientCommandSource> gui = ClientCommands.literal("gui");
+        gui.executes(this::openHudEditor);
+
         LiteralArgumentBuilder<FabricClientCommandSource> debug = ClientCommands.literal("debug");
         debug.executes(this::toggleDebug);
 
         LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal(name);
         root.executes(this::openConfigScreen);
         root.then(help);
+        root.then(gui);
         root.then(debug);
         root.then(dontAsk);
         root.then(resetPrompts);
@@ -136,6 +141,7 @@ public class QTUtilsClient implements ClientModInitializer {
     private int showHelp(CommandContext<FabricClientCommandSource> context) {
         QtChat.info("QTUtils commands (click one to put it in the chat box):");
         QtChat.commandHelp("/qt", "Open the QTUtils settings (same as /qtutils)");
+        QtChat.commandHelp("/qt gui", "Move and resize the on-screen elements");
         QtChat.commandHelp("/qt help", "Show this list");
         QtChat.commandHelp("/qt resetprompts", "Show the tips you chose not to see again");
         QtChat.commandHelp("/qt debug", "Turn debug mode " + (DebugMode.isEnabled() ? "off" : "on")
@@ -205,6 +211,20 @@ public class QTUtilsClient implements ClientModInitializer {
             return message;
         }
         return FEATURES.dispatchModifyGameMessage(message);
+    }
+
+    /**
+     * Schedules the GUI editor, where the on-screen elements are moved and resized, to open on the
+     * next client tick.
+     *
+     * @param context the active command execution context
+     * @return {@code 1} indicating successful command execution
+     */
+    private int openHudEditor(CommandContext<FabricClientCommandSource> context) {
+        Minecraft client = Minecraft.getInstance();
+        HudEditScreen editor = new HudEditScreen(null);
+        client.execute(() -> client.setScreenAndShow(editor));
+        return 1;
     }
 
     /**

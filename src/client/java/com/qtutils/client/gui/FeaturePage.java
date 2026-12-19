@@ -58,7 +58,7 @@ final class FeaturePage extends Page {
 
     @Override
     String group() {
-        return feature.getCategory().getDisplayName();
+        return feature.isSecret() ? "Secret" : feature.getCategory().getDisplayName();
     }
 
     @Override

@@ -52,7 +52,7 @@ public class DadJokeFeature extends Feature {
                 "Dad Joke Responder",
                 "Highlights 'I'm <word>' in chat with a clickable two-part reply.",
                 Category.CHAT,
-                true
+                false
         );
 
         IntSetting delaySetting = new IntSetting(
@@ -65,6 +65,17 @@ public class DadJokeFeature extends Feature {
                 " ticks"
         ).showSeconds();
         this.replyDelaySetting = registerSetting(delaySetting);
+    }
+
+    /**
+     * Marks this feature as an easter egg: its settings page appears only after the Konami Code is
+     * entered in the settings window.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean isSecret() {
+        return true;
     }
 
     /**
@@ -257,4 +268,4 @@ public class DadJokeFeature extends Feature {
 
         return copy;
     }
-}
+}

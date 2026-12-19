@@ -47,6 +47,16 @@ abstract class Page {
     abstract List<Row> rows();
 
     /**
+     * Tells whether the window draws the page title and description above the rows. A page that
+     * draws its own heading says no.
+     *
+     * @return {@code true} to draw the header
+     */
+    boolean showHeader() {
+        return true;
+    }
+
+    /**
      * Tells whether the sidebar should show the page as switched off.
      *
      * @return {@code true} to dim it

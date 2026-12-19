@@ -1,6 +1,7 @@
 package com.qtutils.client.featuremanager.core;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.qtutils.client.hud.HudRenderer;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -118,6 +119,7 @@ public class FeatureManager {
         for (Feature feature : features) {
             if (feature.isEnabled()) {
                 feature.onRenderHud(graphics, partialTick);
+                HudRenderer.drawInGame(graphics, feature.getHudWidgets());
             }
         }
     }

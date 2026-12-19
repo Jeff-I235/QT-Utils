@@ -2,6 +2,7 @@ package com.qtutils.client.featuremanager.core;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.qtutils.client.featuremanager.settings.Setting;
+import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,6 +20,7 @@ public abstract class Feature {
     private final String description;
     private final Category category;
     private final List<Setting<?>> settings = new ArrayList<>();
+    private final List<HudWidget> hudWidgets = new ArrayList<>();
     private boolean enabled;
 
     /**
@@ -27,13 +29,14 @@ public abstract class Feature {
      * @param name           the display name shown in the GUI
      * @param description    a brief description of what the feature does
      * @param category       the category tab this feature belongs to
-     * @param defaultEnabled whether the feature starts enabled before config loading
+     * @param defaultEnabled whether the feature starts enabled before config loading; ignored for a secret feature
      */
     protected Feature(String name, String description, Category category, boolean defaultEnabled) {
         this.name = name;
         this.description = description;
         this.category = category;
-        this.enabled = defaultEnabled;
+        //A secret feature always starts off, whatever it asks for
+        this.enabled = defaultEnabled && !isSecret();
     }
 
     /**
@@ -52,6 +55,17 @@ public abstract class Feature {
      */
     public String getDescription() {
         return description;
+    }
+
+    /**
+     * Tells whether this feature is an easter egg. A secret feature is left out of the settings
+     * window until the Konami Code is entered there, and it always starts switched off. Must
+     * return a constant, because the constructor calls it.
+     *
+     * @return {@code true} if secret
+     */
+    public boolean isSecret() {
+        return false;
     }
 
     /**
@@ -104,6 +118,28 @@ public abstract class Feature {
     protected <T extends Setting<?>> T registerSetting(T setting) {
         settings.add(setting);
         return setting;
+    }
+
+    /**
+     * Registers something this feature draws on the game screen, so it is drawn while the feature
+     * is on and can be placed in the GUI editor.
+     *
+     * @param widget the widget to register
+     * @param <T>    the concrete widget type
+     * @return the registered widget
+     */
+    protected <T extends HudWidget> T registerHudWidget(T widget) {
+        hudWidgets.add(widget);
+        return widget;
+    }
+
+    /**
+     * Returns an unmodifiable view of the on-screen elements this feature draws.
+     *
+     * @return the widgets, in registration order
+     */
+    public List<HudWidget> getHudWidgets() {
+        return Collections.unmodifiableList(hudWidgets);
     }
 
     /**

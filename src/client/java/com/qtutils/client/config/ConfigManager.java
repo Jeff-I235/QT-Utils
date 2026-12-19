@@ -14,6 +14,7 @@ import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.gui.model.GuiTheme;
+import com.qtutils.client.gui.model.HudLayout;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -38,6 +39,8 @@ public final class ConfigManager {
     private static final String DISMISSED_PROMPTS_KEY = "dismissed_prompts";
     //Top-level key of the settings window colors that differ from the built-in ones
     private static final String THEME_KEY = "theme";
+    //Top-level key of the on-screen elements that were moved or resized in the GUI editor
+    private static final String HUD_KEY = "hud";
     //Top-level key of the global debug mode switched with /qt debug
     private static final String DEBUG_MODE_KEY = "debug_mode";
 
@@ -57,6 +60,7 @@ public final class ConfigManager {
                     JsonObject root = parsed.getAsJsonObject();
                     loadDismissedPrompts(root);
                     loadTheme(root);
+                    loadHud(root);
                     if (root.has(DEBUG_MODE_KEY) && root.get(DEBUG_MODE_KEY).isJsonPrimitive()) {
                         DebugMode.setEnabled(root.get(DEBUG_MODE_KEY).getAsBoolean());
                     }
@@ -149,6 +153,15 @@ public final class ConfigManager {
             theme.addProperty(color.getKey(), color.getValue());
         }
         root.add(THEME_KEY, theme);
+        JsonObject hud = new JsonObject();
+        for (Map.Entry<String, HudLayout.Placement> element : HudLayout.current().saved().entrySet()) {
+            JsonObject place = new JsonObject();
+            place.addProperty("x", element.getValue().x());
+            place.addProperty("y", element.getValue().y());
+            place.addProperty("scale", element.getValue().scale());
+            hud.add(element.getKey(), place);
+        }
+        root.add(HUD_KEY, hud);
         root.addProperty(DEBUG_MODE_KEY, DebugMode.isEnabled());
 
         try {
@@ -177,6 +190,38 @@ public final class ConfigManager {
     }
 
     /**
+     * Restores where the on-screen elements sit. Anything missing or unreadable keeps its built-in place.
+     *
+     * @param root the parsed config root
+     */
+    private static void loadHud(JsonObject root) {
+        if (!root.has(HUD_KEY) || !root.get(HUD_KEY).isJsonObject()) return;
+        for (Map.Entry<String, JsonElement> element : root.getAsJsonObject(HUD_KEY).entrySet()) {
+            if (!element.getValue().isJsonObject()) continue;
+            JsonObject place = element.getValue().getAsJsonObject();
+            HudLayout.current().load(element.getKey(),
+                    readNumber(place, "x", Double.NaN),
+                    readNumber(place, "y", Double.NaN),
+                    (int) readNumber(place, "scale", HudLayout.DEFAULT_SCALE));
+        }
+    }
+
+    /**
+     * Reads a number from a JSON object.
+     *
+     * @param object   the object
+     * @param key      the key
+     * @param fallback the value when the key is missing or not a number
+     * @return the number
+     */
+    private static double readNumber(JsonObject object, String key, double fallback) {
+        if (!object.has(key) || !object.get(key).isJsonPrimitive() || !object.get(key).getAsJsonPrimitive().isNumber()) {
+            return fallback;
+        }
+        return object.get(key).getAsDouble();
+    }
+
+    /**
      * Restores the prompts the player asked not to see again.
      *
      * @param root the parsed config root
@@ -201,4 +246,4 @@ public final class ConfigManager {
         String underscored = lowerName.replaceAll("[^a-z0-9]+", "_");
         return underscored.replaceAll("^_|_$", "");
     }
-}
+}
