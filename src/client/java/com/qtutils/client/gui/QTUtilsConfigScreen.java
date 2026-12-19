@@ -4,45 +4,67 @@ import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
-import com.qtutils.client.featuremanager.settings.BooleanSetting;
-import com.qtutils.client.featuremanager.settings.IntSetting;
-import com.qtutils.client.featuremanager.settings.Setting;
+import com.qtutils.client.gui.model.GuiTheme;
+import com.qtutils.client.gui.model.Rect;
+import com.qtutils.client.gui.model.ScreenLayout;
+import com.qtutils.client.gui.model.ScrollState;
+import com.qtutils.client.gui.model.ThemeColor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSliderButton;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 
+/**
+ * The QTUtils settings window: a top bar with a search box, a sidebar listing every feature under
+ * its group, and a page for the selected one. Every color comes from {@link GuiTheme}, and what
+ * is behind the sidebar and page from a {@link PanelBackground}, so the look can be changed
+ * without touching this class.
+ */
 public class QTUtilsConfigScreen extends Screen {
 
-    private static final int FEATURE_ROW_HEIGHT = 36;
-    private static final int SETTING_ROW_HEIGHT = 28;
-    private static final int ROW_GAP = 4;
-    private static final int LIST_TOP = 64;
-    private static final int LIST_BOTTOM_MARGIN = 36;
-    private static final int SETTING_CONTROL_WIDTH = 140;
+    private static final int HEADING_HEIGHT = 16;
+    private static final int HEADING_GAP = 6;
+    private static final int ITEM_HEIGHT = 16;
+    private static final int ITEM_INDENT = 22;
+    private static final int SCROLL_STEP = 20;
+    private static final int BAR_WIDTH = 3;
+    private static final int ROW_SCROLLBAR_SPACE = 10;
+    private static final float TITLE_SCALE = 1.5f;
+    private static final int KEY_F = 70;
+
+    private static PanelBackground background = PanelBackground.SOLID;
 
     private final Screen parent;
-    private final List<AbstractWidget> dynamicWidgets = new ArrayList<>();
-    private final List<VisualRow> visibleRows = new ArrayList<>();
-    private final Set<Feature> expandedFeatures = new HashSet<>();
+    private final List<Page> pages = new ArrayList<>();
+    private final List<Page> shownPages = new ArrayList<>();
+    private final List<SideLine> sideLines = new ArrayList<>();
+    private final ScrollState pageScroll = new ScrollState();
+    private final ScrollState sideScroll = new ScrollState();
 
-    private Category selectedCategory = null;
+    private UiContext ui;
+    private ScreenLayout layout;
+    private float scale = 1f;
+    private TextField searchField;
+    private Page selected;
+    private String selectedKey;
     private String searchQuery = "";
-    private EditBox searchBox;
-    private int scrollOffset = 0;
-    private int maxScroll = 0;
+    private List<Row> shownRows = List.of();
+    private List<FormattedCharSequence> descriptionLines = List.of();
+    private int headerHeight;
+    private Rect content = Rect.EMPTY;
+    private Drag drag = Drag.NONE;
+    private int dragGrab;
+
+    private enum Drag { NONE, PAGE_BAR, SIDE_BAR }
+
+    private record SideLine(Page page, String label, boolean heading, int y, int h) {}
 
     /**
      * Constructs the main QTUtils settings screen.
@@ -55,269 +77,170 @@ public class QTUtilsConfigScreen extends Screen {
     }
 
     /**
-     * Initializes the persistent search box, Done button, category tabs, and visible feature rows.
+     * Replaces what is drawn behind the sidebar and the page, for example with an image.
+     *
+     * @param newBackground the background to use from the next time the window opens
+     */
+    public static void setBackground(PanelBackground newBackground) {
+        background = newBackground == null ? PanelBackground.SOLID : newBackground;
+    }
+
+    /**
+     * Builds the pages and places everything. Runs again when the window is resized, and keeps
+     * the selected page, the search text and the scroll position.
      */
     @Override
     protected void init() {
-        int panelWidth = Math.min(440, this.width - 32);
-        int left = (this.width - panelWidth) / 2;
+        ui = new UiContext(this.font, this::themeCommitted);
+        //The text size scales the whole window, so it is laid out for a screen smaller or larger
+        //by that factor and drawn and clicked through the same factor
+        scale = GuiTheme.current().textScale();
 
-        Component searchLabel = Component.literal("Search");
-        this.searchBox = new EditBox(this.font, left, 40, panelWidth, 18, searchLabel);
-
-        MutableComponent hintText = Component.literal("Search features...");
-        hintText.withStyle(ChatFormatting.DARK_GRAY);
-        this.searchBox.setHint(hintText);
-        this.searchBox.setValue(this.searchQuery);
-        this.searchBox.setResponder(query -> {
-            this.searchQuery = query;
-            this.scrollOffset = 0;
-            rebuildDynamicWidgets();
-        });
-        this.addRenderableWidget(this.searchBox);
-
-        Component doneLabel = Component.literal("Done");
-        Button doneButton = Button.builder(doneLabel, btn -> this.onClose())
-                .bounds(this.width / 2 - 60, this.height - 28, 120, 20)
-                .build();
-        this.addRenderableWidget(doneButton);
-
-        rebuildDynamicWidgets();
-    }
-
-    /**
-     * Rebuilds category tabs, feature cards, and expanded sub-setting widgets for the current scroll and filter state.
-     */
-    private void rebuildDynamicWidgets() {
-        for (AbstractWidget widget : dynamicWidgets) {
-            this.removeWidget(widget);
-        }
-        dynamicWidgets.clear();
-        visibleRows.clear();
-
-        int panelWidth = Math.min(440, this.width - 32);
-        int left = (this.width - panelWidth) / 2;
-
-        //1. Category tabs, leaving out categories with no features yet
-        List<Category> categories = usedCategories();
-        int tabCount = categories.size() + 1;
-        int tabGap = 4;
-        int tabWidth = (panelWidth - (tabGap * (tabCount - 1))) / tabCount;
-
-        for (int i = 0; i < tabCount; i++) {
-            final Category tabCat = (i == 0) ? null : categories.get(i - 1);
-            String label = (tabCat == null) ? "All" : tabCat.getDisplayName();
-            boolean active = (this.selectedCategory == tabCat);
-
-            MutableComponent tabText = Component.literal(label);
-            if (active) {
-                tabText.withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
-            } else {
-                tabText.withStyle(ChatFormatting.GRAY);
-            }
-
-            int tabX = left + i * (tabWidth + tabGap);
-            Button tabBtn = Button.builder(tabText, btn -> {
-                        this.selectedCategory = tabCat;
-                        this.scrollOffset = 0;
-                        rebuildDynamicWidgets();
-                    })
-                    .bounds(tabX, 18, tabWidth, 18)
-                    .build();
-
-            addDynamic(tabBtn);
-        }
-
-        //2. Calculate total scrollable content height (features + expanded sub-settings)
-        List<Feature> filtered = getFilteredFeatures();
-        int totalContentHeight = 0;
-        for (Feature feature : filtered) {
-            totalContentHeight += FEATURE_ROW_HEIGHT + ROW_GAP;
-            if (feature.hasSettings() && expandedFeatures.contains(feature)) {
-                totalContentHeight += feature.getSettings().size() * (SETTING_ROW_HEIGHT + ROW_GAP);
-            }
-        }
-
-        int listBottom = this.height - LIST_BOTTOM_MARGIN;
-        int viewHeight = Math.max(0, listBottom - LIST_TOP);
-        this.maxScroll = Math.max(0, totalContentHeight - viewHeight);
-        this.scrollOffset = Math.max(0, Math.min(this.scrollOffset, this.maxScroll));
-
-        //3. Lay out visible feature rows and expanded sub-setting rows
-        int cursorY = LIST_TOP - this.scrollOffset;
-
-        for (Feature feature : filtered) {
-            boolean hasSettings = feature.hasSettings();
-            boolean isExpanded = hasSettings && expandedFeatures.contains(feature);
-
-            if (cursorY + FEATURE_ROW_HEIGHT >= LIST_TOP && cursorY <= listBottom) {
-                VisualRow featureRow = new VisualRow(feature, null, left, cursorY, panelWidth, FEATURE_ROW_HEIGHT);
-                visibleRows.add(featureRow);
-
-                int toggleX = left + panelWidth - 58;
-                Button toggleBtn = Button.builder(formatToggleLabel(feature), btn -> {
-                            feature.toggle();
-                            btn.setMessage(formatToggleLabel(feature));
-                            ConfigManager.save(QTUtilsClient.FEATURES);
-                        })
-                        .bounds(toggleX, cursorY + 8, 50, 20)
-                        .build();
-                toggleBtn.setTooltip(Tooltip.create(Component.literal(feature.getDescription())));
-                addDynamic(toggleBtn);
-
-                if (hasSettings) {
-                    String gearIcon = isExpanded ? "▲" : "⚙";
-                    MutableComponent expandLabel = Component.literal(gearIcon);
-                    expandLabel.withStyle(isExpanded ? ChatFormatting.AQUA : ChatFormatting.GRAY);
-
-                    int expandX = toggleX - 24;
-                    Button expandBtn = Button.builder(expandLabel, btn -> {
-                                if (expandedFeatures.contains(feature)) {
-                                    expandedFeatures.remove(feature);
-                                } else {
-                                    expandedFeatures.add(feature);
-                                }
-                                rebuildDynamicWidgets();
-                            })
-                            .bounds(expandX, cursorY + 8, 20, 20)
-                            .build();
-                    String expandHint = isExpanded ? "Hide settings" : "Show settings";
-                    expandBtn.setTooltip(Tooltip.create(Component.literal(expandHint)));
-                    addDynamic(expandBtn);
-                }
-            }
-
-            cursorY += FEATURE_ROW_HEIGHT + ROW_GAP;
-
-            if (isExpanded) {
-                int subLeft = left + 12;
-                int subWidth = panelWidth - 12;
-
-                for (Setting<?> setting : feature.getSettings()) {
-                    if (cursorY + SETTING_ROW_HEIGHT >= LIST_TOP && cursorY <= listBottom) {
-                        VisualRow settingRow = new VisualRow(feature, setting, subLeft, cursorY, subWidth, SETTING_ROW_HEIGHT);
-                        visibleRows.add(settingRow);
-
-                        AbstractWidget control = createSettingWidget(setting, subLeft, cursorY, subWidth);
-                        if (control != null) {
-                            addDynamic(control);
-                        }
-                    }
-                    cursorY += SETTING_ROW_HEIGHT + ROW_GAP;
-                }
-            }
-        }
-    }
-
-    /**
-     * Instantiates the appropriate interactive control widget for a given sub-setting type.
-     *
-     * @param setting the sub-setting descriptor
-     * @param rowX    the left x-coordinate of the sub-setting row
-     * @param rowY    the top y-coordinate of the sub-setting row
-     * @param rowW    the total width of the sub-setting row
-     * @return the constructed widget, or {@code null} if the setting type has no widget mapping
-     */
-    private AbstractWidget createSettingWidget(Setting<?> setting, int rowX, int rowY, int rowW) {
-        Tooltip tooltip = Tooltip.create(Component.literal(setting.getDescription()));
-        if (setting instanceof IntSetting intSetting) {
-            int sliderX = rowX + rowW - SETTING_CONTROL_WIDTH - 8;
-            int sliderY = rowY + 4;
-            IntSliderWidget slider = new IntSliderWidget(sliderX, sliderY, SETTING_CONTROL_WIDTH, 20, intSetting);
-            slider.setTooltip(tooltip);
-            return slider;
-        }
-
-        if (setting instanceof BooleanSetting boolSetting) {
-            int btnWidth = 50;
-            int btnX = rowX + rowW - btnWidth - 8;
-            int btnY = rowY + 4;
-            Component label = formatSettingToggleLabel(boolSetting);
-
-            Button toggle = Button.builder(label, btn -> {
-                        boolSetting.toggle();
-                        btn.setMessage(formatSettingToggleLabel(boolSetting));
-                        ConfigManager.save(QTUtilsClient.FEATURES);
-                    })
-                    .bounds(btnX, btnY, btnWidth, 20)
-                    .build();
-            toggle.setTooltip(tooltip);
-            return toggle;
-        }
-
-        return null;
-    }
-
-    /**
-     * Registers a transient widget so it can be cleanly removed on scroll or filter rebuilds.
-     *
-     * @param widget the widget to track and add to the screen
-     */
-    private void addDynamic(AbstractWidget widget) {
-        dynamicWidgets.add(widget);
-        this.addRenderableWidget(widget);
-    }
-
-    /**
-     * Returns the categories that have at least one feature, in their declared order.
-     *
-     * @return the categories to show as tabs
-     */
-    private static List<Category> usedCategories() {
-        List<Category> used = new ArrayList<>();
+        pages.clear();
         for (Category category : Category.values()) {
-            if (!QTUtilsClient.FEATURES.getByCategory(category).isEmpty()) used.add(category);
+            for (Feature feature : QTUtilsClient.FEATURES.getByCategory(category)) {
+                pages.add(new FeaturePage(ui, feature));
+            }
         }
-        return used;
-    }
+        pages.add(new ThemePage(ui));
+        layout = ScreenLayout.of(Math.round(this.width / scale), Math.round(this.height / scale), sidebarWidthFor());
 
-    /**
-     * Filters all registered features by the active category tab and search query.
-     *
-     * @return the matching list of features
-     */
-    private List<Feature> getFilteredFeatures() {
-        String q = this.searchQuery.trim().toLowerCase(Locale.ROOT);
-        return QTUtilsClient.FEATURES.getFeatures().stream()
-                .filter(f -> selectedCategory == null || f.getCategory() == selectedCategory)
-                .filter(f -> q.isEmpty()
-                        || f.getName().toLowerCase(Locale.ROOT).contains(q)
-                        || f.getDescription().toLowerCase(Locale.ROOT).contains(q))
-                .toList();
-    }
+        searchField = new TextField(ui, 40, text -> { }).hint("search").clearOnEscape();
+        searchField.setText(searchQuery);
+        searchField.onChange(query -> {
+            searchQuery = query;
+            refilter();
+        });
+        searchField.setBounds(layout.search());
+        searchField.focus();
 
-    /**
-     * Formats the green {@code ON} or red {@code OFF} button label for a feature.
-     *
-     * @param feature the feature to format
-     * @return the styled label component
-     */
-    private static Component formatToggleLabel(Feature feature) {
-        if (feature.isEnabled()) {
-            MutableComponent on = Component.literal("ON");
-            return on.withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
+        int keptScroll = pageScroll.offset();
+        selected = null;
+        for (Page page : pages) {
+            if (page.key().equals(selectedKey)) selected = page;
         }
-        MutableComponent off = Component.literal("OFF");
-        return off.withStyle(ChatFormatting.RED);
+        if (selected == null && !pages.isEmpty()) selected = pages.get(0);
+        refilter();
+        pageScroll.scrollTo(keptScroll);
     }
 
     /**
-     * Formats the green {@code ON} or red {@code OFF} button label for a boolean sub-setting.
+     * Returns how wide the sidebar must be for its longest heading or entry.
      *
-     * @param setting the boolean sub-setting to format
-     * @return the styled label component
+     * @return the width in window pixels
      */
-    private static Component formatSettingToggleLabel(BooleanSetting setting) {
-        if (setting.getValue()) {
-            MutableComponent on = Component.literal("ON");
-            return on.withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
+    private int sidebarWidthFor() {
+        int widest = 0;
+        for (Page page : pages) {
+            widest = Math.max(widest, ITEM_INDENT + this.font.width(page.title()) + 14);
+            Component heading = Component.literal(page.group()).withStyle(ChatFormatting.BOLD);
+            widest = Math.max(widest, 10 + this.font.width(heading) + 14);
         }
-        MutableComponent off = Component.literal("OFF");
-        return off.withStyle(ChatFormatting.RED);
+        return widest;
     }
 
     /**
-     * Renders the screen backdrop, widgets, feature cards, and expanded sub-setting cards.
+     * Cuts a text to a width, ending with two dots when it was cut.
+     *
+     * @param text  the text
+     * @param width the width available
+     * @return the text, or its start with two dots
+     */
+    private String fit(String text, int width) {
+        if (this.font.width(text) <= width) return text;
+        return this.font.plainSubstrByWidth(text, Math.max(0, width - this.font.width(".."))) + "..";
+    }
+
+    /**
+     * Called when a theme value is final. A new text size needs the whole window laid out again.
+     */
+    private void themeCommitted() {
+        if (Math.abs(GuiTheme.current().textScale() - scale) > 0.001f) this.rebuildWidgets();
+    }
+
+    /**
+     * Turns a mouse event in screen pixels into one in window pixels.
+     *
+     * @param event the event from the game
+     * @return the same event at the position it has inside the scaled window
+     */
+    private MouseButtonEvent inWindow(MouseButtonEvent event) {
+        return new MouseButtonEvent(event.x() / scale, event.y() / scale, event.buttonInfo());
+    }
+
+    /**
+     * Works out which pages match the search, keeps a visible page selected, and lays out the
+     * sidebar and the page.
+     */
+    private void refilter() {
+        shownPages.clear();
+        for (Page page : pages) {
+            if (page.matches(searchQuery)) shownPages.add(page);
+        }
+        if (!shownPages.isEmpty() && !shownPages.contains(selected)) {
+            selected = shownPages.get(0);
+            pageScroll.scrollTo(0);
+        }
+        layoutSidebar();
+        layoutPage();
+    }
+
+    private void layoutSidebar() {
+        sideLines.clear();
+        String group = null;
+        int y = 0;
+        for (Page page : shownPages) {
+            if (!page.group().equals(group)) {
+                group = page.group();
+                if (!sideLines.isEmpty()) y += HEADING_GAP;
+                sideLines.add(new SideLine(null, group, true, y, HEADING_HEIGHT));
+                y += HEADING_HEIGHT;
+            }
+            sideLines.add(new SideLine(page, page.title(), false, y, ITEM_HEIGHT));
+            y += ITEM_HEIGHT;
+        }
+        sideScroll.setSizes(y, layout.sidebarList().h());
+    }
+
+    private void layoutPage() {
+        if (selected == null || !shownPages.contains(selected)) {
+            shownRows = List.of();
+            descriptionLines = List.of();
+            headerHeight = 0;
+            content = layout.content(0);
+            pageScroll.setSizes(0, content.h());
+            return;
+        }
+        selectedKey = selected.key();
+        Rect header = layout.pageHeader();
+        descriptionLines = selected.description().isEmpty() ? List.of()
+                : this.font.split(Component.literal(selected.description()), header.w());
+        headerHeight = Math.round(this.font.lineHeight * TITLE_SCALE) + 6;
+        if (!descriptionLines.isEmpty()) headerHeight += descriptionLines.size() * (this.font.lineHeight + 1) + 4;
+        headerHeight += 8;
+
+        content = layout.content(headerHeight);
+        int rowWidth = Math.max(40, content.w() - ROW_SCROLLBAR_SPACE);
+        shownRows = selected.visibleRows(searchQuery);
+        int cursor = 0;
+        for (Row row : shownRows) {
+            int height = row.measure(rowWidth);
+            row.layout(new Rect(content.x(), content.y() + cursor, rowWidth, height));
+            cursor += height;
+        }
+        pageScroll.setSizes(cursor, content.h());
+    }
+
+    private void select(Page page) {
+        if (page == selected) return;
+        ui.clearFocus();
+        selected = page;
+        pageScroll.scrollTo(0);
+        layoutPage();
+    }
+
+    /**
+     * Draws the whole window.
      *
      * @param graphics    the 26.2 GUI graphics extractor
      * @param mouseX      the current cursor x-coordinate
@@ -326,147 +249,291 @@ public class QTUtilsConfigScreen extends Screen {
      */
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        GuiTheme theme = GuiTheme.current();
+        graphics.fill(0, 0, this.width, this.height, theme.get(ThemeColor.SCRIM));
 
-        graphics.centeredText(this.font, this.title, this.width / 2, 6, 0xFFFFFFFF);
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(scale, scale);
+        int windowMouseX = (int) Math.floor(mouseX / scale);
+        int windowMouseY = (int) Math.floor(mouseY / scale);
+        drawWindow(graphics, theme, windowMouseX, windowMouseY);
+        graphics.pose().popMatrix();
+    }
 
-        if (visibleRows.isEmpty()) {
-            MutableComponent emptyMsg = Component.literal("No features match your filter.");
-            emptyMsg.withStyle(ChatFormatting.GRAY);
-            graphics.centeredText(this.font, emptyMsg, this.width / 2, LIST_TOP + 24, 0xFFAAAAAA);
+    private void drawWindow(GuiGraphicsExtractor graphics, GuiTheme theme, int mouseX, int mouseY) {
+        background.draw(graphics, layout, theme);
+        drawBar(graphics, mouseX, mouseY);
+        Rect sidebar = layout.sidebar();
+        graphics.fill(sidebar.right() - 1, sidebar.y(), sidebar.right(), sidebar.bottom(), theme.get(ThemeColor.BORDER));
+        drawSidebar(graphics, mouseX, mouseY);
+        drawPage(graphics, mouseX, mouseY);
+        Rect panel = layout.panel();
+        graphics.outline(panel.x(), panel.y(), panel.w(), panel.h(), theme.get(ThemeColor.BORDER));
+    }
+
+    private void drawBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        Rect bar = layout.bar();
+        graphics.fill(bar.x(), bar.y(), bar.right(), bar.bottom(), ui.color(ThemeColor.BAR));
+
+        //The title tab leans to the right: each row is a little shorter than the one above it
+        Rect tab = layout.tab();
+        int tabColor = ui.color(ThemeColor.BAR_TAB);
+        for (int row = 0; row < tab.h(); row++) {
+            int right = tab.right() - row * ScreenLayout.TAB_SLANT / tab.h();
+            graphics.fill(tab.x(), tab.y() + row, right, tab.y() + row + 1, tabColor);
+        }
+        Component title = Component.literal("QTUtils").withStyle(ChatFormatting.BOLD);
+        int titleY = tab.y() + (tab.h() - this.font.lineHeight) / 2 + 1;
+        graphics.text(this.font, title, tab.x() + 10, titleY, ui.color(ThemeColor.TEXT));
+
+        searchField.render(graphics, mouseX, mouseY);
+    }
+
+    private void drawSidebar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        Rect list = layout.sidebarList();
+        Rect sidebar = layout.sidebar();
+        int offset = sideScroll.offset();
+        graphics.enableScissor(sidebar.x(), list.y(), sidebar.right(), list.bottom());
+        for (SideLine line : sideLines) {
+            int top = list.y() + line.y() - offset;
+            if (top + line.h() < list.y() || top > list.bottom()) continue;
+            int textY = top + (line.h() - this.font.lineHeight) / 2 + 1;
+            if (line.heading()) {
+                Component heading = Component.literal(line.label()).withStyle(ChatFormatting.BOLD);
+                graphics.text(this.font, heading, sidebar.x() + 10, textY, ui.color(ThemeColor.TEXT));
+                continue;
+            }
+            boolean isSelected = line.page() == selected;
+            boolean hovered = list.contains(mouseX, mouseY) && mouseY >= top && mouseY < top + line.h()
+                    && mouseX < sidebar.right() - BAR_WIDTH - 2;
+            int accent = ui.color(ThemeColor.ACCENT);
+            if (isSelected) {
+                graphics.fill(sidebar.x(), top, sidebar.right() - 1, top + line.h(), GuiTheme.withAlpha(accent, 0x44));
+                graphics.fill(sidebar.x(), top, sidebar.x() + 2, top + line.h(), accent);
+            } else if (hovered) {
+                graphics.fill(sidebar.x(), top, sidebar.right() - 1, top + line.h(),
+                        GuiTheme.withAlpha(GuiTheme.lighten(ui.color(ThemeColor.SIDEBAR), 0.5f), 0x30));
+            }
+            int textColor = line.page().isDimmed() ? ui.color(ThemeColor.TEXT_DIM) : ui.color(ThemeColor.TEXT);
+            String label = fit(line.label(), sidebar.w() - ITEM_INDENT - BAR_WIDTH - 8);
+            graphics.text(this.font, label, sidebar.x() + ITEM_INDENT, textY, textColor);
+        }
+        graphics.disableScissor();
+        drawScrollbar(graphics, sideBarTrack(), sideScroll);
+    }
+
+    private void drawPage(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        Rect page = layout.page();
+        if (selected == null || !shownPages.contains(selected)) {
+            String message = "Nothing matches your search.";
+            int x = page.x() + (page.w() - this.font.width(message)) / 2;
+            graphics.text(this.font, message, x, page.y() + page.h() / 2 - 4, ui.color(ThemeColor.TEXT_DIM));
             return;
         }
 
-        for (VisualRow row : visibleRows) {
-            Feature f = row.feature();
-            Setting<?> s = row.setting();
-            int x = row.x();
-            int y = row.y();
-            int w = row.width();
-            int h = row.height();
-
-            if (s == null) {
-                //Main feature card
-                graphics.fill(x, y, x + w, y + h, 0x88181825);
-                int accentColor = f.isEnabled() ? 0xFF55FF55 : 0xFF555566;
-                graphics.fill(x, y, x + 2, y + h, accentColor);
-
-                MutableComponent titleLine = Component.literal(f.getName());
-                titleLine.withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD);
-
-                MutableComponent catTag = Component.literal("  [" + f.getCategory().getDisplayName() + "]");
-                catTag.withStyle(ChatFormatting.DARK_GRAY);
-                titleLine.append(catTag);
-
-                graphics.text(this.font, titleLine, x + 8, y + 6, 0xFFFFFFFF);
-
-                int rightReserved = f.hasSettings() ? 96 : 74;
-                String desc = this.font.plainSubstrByWidth(f.getDescription(), w - rightReserved);
-                graphics.text(this.font, desc, x + 8, y + 20, 0xFFAAAAAA);
-            } else {
-                //Sub-setting card
-                graphics.fill(x, y, x + w, y + h, 0x7712121C);
-                graphics.fill(x, y, x + 2, y + h, 0xFF55FFFF);
-
-                MutableComponent settingName = Component.literal(s.getName());
-                settingName.withStyle(ChatFormatting.WHITE);
-                graphics.text(this.font, settingName, x + 8, y + 4, 0xFFFFFFFF);
-
-                //The control sits on the right, so the description is cut to the space left of it
-                int textWidth = w - SETTING_CONTROL_WIDTH - 24;
-                String desc = this.font.plainSubstrByWidth(s.getDescription(), textWidth);
-                graphics.text(this.font, desc, x + 8, y + 16, 0xFF999999);
-            }
+        Rect header = layout.pageHeader();
+        Component title = Component.literal(selected.title()).withStyle(ChatFormatting.BOLD);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate((float) header.x(), (float) header.y());
+        graphics.pose().scale(TITLE_SCALE, TITLE_SCALE);
+        graphics.text(this.font, title, 0, 0, ui.color(ThemeColor.TEXT));
+        graphics.pose().popMatrix();
+        int y = header.y() + Math.round(this.font.lineHeight * TITLE_SCALE) + 6;
+        for (FormattedCharSequence line : descriptionLines) {
+            graphics.text(this.font, line, header.x(), y, ui.color(ThemeColor.TEXT_DIM), false);
+            y += this.font.lineHeight + 1;
         }
+
+        int offset = pageScroll.offset();
+        graphics.enableScissor(content.x() - 8, content.y(), content.right(), content.bottom());
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0f, (float) -offset);
+        int worldMouseY = mouseY + offset;
+        for (Row row : shownRows) {
+            Rect bounds = row.bounds();
+            if (bounds.bottom() - offset < content.y() || bounds.y() - offset > content.bottom()) continue;
+            row.render(graphics, mouseX, worldMouseY);
+        }
+        graphics.pose().popMatrix();
+        graphics.disableScissor();
+        drawScrollbar(graphics, pageBarTrack(), pageScroll);
+    }
+
+    private Rect pageBarTrack() {
+        return new Rect(content.right() - BAR_WIDTH, content.y(), BAR_WIDTH, content.h());
+    }
+
+    private Rect sideBarTrack() {
+        Rect list = layout.sidebarList();
+        return new Rect(layout.sidebar().right() - BAR_WIDTH - 3, list.y(), BAR_WIDTH, list.h());
+    }
+
+    private void drawScrollbar(GuiGraphicsExtractor graphics, Rect track, ScrollState scroll) {
+        if (!scroll.isScrollable()) return;
+        graphics.fill(track.x(), track.y(), track.right(), track.bottom(), ui.color(ThemeColor.TRACK));
+        int thumbTop = track.y() + scroll.thumbTop(track.h());
+        int thumbHeight = scroll.thumbHeight(track.h());
+        graphics.fill(track.x(), thumbTop, track.right(), thumbTop + thumbHeight, GuiTheme.lighten(ui.color(ThemeColor.ACCENT), 0.2f));
     }
 
     /**
-     * Scrolls the feature and sub-setting list vertically when the mouse wheel moves.
+     * Handles a mouse press: the search box, the sidebar, the scroll bars and the page rows.
+     *
+     * @param event       the press
+     * @param doubleClick whether it is a double click
+     * @return {@code true}, because the window takes every press
+     */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        TextField before = ui.focused();
+        if (before != null) before.clearHit();
+        dispatchPress(inWindow(event), doubleClick);
+        //A press that did not land on the field being edited finishes the edit
+        if (before != null && ui.focused() == before && !before.wasHit()) ui.clearFocus();
+        return true;
+    }
+
+    private void dispatchPress(MouseButtonEvent event, boolean doubleClick) {
+        double x = event.x();
+        double y = event.y();
+        if (event.button() != 0 || !layout.panel().contains(x, y)) return;
+        if (searchField.mouseClicked(event, doubleClick)) return;
+
+        if (startBarDrag(sideBarTrack(), sideScroll, Drag.SIDE_BAR, x, y)) return;
+        if (startBarDrag(pageBarTrack(), pageScroll, Drag.PAGE_BAR, x, y)) return;
+
+        Rect list = layout.sidebarList();
+        if (list.contains(x, y) && x < layout.sidebar().right()) {
+            double listY = y - list.y() + sideScroll.offset();
+            for (SideLine line : sideLines) {
+                if (!line.heading() && listY >= line.y() && listY < line.y() + line.h()) {
+                    select(line.page());
+                    return;
+                }
+            }
+            return;
+        }
+
+        if (content.contains(x, y) && selected != null) {
+            MouseButtonEvent world = new MouseButtonEvent(x, y + pageScroll.offset(), event.buttonInfo());
+            for (Row row : shownRows) {
+                if (row.mouseClicked(world, doubleClick)) return;
+            }
+            ui.clearFocus();
+        }
+    }
+
+    private boolean startBarDrag(Rect track, ScrollState scroll, Drag kind, double x, double y) {
+        if (!scroll.isScrollable()) return false;
+        if (x < track.x() - 5 || x >= track.right() + 3 || y < track.y() || y >= track.bottom()) return false;
+        int thumbTop = track.y() + scroll.thumbTop(track.h());
+        int thumbHeight = scroll.thumbHeight(track.h());
+        if (y >= thumbTop && y < thumbTop + thumbHeight) {
+            dragGrab = (int) y - thumbTop;
+        } else {
+            dragGrab = thumbHeight / 2;
+            scroll.scrollToThumb((int) y - track.y() - dragGrab, track.h());
+        }
+        drag = kind;
+        return true;
+    }
+
+    /**
+     * Handles the mouse moving with a button held: scroll bar dragging and sliders.
+     *
+     * @param screenEvent the new position
+     * @param dx    how far it moved sideways
+     * @param dy    how far it moved down
+     * @return {@code true}, because the window takes every drag
+     */
+    @Override
+    public boolean mouseDragged(MouseButtonEvent screenEvent, double dx, double dy) {
+        MouseButtonEvent event = inWindow(screenEvent);
+        if (drag == Drag.SIDE_BAR) {
+            Rect track = sideBarTrack();
+            sideScroll.scrollToThumb((int) event.y() - track.y() - dragGrab, track.h());
+        } else if (drag == Drag.PAGE_BAR) {
+            Rect track = pageBarTrack();
+            pageScroll.scrollToThumb((int) event.y() - track.y() - dragGrab, track.h());
+        } else {
+            MouseButtonEvent world = new MouseButtonEvent(event.x(), event.y() + pageScroll.offset(), event.buttonInfo());
+            for (Row row : shownRows) row.mouseDragged(world);
+        }
+        return true;
+    }
+
+    /**
+     * Handles the mouse button coming up.
+     *
+     * @param screenEvent the release
+     * @return {@code true}, because the window takes every release
+     */
+    @Override
+    public boolean mouseReleased(MouseButtonEvent screenEvent) {
+        MouseButtonEvent event = inWindow(screenEvent);
+        drag = Drag.NONE;
+        MouseButtonEvent world = new MouseButtonEvent(event.x(), event.y() + pageScroll.offset(), event.buttonInfo());
+        for (Row row : shownRows) row.mouseReleased(world);
+        return true;
+    }
+
+    /**
+     * Scrolls the sidebar or the page, whichever the cursor is over.
      *
      * @param mouseX  the cursor x-coordinate
      * @param mouseY  the cursor y-coordinate
      * @param scrollX the horizontal scroll delta
      * @param scrollY the vertical scroll delta
-     * @return {@code true} if the scroll event was consumed
+     * @return {@code true}, because the window takes every scroll
      */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (maxScroll > 0) {
-            int delta = (int) (scrollY * 18);
-            this.scrollOffset = Math.max(0, Math.min(maxScroll, this.scrollOffset - delta));
-            rebuildDynamicWidgets();
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        int delta = (int) Math.round(-scrollY * SCROLL_STEP);
+        if (layout.sidebar().contains(mouseX / scale, mouseY / scale)) sideScroll.scrollBy(delta);
+        else pageScroll.scrollBy(delta);
+        return true;
     }
 
     /**
-     * Persists all feature and sub-setting values before closing the screen.
+     * Passes key presses to the text field being edited. Control+F goes to the search box. Escape
+     * closes the window when no field is being edited.
+     *
+     * @param event the key
+     * @return {@code true} if the key was used
+     */
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        TextField editing = ui.focused();
+        if (editing != null && editing.keyPressed(event)) return true;
+        if (event.hasControlDown() && event.key() == KEY_F) {
+            searchField.focus();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    /**
+     * Passes typed characters to the text field being edited.
+     *
+     * @param event the character
+     * @return {@code true} if it was used
+     */
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        TextField editing = ui.focused();
+        if (editing != null && editing.charTyped(event)) return true;
+        return super.charTyped(event);
+    }
+
+    /**
+     * Finishes any edit, saves every feature and setting, and returns to the previous screen.
      */
     @Override
     public void onClose() {
+        if (ui != null) ui.clearFocus();
         ConfigManager.save(QTUtilsClient.FEATURES);
         if (this.minecraft != null) {
             this.minecraft.setScreenAndShow(this.parent);
         }
     }
-
-    private record VisualRow(Feature feature, Setting<?> setting, int x, int y, int width, int height) {}
-
-    private static class IntSliderWidget extends AbstractSliderButton {
-
-        private final IntSetting setting;
-
-        /**
-         * Constructs a slider widget bound to an {@link IntSetting}.
-         *
-         * @param x       the left x-coordinate
-         * @param y       the top y-coordinate
-         * @param width   the slider width
-         * @param height  the slider height
-         * @param setting the integer sub-setting controlled by this slider
-         */
-        public IntSliderWidget(int x, int y, int width, int height, IntSetting setting) {
-            super(x, y, width, height, Component.empty(), toRatio(setting));
-            this.setting = setting;
-            updateMessage();
-        }
-
-        /**
-         * Converts the setting's current integer value into a normalized {@code [0.0, 1.0]} slider ratio.
-         *
-         * @param setting the integer setting
-         * @return the normalized slider position
-         */
-        private static double toRatio(IntSetting setting) {
-            int range = setting.getMax() - setting.getMin();
-            if (range <= 0) return 0.0;
-            return (double) (setting.getValue() - setting.getMin()) / (double) range;
-        }
-
-        /**
-         * Refreshes the displayed text on the slider thumb.
-         */
-        @Override
-        protected void updateMessage() {
-            this.setMessage(Component.literal(setting.formatValue()));
-        }
-
-        /**
-         * Snaps the normalized slider position to the setting's step increment, updates the setting, and saves config.
-         */
-        @Override
-        protected void applyValue() {
-            int min = setting.getMin();
-            int max = setting.getMax();
-            int step = setting.getStep();
-
-            double raw = min + (this.value * (max - min));
-            int stepped = (int) (Math.round((raw - min) / step) * step) + min;
-            setting.setValue(stepped);
-            this.value = toRatio(setting);
-
-            ConfigManager.save(QTUtilsClient.FEATURES);
-        }
-    }
-}
+}

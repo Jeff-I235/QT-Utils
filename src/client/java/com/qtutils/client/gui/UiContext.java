@@ -1,0 +1,127 @@
+package com.qtutils.client.gui;
+
+import com.qtutils.client.QTUtilsClient;
+import com.qtutils.client.config.ConfigManager;
+import com.qtutils.client.gui.model.GuiTheme;
+import com.qtutils.client.gui.model.Rect;
+import com.qtutils.client.gui.model.ThemeColor;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+/**
+ * What the parts of the settings window share: the font, the theme, which text field has the
+ * keyboard, saving, and the few shapes every part draws.
+ */
+final class UiContext {
+
+    final Font font;
+    private final GuiTheme theme = GuiTheme.current();
+    private final Runnable onThemeCommitted;
+    private TextField focused;
+
+    /**
+     * Creates the shared state.
+     *
+     * @param font             the font
+     * @param onThemeCommitted called when a theme value is final, so the window can lay itself out again
+     */
+    UiContext(Font font, Runnable onThemeCommitted) {
+        this.font = font;
+        this.onThemeCommitted = onThemeCommitted;
+    }
+
+    /**
+     * Returns a theme color.
+     *
+     * @param color the color
+     * @return the ARGB value
+     */
+    int color(ThemeColor color) {
+        return theme.get(color);
+    }
+
+    /**
+     * Gives the keyboard to a field. The field that had it finishes its edit.
+     *
+     * @param field the field to focus
+     */
+    void focus(TextField field) {
+        TextField previous = focused;
+        focused = field;
+        if (previous != null && previous != field) previous.blur();
+    }
+
+    /**
+     * Returns the field that has the keyboard.
+     *
+     * @return the field, or {@code null}
+     */
+    TextField focused() {
+        return focused;
+    }
+
+    /**
+     * Takes the keyboard from the focused field, which finishes its edit.
+     */
+    void clearFocus() {
+        TextField previous = focused;
+        focused = null;
+        if (previous != null) previous.blur();
+    }
+
+    /**
+     * Forgets a field that gave up the keyboard on its own.
+     *
+     * @param field the field
+     */
+    void released(TextField field) {
+        if (focused == field) focused = null;
+    }
+
+    /**
+     * Tells the window a theme value is final, for example the text size after its slider is let go.
+     */
+    void themeCommitted() {
+        onThemeCommitted.run();
+    }
+
+    /**
+     * Saves every feature and setting to the config file.
+     */
+    void save() {
+        ConfigManager.save(QTUtilsClient.FEATURES);
+    }
+
+    /**
+     * Draws a filled rectangle with a one pixel border.
+     *
+     * @param graphics the graphics
+     * @param area     the rectangle
+     * @param fill     the fill color
+     * @param border   the border color
+     */
+    void box(GuiGraphicsExtractor graphics, Rect area, int fill, int border) {
+        graphics.fill(area.x(), area.y(), area.right(), area.bottom(), fill);
+        graphics.outline(area.x(), area.y(), area.w(), area.h(), border);
+    }
+
+    /**
+     * Draws a text button.
+     *
+     * @param graphics the graphics
+     * @param area     the button
+     * @param label    its text
+     * @param hovered  whether the mouse is over it
+     * @param enabled  whether it can be pressed
+     */
+    void button(GuiGraphicsExtractor graphics, Rect area, String label, boolean hovered, boolean enabled) {
+        int accent = color(ThemeColor.ACCENT);
+        int fill = enabled && hovered ? GuiTheme.mix(color(ThemeColor.FIELD), accent, 0.45f) : color(ThemeColor.FIELD);
+        int border = enabled && hovered ? accent : color(ThemeColor.BORDER);
+        box(graphics, area, fill, border);
+        int textColor = enabled ? color(ThemeColor.TEXT) : color(ThemeColor.TEXT_DIM);
+        int textX = area.x() + (area.w() - font.width(label)) / 2;
+        int textY = area.y() + (area.h() - font.lineHeight) / 2 + 1;
+        graphics.text(font, label, textX, textY, textColor, false);
+    }
+}

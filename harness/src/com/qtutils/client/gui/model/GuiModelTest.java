@@ -1,0 +1,251 @@
+package com.qtutils.client.gui.model;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Checks the settings window's plain-Java logic: theme colors, layout, scrolling, search and
+ * slider math. No game code. Run with harness/gui-test.sh.
+ */
+public final class GuiModelTest {
+
+    private static int checks;
+    private static int failed;
+
+    public static void main(String[] args) {
+        theme();
+        hsv();
+        layout();
+        scroll();
+        search();
+        slider();
+        System.out.println(checks + " checks, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+
+    private static void check(boolean ok, String what) {
+        checks++;
+        if (!ok) {
+            failed++;
+            System.out.println("FAIL: " + what);
+        }
+    }
+
+    private static void theme() {
+        check(GuiTheme.parseHex("#3F48CC") == 0xFF3F48CC, "six digits are solid");
+        check(GuiTheme.parseHex("3f48cc") == 0xFF3F48CC, "no hash, lower case");
+        check(GuiTheme.parseHex("  #3F48CC ") == 0xFF3F48CC, "spaces are trimmed");
+        check(GuiTheme.parseHex("#803F48CC") == 0x803F48CC, "eight digits keep the alpha");
+        check(GuiTheme.parseHex("#12345") == null, "five digits are refused");
+        check(GuiTheme.parseHex("#GGGGGG") == null, "non-hex is refused");
+        check(GuiTheme.parseHex("") == null, "empty is refused");
+        check(GuiTheme.parseHex(null) == null, "null is refused");
+        check(GuiTheme.toHex(0xFF3F48CC).equals("#3F48CC"), "solid prints six digits");
+        check(GuiTheme.toHex(0x803F48CC).equals("#803F48CC"), "see-through prints eight");
+        check(GuiTheme.toHex(0xFF00000A).equals("#00000A"), "leading zeros are kept");
+
+        GuiTheme theme = new GuiTheme();
+        check(theme.accent() == GuiTheme.DEFAULT_ACCENT && theme.isAccentDefault(), "starts with the default accent");
+        check(theme.backgroundOpacity().getValue() == 100, "starts fully opaque");
+        check(theme.textSize().getValue() == 100 && theme.textScale() == 1.0f, "starts at normal text size");
+        check(theme.toMap().isEmpty(), "defaults save nothing");
+        check(theme.get(ThemeColor.BAR) == GuiTheme.DEFAULT_ACCENT, "bar is the accent");
+        check(theme.get(ThemeColor.ACCENT) == GuiTheme.DEFAULT_ACCENT, "accent role is the accent");
+        check(theme.get(ThemeColor.SIDEBAR) == 0xFF050505, "sidebar is opaque at 100%");
+        check(theme.get(ThemeColor.PAGE) == 0xFF0B0B0B, "page is opaque at 100%");
+        check(theme.get(ThemeColor.TEXT) == ThemeColor.TEXT.defaultColor(), "text is fixed");
+
+        //Changing the accent moves every color that follows it
+        theme.setAccent(0xFFFF69B4);
+        check(!theme.isAccentDefault(), "a changed accent is not default");
+        check(theme.get(ThemeColor.BAR) == 0xFFFF69B4 && theme.get(ThemeColor.ACCENT) == 0xFFFF69B4, "bar and accent follow");
+        check(theme.get(ThemeColor.BAR_TAB) == GuiTheme.darken(0xFFFF69B4, 0.35f), "tab is a darker shade of the accent");
+        check(theme.get(ThemeColor.BAR_TAB) != 0xFF2B3182, "tab no longer has the blue shade");
+        check(theme.get(ThemeColor.FIELD) == ThemeColor.FIELD.defaultColor(), "fixed colors do not move");
+        theme.setAccent(0x00112233);
+        check(theme.accent() == 0xFF112233, "the accent is always solid");
+        theme.setAccent(0xFFFF69B4);
+
+        //Opacity changes only the two backgrounds, and only their alpha
+        theme.backgroundOpacity().setValue(50);
+        check((theme.get(ThemeColor.SIDEBAR) >>> 24) == 128, "50% is alpha 128 on the sidebar");
+        check((theme.get(ThemeColor.PAGE) >>> 24) == 128, "50% is alpha 128 on the page");
+        check((theme.get(ThemeColor.PAGE) & 0xFFFFFF) == 0x0B0B0B, "page keeps its color");
+        check((theme.get(ThemeColor.BAR) >>> 24) == 0xFF, "bar stays solid");
+        check((theme.get(ThemeColor.FIELD) >>> 24) == 0xFF, "boxes stay solid");
+        theme.backgroundOpacity().setValue(0);
+        check((theme.get(ThemeColor.SIDEBAR) >>> 24) == 0, "0% is fully clear");
+        theme.backgroundOpacity().setValue(500);
+        check(theme.backgroundOpacity().getValue() == 100, "opacity is capped at 100");
+        theme.backgroundOpacity().setValue(50);
+
+        theme.textSize().setValue(125);
+        check(theme.textScale() == 1.25f, "text size 125% is a scale of 1.25");
+        theme.textSize().setValue(5);
+        check(theme.textSize().getValue() == 70, "text size has a smallest value");
+
+        theme.textSize().setValue(125);
+        Map<String, String> saved = theme.toMap();
+        check(saved.size() == 3, "three changed values are saved");
+        check("#FF69B4".equals(saved.get("accent")), "accent is saved as hex");
+        check("50".equals(saved.get("background_opacity")), "opacity is saved as a number");
+        check("125".equals(saved.get("text_size")), "text size is saved as a number");
+        GuiTheme other = new GuiTheme();
+        other.load(saved);
+        check(other.accent() == 0xFFFF69B4, "the accent loads back");
+        check(other.backgroundOpacity().getValue() == 50, "the opacity loads back");
+        check(other.textSize().getValue() == 125, "the text size loads back");
+
+        Map<String, String> bad = new LinkedHashMap<>();
+        bad.put("accent", "nonsense");
+        bad.put("background_opacity", "80");
+        bad.put("text_size", "huge");
+        bad.put("unknown_key", "#FFFFFF");
+        other.load(bad);
+        check(other.isAccentDefault(), "an unreadable accent falls back");
+        check(other.backgroundOpacity().getValue() == 80, "a readable value next to bad ones loads");
+        check(other.textSize().getValue() == 100, "an unreadable size falls back");
+        Map<String, String> old = new LinkedHashMap<>();
+        old.put("bar", "#FF0000");
+        old.put("page", "#101010");
+        other.load(old);
+        check(other.isAccentDefault() && other.toMap().isEmpty(), "keys from the old theme page are ignored");
+        other.load(null);
+        check(other.toMap().isEmpty(), "null resets everything");
+
+        theme.resetAll();
+        check(theme.toMap().isEmpty() && theme.isAccentDefault(), "reset all restores everything");
+
+        check(GuiTheme.mix(0xFF000000, 0xFFFFFFFF, 0.5f) == 0xFF808080, "half way between black and white");
+        check(GuiTheme.mix(0xFF102030, 0xFF405060, 0f) == 0xFF102030, "mix at 0 is the first color");
+        check(GuiTheme.mix(0xFF102030, 0xFF405060, 1f) == 0xFF405060, "mix at 1 is the second color");
+        check(GuiTheme.withAlpha(0xFF3F48CC, 0x55) == 0x553F48CC, "alpha is replaced");
+        check(GuiTheme.withAlpha(0xFF3F48CC, 999) == 0xFF3F48CC, "alpha is capped");
+        check((GuiTheme.lighten(0x803F48CC, 0.2f) >>> 24) == 0x80, "lighten keeps the alpha");
+        check((GuiTheme.darken(0x803F48CC, 0.2f) >>> 24) == 0x80, "darken keeps the alpha");
+    }
+
+    private static void hsv() {
+        int[] colors = {0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFF00, 0xFF00FFFF, 0xFFFF00FF, 0xFF4048CF,
+                0xFFFF69B4, 0xFF808080, 0xFF000000, 0xFFFFFFFF, 0xFF123456, 0xFFABCDEF};
+        for (int color : colors) {
+            check(Hsv.fromRgb(color).toRgb() == color, "round trip " + GuiTheme.toHex(color));
+        }
+        check(Hsv.fromRgb(0xFFFF0000).h() == 0f, "red has hue 0");
+        check(Math.abs(Hsv.fromRgb(0xFF00FF00).h() - 1f / 3f) < 0.001f, "green has hue a third");
+        check(Math.abs(Hsv.fromRgb(0xFF0000FF).h() - 2f / 3f) < 0.001f, "blue has hue two thirds");
+        check(Hsv.fromRgb(0xFF808080).s() == 0f, "gray has no saturation");
+        check(Hsv.fromRgb(0xFF000000).v() == 0f, "black has no value");
+        check(new Hsv(0.5f, 1f, 1f).toRgb() == 0xFF00FFFF, "hue 0.5 is cyan");
+        check(new Hsv(1.0f, 1f, 1f).toRgb() == 0xFFFF0000, "hue 1 wraps to red");
+        check(new Hsv(0f, 2f, 2f).toRgb() == 0xFFFF0000, "out of range values are capped");
+        check(new Hsv(0.3f, 0.7f, 0f).toRgb() == 0xFF000000, "no value is black whatever the hue");
+    }
+
+    private static void layout() {
+        int[][] sizes = {{854, 480}, {1920, 1080}, {640, 360}, {427, 240}, {320, 240}, {3840, 2160}};
+        for (int[] size : sizes) {
+            ScreenLayout l = ScreenLayout.of(size[0], size[1], 120);
+            String at = size[0] + "x" + size[1];
+            check(l.panel().x() >= 0 && l.panel().right() <= size[0], "panel fits across at " + at);
+            check(l.panel().y() >= 0 && l.panel().bottom() <= size[1], "panel fits down at " + at);
+            check(Math.abs((l.panel().x() + l.panel().right()) - size[0]) <= 1, "panel is centered across at " + at);
+            check(Math.abs((l.panel().y() + l.panel().bottom()) - size[1]) <= 1, "panel is centered down at " + at);
+            check(l.sidebar().w() + l.page().w() == l.panel().w(), "sidebar and page fill the width at " + at);
+            check(l.sidebar().h() == l.page().h() && l.sidebar().h() == l.panel().h() - ScreenLayout.BAR_HEIGHT,
+                    "sidebar and page fill the height at " + at);
+            check(l.search().x() >= l.tab().right() - ScreenLayout.TAB_SLANT, "search clears the title tab at " + at);
+            check(l.search().right() <= l.bar().right() && l.search().bottom() <= l.bar().bottom(),
+                    "search is inside the bar at " + at);
+            Rect content = l.content(40);
+            check(content.w() > 0 && content.h() > 0, "content has room at " + at);
+            check(content.x() >= l.page().x() && content.right() <= l.page().right(), "content is inside the page at " + at);
+        }
+        ScreenLayout big = ScreenLayout.of(3840, 2160, 120);
+        check(big.panel().w() == 760 && big.panel().h() == 520, "window stops growing at its largest size");
+        ScreenLayout mid = ScreenLayout.of(1000, 600, 120);
+        check(mid.panel().w() == 600 && mid.panel().h() == 390, "window is 60% by 65% in between");
+        check(ScreenLayout.of(1000, 600, 10).sidebar().w() == 100, "sidebar has a smallest width");
+        check(ScreenLayout.of(1000, 600, 170).sidebar().w() == 170, "sidebar grows for a long entry");
+        check(ScreenLayout.of(1000, 600, 900).sidebar().w() == 240, "sidebar stops growing at 240 or two fifths of the window");
+        check(ScreenLayout.of(500, 400, 900).sidebar().w() <= ScreenLayout.of(500, 400, 900).panel().w() * 2 / 5,
+                "sidebar never takes more than two fifths of a small window");
+        Rect r = new Rect(10, 20, 30, 40);
+        check(r.contains(10, 20) && !r.contains(40, 20) && !r.contains(10, 60), "contains includes the top left only");
+        check(r.inset(50, 0, 0, 0).w() == 0, "inset never goes negative");
+    }
+
+    private static void scroll() {
+        ScrollState s = new ScrollState();
+        s.setSizes(100, 200);
+        check(!s.isScrollable() && s.max() == 0, "a short list does not scroll");
+        check(s.thumbHeight(50) == 50, "thumb fills the track when nothing scrolls");
+        s.scrollBy(30);
+        check(s.offset() == 0, "cannot scroll a short list");
+        s.setSizes(1000, 200);
+        check(s.isScrollable() && s.max() == 800, "tall list scrolls by the difference");
+        s.scrollBy(300);
+        check(s.offset() == 300, "scroll down");
+        s.scrollBy(-1000);
+        check(s.offset() == 0, "scroll stops at the top");
+        s.scrollBy(5000);
+        check(s.offset() == 800, "scroll stops at the bottom");
+        s.setSizes(500, 200);
+        check(s.offset() == 300, "offset is pulled back when the list shrinks");
+        s.scrollTo(-5);
+        check(s.offset() == 0, "scrollTo is clamped");
+        s.setSizes(1000, 200);
+        check(s.thumbHeight(100) == 20, "thumb is the view's share of the track");
+        check(s.thumbHeight(40) == 16, "thumb has a minimum height");
+        s.scrollTo(0);
+        check(s.thumbTop(100) == 0, "thumb at the top");
+        s.scrollTo(800);
+        check(s.thumbTop(100) == 80, "thumb at the bottom");
+        s.scrollToThumb(40, 100);
+        check(s.offset() == 400, "dragging the thumb half way scrolls half way");
+        s.scrollToThumb(500, 100);
+        check(s.offset() == 800, "dragging past the end stops at the bottom");
+        s.scrollToThumb(-9, 100);
+        check(s.offset() == 0, "dragging past the start stops at the top");
+        s.setSizes(0, 0);
+        check(s.thumbHeight(10) == 10 && s.thumbTop(10) == 0, "empty list does not divide by zero");
+    }
+
+    private static void search() {
+        check(SearchMatcher.matches("", "anything"), "empty query matches");
+        check(SearchMatcher.matches("   ", "anything"), "blank query matches");
+        check(SearchMatcher.matches(null, "anything"), "null query matches");
+        check(SearchMatcher.matches("chat", "Chat History"), "word in name");
+        check(SearchMatcher.matches("CHAT", "chat history"), "case does not matter");
+        check(SearchMatcher.matches("hist chat", "Chat History"), "words in any order");
+        check(SearchMatcher.matches("hidden", "Save Hidden Messages", "Saves messages hidden by other mods"), "word in the name");
+        check(SearchMatcher.matches("mods", "Save Hidden Messages", "Saves messages hidden by other mods"), "word in the description");
+        check(!SearchMatcher.matches("zealot", "Chat History", "Keeps chat"), "missing word fails");
+        check(!SearchMatcher.matches("chat zealot", "Chat History", "Keeps chat"), "every word is needed");
+        check(SearchMatcher.matches("chat", null, "chat"), "null fields are skipped");
+    }
+
+    private static void slider() {
+        check(SliderMath.toRatio(5000, 100, 20000) > 0.24 && SliderMath.toRatio(5000, 100, 20000) < 0.25, "ratio of 5000 in 100..20000");
+        check(SliderMath.toRatio(5, 5, 5) == 0.0, "no range gives 0");
+        check(SliderMath.toRatio(-5, 0, 10) == 0.0 && SliderMath.toRatio(50, 0, 10) == 1.0, "ratio is clamped");
+        check(SliderMath.fromRatio(0, 100, 20000, 100) == 100, "left end");
+        check(SliderMath.fromRatio(1, 100, 20000, 100) == 20000, "right end");
+        check(SliderMath.fromRatio(0.25, 100, 20000, 100) == 5100, "a quarter snaps to the step");
+        check(SliderMath.fromRatio(2, 0, 10, 1) == 10 && SliderMath.fromRatio(-2, 0, 10, 1) == 0, "ratio is clamped to the ends");
+        check(SliderMath.snap(5049, 100, 20000, 100) == 5000, "snaps down");
+        check(SliderMath.snap(5051, 100, 20000, 100) == 5100, "snaps up");
+        check(SliderMath.snap(99999, 100, 20000, 100) == 20000, "caps at the top");
+        check(SliderMath.snap(-4, 100, 20000, 100) == 100, "raises to the bottom");
+        check(SliderMath.snap(7, 0, 10, 0) == 7, "a step of zero counts as one");
+        check(SliderMath.snap(Long.MAX_VALUE / 2, 0, 10, 1) == 10, "huge values are capped");
+        check(SliderMath.parse("5000") == 5000, "parse a number");
+        check(SliderMath.parse(" 42 ") == 42, "parse trims");
+        check(SliderMath.parse("-3") == -3, "parse a negative");
+        check(SliderMath.parse("12a") == null, "letters are refused");
+        check(SliderMath.parse("") == null, "empty is refused");
+        check(SliderMath.parse("99999999999") == null, "too long is refused");
+        check(SliderMath.parse("2147483648") == null, "overflow is refused");
+        check(SliderMath.parse(null) == null, "null is refused");
+    }
+}

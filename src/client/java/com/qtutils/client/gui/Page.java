@@ -1,0 +1,91 @@
+package com.qtutils.client.gui;
+
+import com.qtutils.client.gui.model.SearchMatcher;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * One page of the settings window: a feature's settings, or the Theme page. The sidebar lists
+ * pages under their group.
+ */
+abstract class Page {
+
+    /**
+     * Returns an id that stays the same when the window is rebuilt.
+     *
+     * @return the id
+     */
+    abstract String key();
+
+    /**
+     * Returns the page title.
+     *
+     * @return the title
+     */
+    abstract String title();
+
+    /**
+     * Returns the line under the title.
+     *
+     * @return the description, possibly empty
+     */
+    abstract String description();
+
+    /**
+     * Returns the sidebar group the page sits under.
+     *
+     * @return the group name
+     */
+    abstract String group();
+
+    /**
+     * Returns every row of the page, in order.
+     *
+     * @return the rows
+     */
+    abstract List<Row> rows();
+
+    /**
+     * Tells whether the sidebar should show the page as switched off.
+     *
+     * @return {@code true} to dim it
+     */
+    boolean isDimmed() {
+        return false;
+    }
+
+    /**
+     * Tells whether the page fits what was typed in the search box.
+     *
+     * @param query the search text
+     * @return {@code true} if the page or any of its rows matches
+     */
+    boolean matches(String query) {
+        if (pageMatches(query)) return true;
+        for (Row row : rows()) {
+            if (row.matches(query)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Returns the rows to show for a search. A page that matches as a whole shows every row;
+     * otherwise only the rows that match.
+     *
+     * @param query the search text
+     * @return the rows to show
+     */
+    List<Row> visibleRows(String query) {
+        if (pageMatches(query)) return rows();
+        List<Row> shown = new ArrayList<>();
+        for (Row row : rows()) {
+            if (row.matches(query)) shown.add(row);
+        }
+        return shown;
+    }
+
+    private boolean pageMatches(String query) {
+        return SearchMatcher.matches(query, title(), description(), group());
+    }
+}

@@ -33,7 +33,7 @@ commands that carry a password, such as `/login`, are never saved.
 
 | Command | What it does |
 | --- | --- |
-| `/qt` or `/qtutils` | Open the settings |
+| `/qt` or `/qtutils` | Open the settings: a page for each feature, a search box, and a Theme page for the window's colors |
 | `/qt help` | List every command |
 | `/qt resetprompts` | Show the tips you chose not to see again |
 | `/qt debug` | Turn debug mode on or off (extra commands and HUD lines) |

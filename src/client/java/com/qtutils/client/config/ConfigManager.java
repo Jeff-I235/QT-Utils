@@ -13,6 +13,7 @@ import com.qtutils.client.featuremanager.core.FeatureManager;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
+import com.qtutils.client.gui.model.GuiTheme;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -21,8 +22,10 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public final class ConfigManager {
 
@@ -33,6 +36,8 @@ public final class ConfigManager {
 
     //Top-level key of the prompt ids the player asked not to see again
     private static final String DISMISSED_PROMPTS_KEY = "dismissed_prompts";
+    //Top-level key of the settings window colors that differ from the built-in ones
+    private static final String THEME_KEY = "theme";
     //Top-level key of the global debug mode switched with /qt debug
     private static final String DEBUG_MODE_KEY = "debug_mode";
 
@@ -51,6 +56,7 @@ public final class ConfigManager {
                 if (parsed != null && parsed.isJsonObject()) {
                     JsonObject root = parsed.getAsJsonObject();
                     loadDismissedPrompts(root);
+                    loadTheme(root);
                     if (root.has(DEBUG_MODE_KEY) && root.get(DEBUG_MODE_KEY).isJsonPrimitive()) {
                         DebugMode.setEnabled(root.get(DEBUG_MODE_KEY).getAsBoolean());
                     }
@@ -138,6 +144,11 @@ public final class ConfigManager {
             dismissed.add(id);
         }
         root.add(DISMISSED_PROMPTS_KEY, dismissed);
+        JsonObject theme = new JsonObject();
+        for (Map.Entry<String, String> color : GuiTheme.current().toMap().entrySet()) {
+            theme.addProperty(color.getKey(), color.getValue());
+        }
+        root.add(THEME_KEY, theme);
         root.addProperty(DEBUG_MODE_KEY, DebugMode.isEnabled());
 
         try {
@@ -148,6 +159,21 @@ public final class ConfigManager {
         } catch (IOException e) {
             QTUtils.LOGGER.warn("Failed to save config: {}", e.getMessage());
         }
+    }
+
+    /**
+     * Restores the settings window colors. Anything missing keeps its built-in color.
+     *
+     * @param root the parsed config root
+     */
+    private static void loadTheme(JsonObject root) {
+        Map<String, String> saved = new HashMap<>();
+        if (root.has(THEME_KEY) && root.get(THEME_KEY).isJsonObject()) {
+            for (Map.Entry<String, JsonElement> color : root.getAsJsonObject(THEME_KEY).entrySet()) {
+                if (color.getValue().isJsonPrimitive()) saved.put(color.getKey(), color.getValue().getAsString());
+            }
+        }
+        GuiTheme.current().load(saved);
     }
 
     /**
