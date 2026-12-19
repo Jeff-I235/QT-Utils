@@ -3,6 +3,22 @@ plugins {
 	id 'maven-publish'
 }
 
+// Every local "gradlew build" raises the last number of the version (1.0.0 builds as 1.0.1) and
+// saves it in gradle.properties. Builds on GitHub (CI) keep the version as it is, and
+// -PnoVersionBump skips the bump on your own computer.
+def buildRequested = gradle.startParameter.taskNames.any { it == 'build' || it.endsWith(':build') }
+if (buildRequested && !System.getenv('CI') && !project.hasProperty('noVersionBump')) {
+	def propertiesFile = file('gradle.properties')
+	def propertiesText = propertiesFile.getText('UTF-8')
+	def matcher = propertiesText =~ '(?m)^version=(\\d+)\\.(\\d+)\\.(\\d+)[ \\t]*\\r?$'
+	if (matcher.find()) {
+		def nextVersion = "${matcher.group(1)}.${matcher.group(2)}.${matcher.group(3).toInteger() + 1}"
+		propertiesFile.setText(propertiesText.replaceFirst('(?m)^version=\\d+\\.\\d+\\.\\d+', "version=${nextVersion}"), 'UTF-8')
+		version = nextVersion
+		logger.lifecycle("Building QTUtils ${nextVersion}")
+	}
+}
+
 repositories {
 	// Add repositories to retrieve artifacts from in here.
 	// You should only use this when depending on other mods because

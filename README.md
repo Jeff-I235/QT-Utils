@@ -60,5 +60,5 @@ Requires Fabric Loader 0.20.1 or newer, Fabric API and Java 25. Put the jar in y
 
 ## Building
 
-Run `gradlew build`. The jar is written to `build/libs`. The Zealot Tracker's counting can be
+Run `gradlew build`. The jar is written to `build/libs`. Each build on your own computer raises the last number of the version in `gradle.properties` (1.0.0 builds as 1.0.1); builds on GitHub keep it, and `gradlew build -PnoVersionBump` skips the bump. Gradle needs a JDK 25 or newer: set `JAVA_HOME` to it, or put `org.gradle.java.home=<path to the JDK>` in `~/.gradle/gradle.properties`, not in this project. The Zealot Tracker's counting can be
 tested without the game: see `harness/README.md`.
