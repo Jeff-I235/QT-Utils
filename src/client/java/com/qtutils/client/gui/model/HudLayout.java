@@ -1,7 +1,9 @@
 package com.qtutils.client.gui.model;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Where each on-screen element sits and how big it is. A position is the element's top-left corner
@@ -10,13 +12,13 @@ import java.util.Map;
  */
 public final class HudLayout {
 
-    /** Smallest scale, in percent. */
+    //Smallest scale, in percent
     public static final int MIN_SCALE = 20;
-    /** Largest scale, in percent. */
+    //Largest scale, in percent
     public static final int MAX_SCALE = 300;
-    /** The step one scroll notch changes the scale by, in percent. */
+    //The step one scroll notch changes the scale by, in percent
     public static final int SCALE_STEP = 5;
-    /** The scale of a new element, in percent. */
+    //The scale of a new element, in percent
     public static final int DEFAULT_SCALE = 100;
 
     /**
@@ -32,6 +34,11 @@ public final class HudLayout {
 
     private final Map<String, Placement> defaults = new LinkedHashMap<>();
     private final Map<String, Placement> placements = new LinkedHashMap<>();
+    private final Map<String, Integer> accents = new LinkedHashMap<>();
+    private final Map<String, Integer> primaries = new LinkedHashMap<>();
+    private final Map<String, HudAlign> aligns = new LinkedHashMap<>();
+    private final Map<String, Boolean> backgrounds = new LinkedHashMap<>();
+    private final Map<String, Boolean> chromas = new LinkedHashMap<>();
 
     private HudLayout() {}
 
@@ -54,7 +61,8 @@ public final class HudLayout {
     }
 
     /**
-     * Adds an element with its built-in place. The first registration of an id wins.
+     * Adds an element with its built-in place. The first registration of an id wins. Its colors
+     * follow the theme until the player picks its own.
      *
      * @param id the element id
      * @param x  the built-in left edge as a share of the screen width
@@ -65,6 +73,9 @@ public final class HudLayout {
         Placement place = sanitize(new Placement(x, y, DEFAULT_SCALE));
         defaults.put(id, place);
         placements.put(id, place);
+        aligns.put(id, HudAlign.LEFT);
+        backgrounds.put(id, Boolean.FALSE);
+        chromas.put(id, Boolean.FALSE);
     }
 
     /**
@@ -100,7 +111,7 @@ public final class HudLayout {
     }
 
     /**
-     * Puts one element back to its built-in place and size.
+     * Puts one element back to its built-in place and size. Its accent color is not changed.
      *
      * @param id the element id
      */
@@ -109,9 +120,241 @@ public final class HudLayout {
         if (place != null) placements.put(id, place);
     }
 
-    /** Puts every element back to its built-in place and size. */
+    /**
+     * Returns an element's accent color: its own if the player picked one, else the theme's accent.
+     *
+     * @param id the element id
+     * @return the color as opaque ARGB
+     */
+    public int accent(String id) {
+        Integer color = accents.get(id);
+        return color != null ? color : GuiTheme.current().accent();
+    }
+
+    /**
+     * Gives a registered element an accent color of its own. The color is made fully opaque.
+     *
+     * @param id    the element id
+     * @param color the new color
+     */
+    public void setAccent(String id, int color) {
+        if (!defaults.containsKey(id)) return;
+        accents.put(id, opaque(color));
+    }
+
+    /**
+     * Makes one element's accent color follow the theme again.
+     *
+     * @param id the element id
+     */
+    public void resetAccent(String id) {
+        accents.remove(id);
+    }
+
+    /**
+     * Tells whether an element's accent color follows the theme.
+     *
+     * @param id the element id
+     * @return {@code true} if it has no color of its own
+     */
+    public boolean isAccentDefault(String id) {
+        return !accents.containsKey(id);
+    }
+
+    /**
+     * Returns the elements that have an accent color of their own, for saving.
+     *
+     * @return id to color, in the order they were set
+     */
+    public Map<String, Integer> savedAccents() {
+        return new LinkedHashMap<>(accents);
+    }
+
+    /**
+     * Restores one saved accent color. An id nobody registered is ignored.
+     *
+     * @param id    the element id
+     * @param color the saved color
+     */
+    public void loadAccent(String id, int color) {
+        setAccent(id, color);
+    }
+
+    /**
+     * Returns an element's primary color, the color of its main text such as its labels: its own
+     * if the player picked one, else the theme's secondary color.
+     *
+     * @param id the element id
+     * @return the color as opaque ARGB
+     */
+    public int primary(String id) {
+        Integer color = primaries.get(id);
+        return color != null ? color : GuiTheme.current().secondary();
+    }
+
+    /**
+     * Gives a registered element a primary color of its own. The color is made fully opaque.
+     *
+     * @param id    the element id
+     * @param color the color
+     */
+    public void setPrimary(String id, int color) {
+        if (defaults.containsKey(id)) primaries.put(id, opaque(color));
+    }
+
+    /**
+     * Makes one element's primary color follow the theme again.
+     *
+     * @param id the element id
+     */
+    public void resetPrimary(String id) {
+        primaries.remove(id);
+    }
+
+    /**
+     * Tells whether an element's primary color follows the theme.
+     *
+     * @param id the element id
+     * @return {@code true} if it has no color of its own
+     */
+    public boolean isPrimaryDefault(String id) {
+        return !primaries.containsKey(id);
+    }
+
+    /**
+     * Restores one saved primary color. An id nobody registered is ignored.
+     *
+     * @param id    the element id
+     * @param color the saved color
+     */
+    public void loadPrimary(String id, int color) {
+        setPrimary(id, color);
+    }
+
+    /**
+     * Returns how an element's lines sit inside it.
+     *
+     * @param id the element id
+     * @return the alignment, left for an unknown id
+     */
+    public HudAlign align(String id) {
+        HudAlign align = aligns.get(id);
+        return align == null ? HudAlign.LEFT : align;
+    }
+
+    /**
+     * Changes how a registered element's lines sit inside it.
+     *
+     * @param id    the element id
+     * @param align the alignment
+     */
+    public void setAlign(String id, HudAlign align) {
+        if (aligns.containsKey(id) && align != null) aligns.put(id, align);
+    }
+
+    /**
+     * Tells whether an element has a background behind its text.
+     *
+     * @param id the element id
+     * @return {@code true} if it has, {@code false} for an unknown id
+     */
+    public boolean background(String id) {
+        Boolean on = backgrounds.get(id);
+        return on != null && on;
+    }
+
+    /**
+     * Turns a registered element's background on or off.
+     *
+     * @param id the element id
+     * @param on {@code true} for a background
+     */
+    public void setBackground(String id, boolean on) {
+        if (backgrounds.containsKey(id)) backgrounds.put(id, on);
+    }
+
+    /**
+     * Tells whether an element's accent-colored text is drawn in chroma (a moving rainbow).
+     *
+     * @param id the element id
+     * @return {@code true} for chroma
+     */
+    public boolean chroma(String id) {
+        Boolean on = chromas.get(id);
+        return on != null && on;
+    }
+
+    /**
+     * Turns chroma on or off for a registered element.
+     *
+     * @param id the element id
+     * @param on {@code true} for chroma
+     */
+    public void setChroma(String id, boolean on) {
+        if (chromas.containsKey(id)) chromas.put(id, on);
+    }
+
+    /**
+     * Tells whether an element has its built-in look: theme colors, alignment,
+     * background and chroma.
+     *
+     * @param id the element id
+     * @return {@code true} if none was changed
+     */
+    public boolean isLookDefault(String id) {
+        return isAccentDefault(id) && isPrimaryDefault(id) && align(id) == HudAlign.LEFT && !background(id) && !chroma(id);
+    }
+
+    /**
+     * Puts one element's look back to the built-in one. Its place and size are not changed.
+     *
+     * @param id the element id
+     */
+    public void resetLook(String id) {
+        resetAccent(id);
+        resetPrimary(id);
+        if (aligns.containsKey(id)) aligns.put(id, HudAlign.LEFT);
+        if (backgrounds.containsKey(id)) backgrounds.put(id, Boolean.FALSE);
+        if (chromas.containsKey(id)) chromas.put(id, Boolean.FALSE);
+    }
+
+    /**
+     * Returns the elements whose look differs from the built-in one, for saving.
+     *
+     * @return the ids, in registration order
+     */
+    public Set<String> changedLooks() {
+        Set<String> changed = new LinkedHashSet<>();
+        for (String id : defaults.keySet()) {
+            if (!isLookDefault(id)) changed.add(id);
+        }
+        return changed;
+    }
+
+    /**
+     * Restores one saved look. An id nobody registered is ignored, and a part that was not saved
+     * (given as {@code null}) keeps its built-in value.
+     *
+     * @param id         the element id
+     * @param align      the saved alignment, or {@code null}
+     * @param background the saved background setting, or {@code null}
+     * @param chroma     the saved chroma setting, or {@code null}
+     */
+    public void loadLook(String id, HudAlign align, Boolean background, Boolean chroma) {
+        if (!defaults.containsKey(id)) return;
+        if (align != null) aligns.put(id, align);
+        if (background != null) backgrounds.put(id, background);
+        if (chroma != null) chromas.put(id, chroma);
+    }
+
+    /**
+     * Puts every element back to its built-in place, size and look.
+     */
     public void resetAll() {
         placements.putAll(defaults);
+        for (String id : defaults.keySet()) {
+            resetLook(id);
+        }
     }
 
     /**
@@ -245,6 +488,10 @@ public final class HudLayout {
         Rect now = bounds(place, screenW, screenH, boxW, boxH);
         Placement resized = new Placement(place.x(), place.y(), clampScale(newScale));
         return placeAt(resized, now.x(), now.y(), screenW, screenH, boxW, boxH);
+    }
+
+    private static int opaque(int color) {
+        return 0xFF000000 | (color & 0xFFFFFF);
     }
 
     private static int scaled(int size, int scalePercent) {

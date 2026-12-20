@@ -15,6 +15,8 @@ public class IntSetting extends Setting<Integer> {
     private final int step;
     private final String suffix;
     private boolean showSeconds;
+    private int displayDivisor = 1;
+    private boolean unlimitedAtMax;
 
     /**
      * Constructs a bounded integer sub-setting suitable for GUI sliders.
@@ -105,13 +107,38 @@ public class IntSetting extends Setting<Integer> {
     }
 
     /**
+     * Shows the value divided by a number with two decimals, so a whole number stored in hundredths
+     * reads as {@code 1.50}. Only the display changes; the stored value stays a whole number.
+     *
+     * @param divisor what the stored value is divided by when shown
+     * @return this setting
+     */
+    public IntSetting decimal(int divisor) {
+        this.displayDivisor = Math.max(1, divisor);
+        return this;
+    }
+
+    /**
+     * Shows the word Unlimited when the value is at its top. Only the display changes.
+     *
+     * @return this setting
+     */
+    public IntSetting unlimitedAtMax() {
+        this.unlimitedAtMax = true;
+        return this;
+    }
+
+    /**
      * Formats the current value for display, with its unit and, for tick values, the seconds.
      *
      * @return the display text, such as {@code "25 ticks (1.25s)"} or {@code "8 px"}
      */
     public String formatValue() {
         int current = getValue();
-        String text = current + suffix;
+        if (unlimitedAtMax && current >= max) return "Unlimited";
+        String text = displayDivisor > 1
+                ? String.format(Locale.ROOT, "%.2f", current / (double) displayDivisor) + suffix
+                : current + suffix;
         if (!showSeconds) return text;
         return text + String.format(Locale.ROOT, " (%.2fs)", current / TICKS_PER_SECOND);
     }

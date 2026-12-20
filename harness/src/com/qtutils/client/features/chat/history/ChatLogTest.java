@@ -30,6 +30,7 @@ public final class ChatLogTest {
         sentFilter();
         storeRoundTrip();
         storeRollover();
+        carryOver();
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) System.exit(1);
     }
@@ -67,6 +68,23 @@ public final class ChatLogTest {
         check(ServerKey.of("a/b\\c").equals("a_b_c"), "path characters replaced");
         check(ServerKey.of(null).equals("unknown"), "null");
         check(ServerKey.of("   ").equals("unknown"), "blank");
+    }
+
+    private static void carryOver() {
+        CarryOver carry = new CarryOver(60_000L);
+        check(!carry.consume(1_000L), "a connection with no request before it is a fresh join");
+        carry.note(10_000L);
+        check(carry.consume(15_000L), "a connection soon after the request is carried over");
+        check(!carry.consume(16_000L), "the request is used up by the first connection");
+        carry.note(10_000L);
+        check(!carry.consume(10_000L + 60_001L), "a connection long after the request is a fresh join");
+        carry.note(10_000L);
+        check(carry.consume(10_000L + 60_000L), "the edge of the window still counts");
+        carry.note(50_000L);
+        check(!carry.consume(40_000L), "a clock that went back is not trusted");
+        carry.note(5_000L);
+        carry.note(100_000L);
+        check(carry.consume(101_000L), "the latest request counts");
     }
 
     private static void sentFilter() {

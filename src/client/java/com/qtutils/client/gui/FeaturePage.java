@@ -2,11 +2,14 @@ package com.qtutils.client.gui;
 
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.featuremanager.settings.ChoiceSetting;
+import com.qtutils.client.featuremanager.settings.ColorSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The page of one feature: its own on and off switch, then one row for each of its settings.
@@ -37,7 +40,18 @@ final class FeaturePage extends Page {
                 }));
             } else if (setting instanceof IntSetting number) {
                 rows.add(new SliderRow(ui, number));
+            } else if (setting instanceof ChoiceSetting choice) {
+                rows.add(new ChoiceRow(ui, choice));
+            } else if (setting instanceof ColorSetting color) {
+                rows.add(new ColorRow(ui, color.getName(), color.getDescription(),
+                        color::getValue, color::setValue, color::getDefaultValue, color::reset));
             }
+        }
+        for (Feature.StatLine line : feature.getStatLines()) {
+            rows.add(new StatRow(ui, line.label(), line.value()));
+        }
+        for (Map.Entry<String, Runnable> action : feature.getPageActions().entrySet()) {
+            rows.add(new ButtonRow(ui, action.getKey(), action.getValue()));
         }
     }
 

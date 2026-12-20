@@ -50,14 +50,14 @@ public class DadJokeFeature extends Feature {
     public DadJokeFeature() {
         super(
                 "Dad Joke Responder",
-                "Highlights 'I'm <word>' in chat with a clickable two-part reply.",
+                "Highlights 'I'm <word>' in chat with a clickable reply.",
                 Category.CHAT,
                 false
         );
 
         IntSetting delaySetting = new IntSetting(
                 "Reply Delay",
-                "How long to wait between 'Hi <word>' and 'I'm <your name>'. 20 ticks = 1 second.",
+                "The wait between the two parts of the reply.",
                 25,
                 5,
                 100,

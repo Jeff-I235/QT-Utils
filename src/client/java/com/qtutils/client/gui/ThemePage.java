@@ -20,6 +20,8 @@ final class ThemePage extends Page {
     ThemePage(UiContext ui) {
         GuiTheme theme = GuiTheme.current();
         rows.add(new ColorRow(ui, theme));
+        rows.add(new ColorRow(ui, "Secondary Color", "The main text color of HUD elements.",
+                theme::secondary, theme::setSecondary, GuiTheme.DEFAULT_SECONDARY));
         rows.add(new SliderRow(ui, theme.backgroundOpacity()));
         rows.add(new SliderRow(ui, theme.textSize(), ui::themeCommitted));
         rows.add(new ButtonRow(ui, "Reset appearance", () -> {
@@ -43,7 +45,7 @@ final class ThemePage extends Page {
 
     @Override
     String description() {
-        return "How this window looks. Changes are saved.";
+        return "How this window looks.";
     }
 
     @Override

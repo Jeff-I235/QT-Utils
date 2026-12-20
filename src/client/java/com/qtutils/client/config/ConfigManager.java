@@ -11,9 +11,12 @@ import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.featuremanager.settings.ChoiceSetting;
+import com.qtutils.client.featuremanager.settings.ColorSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.gui.model.GuiTheme;
+import com.qtutils.client.gui.model.HudAlign;
 import com.qtutils.client.gui.model.HudLayout;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -24,9 +27,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public final class ConfigManager {
 
@@ -67,6 +72,8 @@ public final class ConfigManager {
 
                     for (Feature feature : manager.getFeatures()) {
                         String featureKey = toKey(feature);
+                        //A renamed feature reads what it was saved under before
+                        if (!root.has(featureKey) && feature.getLegacyConfigKey() != null) featureKey = feature.getLegacyConfigKey();
                         if (!root.has(featureKey)) continue;
 
                         JsonElement entry = root.get(featureKey);
@@ -110,6 +117,11 @@ public final class ConfigManager {
                 boolSetting.setValue(valElement.getAsBoolean());
             } else if (setting instanceof IntSetting intSetting && valElement.isJsonPrimitive()) {
                 intSetting.setValue(valElement.getAsInt());
+            } else if (setting instanceof ChoiceSetting choice && valElement.isJsonPrimitive()) {
+                choice.setValue(valElement.getAsString());
+            } else if (setting instanceof ColorSetting colorSetting && valElement.isJsonPrimitive()) {
+                Integer color = GuiTheme.parseHex(valElement.getAsString());
+                if (color != null) colorSetting.setValue(color);
             }
         }
     }
@@ -134,6 +146,10 @@ public final class ConfigManager {
                         settingsObj.addProperty(settingKey, boolSetting.getValue());
                     } else if (setting instanceof IntSetting intSetting) {
                         settingsObj.addProperty(settingKey, intSetting.getValue());
+                    } else if (setting instanceof ChoiceSetting choice) {
+                        settingsObj.addProperty(settingKey, choice.getValue());
+                    } else if (setting instanceof ColorSetting colorSetting) {
+                        if (colorSetting.isCustom()) settingsObj.addProperty(settingKey, GuiTheme.toHex(colorSetting.getValue()));
                     }
                 }
                 featureObj.add("settings", settingsObj);
@@ -154,12 +170,26 @@ public final class ConfigManager {
         }
         root.add(THEME_KEY, theme);
         JsonObject hud = new JsonObject();
-        for (Map.Entry<String, HudLayout.Placement> element : HudLayout.current().saved().entrySet()) {
+        Set<String> changed = new LinkedHashSet<>(HudLayout.current().saved().keySet());
+        changed.addAll(HudLayout.current().changedLooks());
+        for (String id : changed) {
+            HudLayout.Placement placement = HudLayout.current().get(id);
             JsonObject place = new JsonObject();
-            place.addProperty("x", element.getValue().x());
-            place.addProperty("y", element.getValue().y());
-            place.addProperty("scale", element.getValue().scale());
-            hud.add(element.getKey(), place);
+            place.addProperty("x", placement.x());
+            place.addProperty("y", placement.y());
+            place.addProperty("scale", placement.scale());
+            if (!HudLayout.current().isAccentDefault(id)) {
+                place.addProperty("accent", GuiTheme.toHex(HudLayout.current().accent(id)));
+            }
+            if (!HudLayout.current().isPrimaryDefault(id)) {
+                place.addProperty("primary", GuiTheme.toHex(HudLayout.current().primary(id)));
+            }
+            if (HudLayout.current().align(id) != HudAlign.LEFT) {
+                place.addProperty("align", HudLayout.current().align(id).id());
+            }
+            if (HudLayout.current().background(id)) place.addProperty("background", true);
+            if (HudLayout.current().chroma(id)) place.addProperty("chroma", true);
+            hud.add(id, place);
         }
         root.add(HUD_KEY, hud);
         root.addProperty(DEBUG_MODE_KEY, DebugMode.isEnabled());
@@ -203,7 +233,33 @@ public final class ConfigManager {
                     readNumber(place, "x", Double.NaN),
                     readNumber(place, "y", Double.NaN),
                     (int) readNumber(place, "scale", HudLayout.DEFAULT_SCALE));
+            if (place.has("accent") && place.get("accent").isJsonPrimitive()) {
+                Integer accent = GuiTheme.parseHex(place.get("accent").getAsString());
+                if (accent != null) HudLayout.current().loadAccent(element.getKey(), accent);
+            }
+            if (place.has("primary") && place.get("primary").isJsonPrimitive()) {
+                Integer primary = GuiTheme.parseHex(place.get("primary").getAsString());
+                if (primary != null) HudLayout.current().loadPrimary(element.getKey(), primary);
+            }
+            HudAlign align = place.has("align") && place.get("align").isJsonPrimitive()
+                    ? HudAlign.fromId(place.get("align").getAsString()) : null;
+            Boolean background = readFlag(place, "background");
+            Boolean chroma = readFlag(place, "chroma");
+            HudLayout.current().loadLook(element.getKey(), align, background, chroma);
         }
+    }
+
+    /**
+     * Reads a true or false value from a JSON object.
+     *
+     * @param object the object
+     * @param key    the key
+     * @return the value, or {@code null} if missing or not a boolean
+     */
+    private static Boolean readFlag(JsonObject object, String key) {
+        if (!object.has(key) || !object.get(key).isJsonPrimitive()) return null;
+        if (!object.get(key).getAsJsonPrimitive().isBoolean()) return null;
+        return object.get(key).getAsBoolean();
     }
 
     /**

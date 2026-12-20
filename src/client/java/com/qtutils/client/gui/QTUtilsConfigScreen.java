@@ -97,7 +97,7 @@ public class QTUtilsConfigScreen extends Screen {
      */
     @Override
     protected void init() {
-        ui = new UiContext(this.font, this::themeCommitted);
+        ui = new UiContext(this.font, this::themeCommitted, this::layoutPage);
         //The text size scales the whole window, so it is laid out for a screen smaller or larger
         //by that factor and drawn and clicked through the same factor
         scale = GuiTheme.current().textScale();

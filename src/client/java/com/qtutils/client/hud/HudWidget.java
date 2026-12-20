@@ -1,8 +1,13 @@
 package com.qtutils.client.hud;
 
+import com.qtutils.client.gui.model.HudAlign;
 import com.qtutils.client.gui.model.HudLayout;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
+import java.util.List;
 
 /**
  * One thing a feature draws on the game screen. The widget only draws itself at the origin at 100%;
@@ -19,11 +24,16 @@ public abstract class HudWidget {
      */
     public record Size(int w, int h) {}
 
+    private static final int CARD_PADDING = 6;
+    private static final int CARD_LINE_HEIGHT = 11;
+    private static final int CARD_BACKGROUND = 0x88181825;
+
     private final String id;
     private final String title;
 
     /**
-     * Creates a widget and gives it its built-in place.
+     * Creates a widget and gives it its built-in place. Its colors follow the theme until the
+     * player picks its own in the GUI editor.
      *
      * @param id       a short unique id, saved in the config
      * @param title    the name shown in the GUI editor
@@ -34,6 +44,75 @@ public abstract class HudWidget {
         this.id = id;
         this.title = title;
         HudLayout.current().register(id, defaultX, defaultY);
+    }
+
+    /**
+     * Returns the widget's accent color, which the player can change in the GUI editor. A widget
+     * uses it for the parts that mark it, such as a title or a value.
+     *
+     * @return the color as opaque ARGB
+     */
+    protected final int accent() {
+        return HudLayout.current().accent(id);
+    }
+
+    /**
+     * Returns the widget's primary color, the color of its main text such as its labels. The
+     * player can change it in the GUI editor.
+     *
+     * @return the color as opaque ARGB
+     */
+    protected final int primary() {
+        return HudLayout.current().primary(id);
+    }
+
+    /**
+     * Makes text in the widget's accent color, or in chroma if the player turned that on.
+     *
+     * @param text the text
+     * @param bold {@code true} for bold text
+     * @return the colored text
+     */
+    protected final MutableComponent accentText(String text, boolean bold) {
+        return HudText.accent(id, text, bold);
+    }
+
+    /**
+     * Works out the size of a card of text lines, with the standard padding.
+     *
+     * @param font  the font
+     * @param lines the lines
+     * @return the size at 100%
+     */
+    protected static Size measureCard(Font font, List<Component> lines) {
+        int widest = 0;
+        for (Component line : lines) {
+            widest = Math.max(widest, font.width(line));
+        }
+        return new Size(widest + (CARD_PADDING * 2), (lines.size() * CARD_LINE_HEIGHT) + (CARD_PADDING * 2) - 2);
+    }
+
+    /**
+     * Draws a card of text lines at the origin, with the background and alignment the player chose
+     * for this widget.
+     *
+     * @param graphics the graphics
+     * @param font     the font
+     * @param lines    the lines
+     * @param size     the size from {@link #measureCard}
+     */
+    protected final void drawCard(GuiGraphicsExtractor graphics, Font font, List<Component> lines, Size size) {
+        boolean background = HudLayout.current().background(id);
+        if (background) graphics.fill(0, 0, size.w(), size.h(), CARD_BACKGROUND);
+        HudAlign align = HudLayout.current().align(id);
+        int contentWidth = size.w() - (CARD_PADDING * 2);
+        int textY = CARD_PADDING;
+        for (Component line : lines) {
+            int textX = CARD_PADDING + align.offset(contentWidth, font.width(line));
+            //Without a background the text gets a shadow so it stays readable
+            graphics.text(font, line, textX, textY, primary(), !background);
+            textY += CARD_LINE_HEIGHT;
+        }
     }
 
     /**

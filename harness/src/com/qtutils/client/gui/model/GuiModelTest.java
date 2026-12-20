@@ -20,6 +20,9 @@ public final class GuiModelTest {
         search();
         slider();
         hud();
+        hudColors();
+        hudLooks();
+        editorGeometry();
         konami();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -327,6 +330,166 @@ public final class GuiModelTest {
         boolean done = false;
         for (int key : keys) done = tracker.accept(key);
         return done;
+    }
+
+    private static void hudColors() {
+        HudLayout layout = HudLayout.create();
+        layout.register("a", 0.1, 0.1);
+        layout.register("b", 0.2, 0.2);
+        GuiTheme themeNow = GuiTheme.current();
+        check(layout.accent("a") == themeNow.accent() && layout.accent("b") == themeNow.accent(), "elements follow the theme accent");
+        check(layout.isAccentDefault("a"), "no custom accent at first");
+        check(layout.accent("ghost") == themeNow.accent(), "an unknown id gives the theme accent");
+        check(layout.savedAccents().isEmpty(), "following the theme saves nothing");
+        int oldAccent = themeNow.accent();
+        themeNow.setAccent(0xFF123456);
+        check(layout.accent("a") == 0xFF123456 && layout.primary("a") == themeNow.secondary(), "a theme change shows at once");
+        themeNow.setSecondary(0xFFABCDEF);
+        check(layout.primary("a") == 0xFFABCDEF, "elements follow the theme secondary");
+        themeNow.setAccent(oldAccent);
+        themeNow.setSecondary(GuiTheme.DEFAULT_SECONDARY);
+
+        layout.setAccent("a", 0xFF112233);
+        check(layout.accent("a") == 0xFF112233 && !layout.isAccentDefault("a"), "set changes the accent");
+        check(layout.isDefault("a"), "a color change leaves the place alone");
+        check(layout.savedAccents().size() == 1 && layout.savedAccents().get("a") == 0xFF112233, "a changed accent is saved");
+        layout.setAccent("a", 0x00ABCDEF);
+        check(layout.accent("a") == 0xFFABCDEF, "an accent is made opaque");
+        layout.setAccent("ghost", 0xFF000000);
+        check(layout.savedAccents().size() == 1 && layout.accent("ghost") == GuiTheme.current().accent(), "an unknown id is not stored");
+        layout.resetAccent("a");
+        check(layout.isAccentDefault("a") && layout.savedAccents().isEmpty() && layout.accent("a") == themeNow.accent(), "reset follows the theme again");
+
+        layout.setAccent("b", 0xFF0000FF);
+        layout.reset("b");
+        check(layout.accent("b") == 0xFF0000FF, "putting the place back keeps the color");
+        layout.resetAccent("b");
+        check(layout.accent("b") == GuiTheme.current().accent(), "reset accent follows the theme");
+        layout.setAccent("a", 0xFF010203);
+        layout.setAccent("b", 0xFF040506);
+        layout.set("a", new HudLayout.Placement(0.5, 0.5, 150));
+        layout.resetAll();
+        check(layout.isAccentDefault("a") && layout.isAccentDefault("b") && layout.isDefault("a"), "reset all returns places and colors");
+
+        layout.loadAccent("a", 0xFF778899);
+        check(layout.accent("a") == 0xFF778899, "load restores a saved accent");
+        layout.loadAccent("ghost", 0xFF778899);
+        check(layout.savedAccents().size() == 1, "a saved accent for an unknown id is ignored");
+    }
+
+    private static void hudLooks() {
+        HudLayout layout = HudLayout.create();
+        layout.register("a", 0.1, 0.1);
+        layout.register("b", 0.2, 0.2);
+        check(layout.align("a") == HudAlign.LEFT && !layout.background("a") && !layout.chroma("a"), "a new element has the plain look, with no background");
+        check(layout.isLookDefault("a") && layout.changedLooks().isEmpty(), "the plain look saves nothing");
+        check(layout.align("ghost") == HudAlign.LEFT && !layout.background("ghost") && !layout.chroma("ghost"), "an unknown id has the plain look");
+
+        layout.setAlign("a", HudAlign.RIGHT);
+        check(layout.align("a") == HudAlign.RIGHT && !layout.isLookDefault("a"), "alignment changes");
+        check(layout.changedLooks().contains("a") && layout.changedLooks().size() == 1, "a changed alignment is saved");
+        check(layout.isDefault("a") && layout.isAccentDefault("a"), "alignment leaves place and color alone");
+        layout.setAlign("a", HudAlign.LEFT);
+        check(layout.isLookDefault("a"), "alignment back to left is the plain look");
+        layout.setBackground("a", true);
+        check(layout.background("a") && !layout.isLookDefault("a"), "background turns on");
+        layout.setChroma("a", true);
+        check(layout.chroma("a"), "chroma turns on");
+        layout.setAccent("b", 0xFF00FF00);
+        check(layout.changedLooks().size() == 2, "a color change counts as a look change");
+        layout.setAlign("ghost", HudAlign.CENTER);
+        layout.setBackground("ghost", true);
+        layout.setChroma("ghost", true);
+        check(layout.changedLooks().size() == 2 && !layout.background("ghost") && !layout.chroma("ghost"), "an unknown id is not stored");
+        layout.setAlign("a", null);
+        check(layout.align("a") == HudAlign.LEFT, "a null alignment is ignored");
+
+        layout.setAlign("a", HudAlign.CENTER);
+        layout.resetLook("a");
+        check(layout.isLookDefault("a") && layout.align("a") == HudAlign.LEFT && !layout.background("a") && !layout.chroma("a"), "reset look returns the plain look, background off");
+        layout.setAlign("b", HudAlign.CENTER);
+        layout.set("b", new HudLayout.Placement(0.5, 0.5, 150));
+        layout.reset("b");
+        check(layout.align("b") == HudAlign.CENTER && layout.accent("b") == 0xFF00FF00, "putting the place back keeps the look");
+        layout.set("b", new HudLayout.Placement(0.5, 0.5, 150));
+        layout.resetLook("b");
+        check(layout.accent("b") == GuiTheme.current().accent() && layout.align("b") == HudAlign.LEFT, "reset look includes the color");
+        check(!layout.isDefault("b"), "reset look leaves the place alone");
+        layout.reset("b");
+
+        layout.setBackground("a", true);
+        layout.setChroma("b", true);
+        layout.resetAll();
+        check(!layout.background("a"), "reset all turns the background off");
+        check(layout.changedLooks().isEmpty() && layout.isDefault("b"), "reset all returns places and looks");
+
+        layout.loadLook("a", HudAlign.CENTER, true, true);
+        check(layout.align("a") == HudAlign.CENTER && layout.background("a") && layout.chroma("a"), "load restores a saved look");
+        layout.loadLook("b", null, null, true);
+        check(layout.align("b") == HudAlign.LEFT && !layout.background("b") && layout.chroma("b"), "a part that was not saved keeps its built-in value");
+        layout.loadLook("ghost", HudAlign.RIGHT, false, true);
+        check(layout.changedLooks().size() == 2, "a saved look for an unknown id is ignored");
+
+        //Primary color
+        HudLayout colors = HudLayout.create();
+        colors.register("p", 0.1, 0.1);
+        check(colors.primary("p") == GuiTheme.current().secondary() && colors.primary("ghost") == GuiTheme.current().secondary(), "primary follows the theme secondary");
+        check(colors.isLookDefault("p") && colors.changedLooks().isEmpty(), "white primary saves nothing");
+        colors.setPrimary("p", 0x00AA5500);
+        check(colors.primary("p") == 0xFFAA5500 && !colors.isLookDefault("p"), "primary is changed and made opaque");
+        check(colors.accent("p") == GuiTheme.current().accent(), "primary leaves the accent alone");
+        check(colors.changedLooks().contains("p") && colors.isDefault("p"), "a changed primary is saved, the place is not");
+        colors.setPrimary("ghost", 0xFF000000);
+        check(colors.primary("ghost") == GuiTheme.current().secondary() && colors.changedLooks().size() == 1, "an unknown id has no primary stored");
+        colors.setAccent("p", 0xFF445566);
+        colors.resetLook("p");
+        check(colors.primary("p") == GuiTheme.current().secondary() && colors.accent("p") == GuiTheme.current().accent() && colors.isLookDefault("p"), "reset look returns both colors");
+        colors.setPrimary("p", 0xFF010203);
+        colors.resetAll();
+        check(colors.primary("p") == GuiTheme.current().secondary(), "reset all returns the primary");
+        colors.loadPrimary("p", 0xFF778899);
+        colors.loadPrimary("ghost", 0xFF778899);
+        check(colors.primary("p") == 0xFF778899 && colors.changedLooks().size() == 1, "load restores a saved primary and ignores unknown ids");
+        colors.resetPrimary("p");
+        check(colors.isLookDefault("p"), "resetting the primary is the plain look");
+
+        check(HudAlign.LEFT.next() == HudAlign.CENTER && HudAlign.CENTER.next() == HudAlign.RIGHT && HudAlign.RIGHT.next() == HudAlign.LEFT, "alignment goes round");
+        check(HudAlign.fromId("center") == HudAlign.CENTER && HudAlign.fromId("nope") == null && HudAlign.fromId(null) == null, "alignment by saved name");
+        check(HudAlign.LEFT.offset(100, 40) == 0 && HudAlign.CENTER.offset(100, 40) == 30 && HudAlign.RIGHT.offset(100, 40) == 60, "line offsets");
+        check(HudAlign.CENTER.offset(100, 41) == 29, "the middle rounds down");
+        check(HudAlign.RIGHT.offset(30, 40) == 0 && HudAlign.CENTER.offset(30, 40) == 0, "a line wider than the area starts at the edge");
+
+        check(ChromaMath.color(0, 0) == new Hsv(0f, ChromaMath.SATURATION, 1f).toRgb(), "chroma starts at red");
+        check(ChromaMath.color(0, 0) == ChromaMath.color(ChromaMath.PERIOD_MS, 0), "chroma repeats every period");
+        check(ChromaMath.color(0, 0) == ChromaMath.color(ChromaMath.PERIOD_MS * 7, 0), "chroma repeats after many periods");
+        check(ChromaMath.color(0, 0) != ChromaMath.color(ChromaMath.PERIOD_MS / 3, 0), "chroma moves with time");
+        check(ChromaMath.color(1000, 0) != ChromaMath.color(1000, 5), "characters get different colors");
+        check(ChromaMath.color(1000, 3) == ChromaMath.color(1000 - (long) (ChromaMath.PERIOD_MS * 3 * ChromaMath.STEP), 0), "later characters are the same wave, behind");
+        check((ChromaMath.color(123456789L, 42) >>> 24) == 0xFF, "chroma is opaque");
+        check(ChromaMath.color(-500, 2) == ChromaMath.color(ChromaMath.PERIOD_MS - 500, 2), "negative time wraps");
+    }
+
+    private static void editorGeometry() {
+        Rect element = new Rect(100, 50, 80, 40);
+        Rect right = EditorGeometry.swatch(element, 400, 10, 4);
+        check(right.x() == 184 && right.y() == 50 && right.w() == 10 && right.h() == 10, "the square goes right of the element");
+        Rect left = EditorGeometry.swatch(new Rect(330, 50, 60, 40), 400, 10, 4);
+        check(left.x() == 316 && left.y() == 50, "with no room on the right it goes left");
+        Rect inside = EditorGeometry.swatch(new Rect(0, 20, 400, 40), 400, 10, 4);
+        check(inside.x() == 388 && inside.y() == 22, "with no room either side it goes inside the corner");
+        check(EditorGeometry.swatch(new Rect(100, -5, 80, 40), 400, 10, 4).y() == 0, "the square stays on the screen at the top");
+        Rect exact = EditorGeometry.swatch(new Rect(100, 50, 286, 40), 400, 10, 4);
+        check(exact.x() == 390, "a square that just fits stays on the right");
+
+        Rect anchor = new Rect(184, 50, 10, 10);
+        Rect panel = EditorGeometry.panel(anchor, 156, 117, 400, 300);
+        check(panel.x() == 198 && panel.y() == 50 && panel.w() == 156 && panel.h() == 117, "the panel opens right of its square");
+        Rect flipped = EditorGeometry.panel(new Rect(300, 50, 10, 10), 156, 117, 400, 300);
+        check(flipped.x() == 140, "with no room on the right the panel opens on the left");
+        Rect low = EditorGeometry.panel(anchor, 156, 117, 400, 120);
+        check(low.y() == 3 && low.bottom() == 120, "the panel is moved up to fit");
+        Rect tight = EditorGeometry.panel(new Rect(5, 5, 10, 10), 156, 117, 100, 100);
+        check(tight.x() == 0 && tight.y() == 0, "a screen smaller than the panel gives the top-left");
     }
 
     private static void konami() {

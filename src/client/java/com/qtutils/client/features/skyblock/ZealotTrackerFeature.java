@@ -19,6 +19,7 @@ import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
+import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -60,6 +61,9 @@ import java.util.regex.Pattern;
  * Passive Zealot tracker. Reads client state and draws the HUD only.
  */
 public class ZealotTrackerFeature extends Feature {
+
+    //The id the card's place and color are saved under
+    private static final String HUD_ID = "zealot_tracker";
 
     /**
      * A value the tracker cannot read passively, with the menu command that shows it.
@@ -146,28 +150,28 @@ public class ZealotTrackerFeature extends Feature {
     /** Initializes the feature and its settings. */
     public ZealotTrackerFeature() {
         super("Zealot Tracker",
-                "Counts your Zealot kills in the End and shows them on screen. Matches your Bestiary.",
+                "Counts your Zealot kills in the End and shows them on screen.",
                 Category.SKYBLOCK, true);
         //Pet bonuses are not settings: they are read from the Pets menu and the Kill Combo messages
         this.endOnly = registerSetting(new BooleanSetting(
                 "Only in End Areas",
-                "Show the HUD only in the Dragon's Nest and Zealot Bruiser Hideout. Kills in The End always count.",
+                "Show the HUD only in the Dragon's Nest and Zealot Bruiser Hideout.",
                 true));
         this.showLobbyKills = registerSetting(new BooleanSetting(
-                "Show Lobby Kills", "Add a HUD line with the kills since you joined this lobby.", true));
+                "Show Lobby Kills", "Add a line with the kills since you joined this lobby.", true));
         this.showZealotsPerEye = registerSetting(new BooleanSetting(
-                "Show Zealots per Eye", "Add a HUD line with your kills divided by the Summoning Eyes you got.",
+                "Show Zealots per Eye", "Add a line with kills per Summoning Eye.",
                 false));
         this.showEyesPerHour = registerSetting(new BooleanSetting(
-                "Show Eyes per Hour", "Add a HUD line with the Summoning Eyes you get per hour of farming.", false));
+                "Show Eyes per Hour", "Add a line with Summoning Eyes per hour.", false));
         this.pityCorrect = registerSetting(new BooleanSetting(
                 "Correct with Pity Widget",
-                "If your tab list shows the Special Zealot pity widget, use it to fix missed or extra kills within about a minute.",
+                "Use the Special Zealot pity widget in the tab list to correct missed kills.",
                 true));
         registerHudWidget(new ZealotHud());
         this.eventPercent = registerSetting(new IntSetting(
                 "Event XP Bonus",
-                "Extra skill XP Hypixel is giving (events, maintenance), in percent. Checked on joining from a lobby.",
+                "Extra skill XP from events, in percent.",
                 30, 0, 200, 1, "%"));
 
         bestiaryScreen.register();
@@ -631,18 +635,11 @@ public class ZealotTrackerFeature extends Feature {
      */
     private final class ZealotHud extends HudWidget {
 
-        private static final int PADDING = 6;
-        private static final int LINE_HEIGHT = 11;
-        private static final int BACKGROUND = 0x88181825;
-        //Blue and white, matching the [QT] chat style
-        private static final int ACCENT = 0xFF5555FF;
-        private static final int TEXT = 0xFFFFFFFF;
-
         private List<Component> lines = List.of();
         private Size size = new Size(0, 0);
 
         ZealotHud() {
-            super("zealot_tracker", "Zealot Tracker", 0.02, 0.03);
+            super(HUD_ID, "Zealot Tracker", 0.02, 0.03);
         }
 
         /**
@@ -665,11 +662,7 @@ public class ZealotTrackerFeature extends Feature {
         @Override
         public Size measure(Font font) {
             lines = buildHudLines(engine.total());
-            int maxTextWidth = 0;
-            for (Component line : lines) {
-                maxTextWidth = Math.max(maxTextWidth, font.width(line));
-            }
-            size = new Size(maxTextWidth + (PADDING * 2) + 2, (lines.size() * LINE_HEIGHT) + (PADDING * 2) - 2);
+            size = measureCard(font, lines);
             return size;
         }
 
@@ -681,13 +674,7 @@ public class ZealotTrackerFeature extends Feature {
          */
         @Override
         public void draw(GuiGraphicsExtractor graphics, Font font) {
-            graphics.fill(0, 0, size.w(), size.h(), BACKGROUND);
-            graphics.fill(0, 0, 2, size.h(), ACCENT);
-            int textY = PADDING;
-            for (Component line : lines) {
-                graphics.text(font, line, PADDING + 2, textY, TEXT);
-                textY += LINE_HEIGHT;
-            }
+            drawCard(graphics, font, lines, size);
         }
     }
 
@@ -699,8 +686,7 @@ public class ZealotTrackerFeature extends Feature {
      */
     private List<Component> buildHudLines(int totalKills) {
         List<Component> lines = new ArrayList<>();
-        MutableComponent title = Component.literal("Zealot Tracker");
-        title.withStyle(QtChat.PREFIX_COLOR, ChatFormatting.BOLD);
+        MutableComponent title = HudText.accent(HUD_ID, "Zealot Tracker", true);
         lines.add(title);
         addStat(lines, "Kills", String.format(Locale.ROOT, "%,d", totalKills));
         if (showLobbyKills.getValue()) {
@@ -732,16 +718,16 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Appends one overlay row: the label in white, the value in blue.
+     * Appends one overlay row: the label in the card's primary color, the value in its accent color or chroma.
      *
      * @param lines the rows being built
      * @param label the row label
      * @param value the row value
      */
     private static void addStat(List<Component> lines, String label, String value) {
+        //The label has no color of its own, so it takes the card's primary color
         MutableComponent line = Component.literal(label + ": ");
-        line.withStyle(QtChat.TEXT_COLOR);
-        line.append(Component.literal(value).withStyle(QtChat.PREFIX_COLOR));
+        line.append(HudText.accent(HUD_ID, value, false));
         lines.add(line);
     }
 

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public abstract class Feature {
 
@@ -225,6 +226,54 @@ public abstract class Feature {
      * Called once when the game is closing, enabled or not, to save anything that must survive.
      */
     public void onShutdown() {}
+
+    /**
+     * One line of figures on the feature's page.
+     *
+     * @param label the name of the figure, or a heading when there is no value
+     * @param value reads the figure when the page is drawn, {@code null} for a heading
+     */
+    public record StatLine(String label, Supplier<String> value) {
+
+        /**
+         * Makes a heading line.
+         *
+         * @param label the heading
+         * @return the line
+         */
+        public static StatLine heading(String label) {
+            return new StatLine(label, null);
+        }
+    }
+
+    /**
+     * Returns the figures the feature shows on its page, under its settings. The list must keep the
+     * same length, since the page is built once.
+     *
+     * @return the lines, in display order
+     */
+    public List<StatLine> getStatLines() {
+        return List.of();
+    }
+
+    /**
+     * Returns the buttons the feature has on its page, under its figures.
+     *
+     * @return each button's text mapped to what it does, in display order
+     */
+    public Map<String, Runnable> getPageActions() {
+        return Map.of();
+    }
+
+    /**
+     * Returns the key the feature's settings were saved under before it was renamed, so they carry
+     * over once.
+     *
+     * @return the old key, or {@code null} if the feature was never renamed
+     */
+    public String getLegacyConfigKey() {
+        return null;
+    }
 
     /**
      * Returns the feature's chat commands and what each does, for {@code /qt help}.

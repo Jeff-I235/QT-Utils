@@ -13,6 +13,7 @@ import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
+import com.qtutils.client.features.chat.history.CarryOver;
 import com.qtutils.client.features.chat.history.ChatLogRecord;
 import com.qtutils.client.features.chat.history.ChatLogStore;
 import com.qtutils.client.features.chat.history.SentFilter;
@@ -69,6 +70,8 @@ public class ChatHistoryFeature extends Feature {
     private static final int RESTORE_SETTLE_TICKS = 10;
     //Restored lines are given this age so they do not flash and fade away
     private static final int OLD_AGE_TICKS = 1_000_000;
+    //How long (ms) after the server asks to set the connection up again a new connection counts as the one that follows
+    private static final long CARRY_WINDOW_MS = 60_000L;
     private static final String MOD_LINE_PREFIX = "[QT] ";
     private static final String TIP_ID = "chat_history";
     private static final String DIVIDER_TEXT = "---- restored from your last session ----";
@@ -77,6 +80,7 @@ public class ChatHistoryFeature extends Feature {
     private final BooleanSetting saveHidden;
     private final BooleanSetting restoreSent;
 
+    private final CarryOver carryOver = new CarryOver(CARRY_WINDOW_MS);
     private final Path root = FabricLoader.getInstance().getGameDir().resolve("qtutils-chat");
     private final ExecutorService worker = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "QTUtils-chat-history");
@@ -108,19 +112,19 @@ public class ChatHistoryFeature extends Feature {
      */
     public ChatHistoryFeature() {
         super("Chat History",
-                "Keeps much more chat than Minecraft's 100 lines and puts it back when you rejoin a server.",
+                "Keeps more chat than Minecraft's 100 lines and restores it when you rejoin a server.",
                 Category.CHAT,
                 true);
         this.historyLines = registerSetting(new IntSetting(
-                "History Lines", "How many chat lines stay on screen to scroll back through.",
+                "History Lines", "How many chat lines are kept to scroll back through.",
                 5000, 100, 20000, 100, " lines"));
         this.saveHidden = registerSetting(new BooleanSetting(
                 "Save Hidden Messages",
-                "Also save messages other mods removed from your chat. They are never shown again.",
+                "Also save messages other mods removed from your chat.",
                 true));
         this.restoreSent = registerSetting(new BooleanSetting(
                 "Restore Sent Messages",
-                "Put the messages and commands you typed back in the up-arrow history, in order, when you rejoin.",
+                "Restore the messages and commands you sent to the up-arrow history.",
                 true));
         ChatHistoryHooks.bind(this);
         ClientReceiveMessageEvents.GAME_CANCELED.register(this::onHidden);
@@ -133,6 +137,14 @@ public class ChatHistoryFeature extends Feature {
      */
     int historyLines() {
         return historyLines.getValue();
+    }
+
+    /**
+     * Called when the server asks the game to set the connection up again, which is how the
+     * proxy moves a player to another server. The chat window is kept through it.
+     */
+    void onReconfiguration() {
+        carryOver.note(System.currentTimeMillis());
     }
 
     /**
@@ -169,7 +181,11 @@ public class ChatHistoryFeature extends Feature {
             pending = null;
             sessionStarted = false;
             settleTicks = 0;
-            if (connection != null) startSession(connection, true);
+            if (connection != null) {
+                //A server switch keeps the chat window, so the history is already in it
+                boolean carried = carryOver.consume(System.currentTimeMillis());
+                startSession(connection, !carried);
+            }
         } else if (connection != null && !sessionStarted) {
             //Turned on while already connected: save from now on, nothing to restore
             startSession(connection, false);

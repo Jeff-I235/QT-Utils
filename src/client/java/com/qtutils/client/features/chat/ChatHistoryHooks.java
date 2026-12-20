@@ -34,6 +34,15 @@ public final class ChatHistoryHooks {
     }
 
     /**
+     * Called when the server asks the game to set the connection up again, before the new
+     * connection exists.
+     */
+    public static void reconfigurationStarted() {
+        ChatHistoryFeature active = active();
+        if (active != null) active.onReconfiguration();
+    }
+
+    /**
      * Called for every line the player sends, before it joins the up-arrow history.
      *
      * @param text the line, with a leading slash for a command

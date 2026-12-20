@@ -15,20 +15,24 @@ public final class GuiTheme {
 
     /** The accent color the window starts with. */
     public static final int DEFAULT_ACCENT = 0xFF4048CF;
+    //The secondary color at first: white, the color of the main text of HUD elements
+    public static final int DEFAULT_SECONDARY = 0xFFFFFFFF;
 
     //Saved keys
     private static final String ACCENT_KEY = "accent";
+    private static final String SECONDARY_KEY = "secondary";
     private static final String OPACITY_KEY = "background_opacity";
     private static final String TEXT_SIZE_KEY = "text_size";
 
     private static final GuiTheme CURRENT = new GuiTheme();
 
     private int accent = DEFAULT_ACCENT;
+    private int secondary = DEFAULT_SECONDARY;
     private final IntSetting backgroundOpacity = new IntSetting("Background Opacity",
-            "How solid the sidebar and page backgrounds are. At 0% the game shows through behind them.",
+            "How solid the sidebar and page backgrounds are.",
             100, 0, 100, 5, "%");
     private final IntSetting textSize = new IntSetting("Text Size",
-            "Makes the text and controls in this window smaller or larger. It takes effect when you let go of the slider.",
+            "The size of the text and controls in this window.",
             100, 70, 150, 5, "%");
 
     /**
@@ -66,6 +70,34 @@ public final class GuiTheme {
      */
     public boolean isAccentDefault() {
         return accent == DEFAULT_ACCENT;
+    }
+
+    /**
+     * Returns the secondary color, which HUD elements use for their main text unless they have a
+     * color of their own.
+     *
+     * @return the color as opaque ARGB
+     */
+    public int secondary() {
+        return secondary;
+    }
+
+    /**
+     * Sets the secondary color. It is made fully opaque.
+     *
+     * @param argb the new color
+     */
+    public void setSecondary(int argb) {
+        secondary = 0xFF000000 | (argb & 0xFFFFFF);
+    }
+
+    /**
+     * Tells whether the secondary color is the standard one.
+     *
+     * @return {@code true} if it is
+     */
+    public boolean isSecondaryDefault() {
+        return secondary == DEFAULT_SECONDARY;
     }
 
     /**
@@ -116,6 +148,7 @@ public final class GuiTheme {
      */
     public void resetAll() {
         accent = DEFAULT_ACCENT;
+        secondary = DEFAULT_SECONDARY;
         backgroundOpacity.reset();
         textSize.reset();
     }
@@ -128,6 +161,7 @@ public final class GuiTheme {
     public Map<String, String> toMap() {
         Map<String, String> saved = new LinkedHashMap<>();
         if (!isAccentDefault()) saved.put(ACCENT_KEY, toHex(accent));
+        if (!isSecondaryDefault()) saved.put(SECONDARY_KEY, toHex(secondary));
         if (backgroundOpacity.getValue() != backgroundOpacity.getDefaultValue()) {
             saved.put(OPACITY_KEY, String.valueOf(backgroundOpacity.getValue()));
         }
@@ -147,6 +181,8 @@ public final class GuiTheme {
         if (saved == null) return;
         Integer color = parseHex(saved.get(ACCENT_KEY));
         if (color != null) setAccent(color);
+        Integer second = parseHex(saved.get(SECONDARY_KEY));
+        if (second != null) setSecondary(second);
         Integer opacity = SliderMath.parse(saved.get(OPACITY_KEY));
         if (opacity != null) backgroundOpacity.setValue(opacity);
         Integer size = SliderMath.parse(saved.get(TEXT_SIZE_KEY));

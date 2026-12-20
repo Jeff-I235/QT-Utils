@@ -5,7 +5,15 @@
 	"client": [
 		"ClientPacketListenerMixin",
 		"ChatComponentAccessor",
-		"ChatComponentMixin"
+		"ChatComponentMixin",
+		"EntityRendererMixin",
+		"GuiRendererAccessor",
+		"GuiRendererCacheMixin",
+		"HudCacheMixin",
+		"ItemInHandRendererMixin",
+		"LevelExtractorMixin",
+		"LivingEntityMixin",
+		"MinecraftMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -7,6 +7,9 @@ import com.qtutils.client.gui.model.ThemeColor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+
 /**
  * The accent color row of the Theme page: a square to pick saturation and brightness, a bar to
  * pick the hue, a box to type the color in, and a Reset button. Every shade the window uses
@@ -26,7 +29,10 @@ final class ColorRow extends LabeledRow {
 
     private enum Drag { NONE, SQUARE, HUE }
 
-    private final GuiTheme theme;
+    private final IntSupplier getter;
+    private final IntConsumer setter;
+    private final IntSupplier defaultColor;
+    private final Runnable resetAction;
     private final TextField field;
     private float hue;
     private float saturation;
@@ -40,18 +46,52 @@ final class ColorRow extends LabeledRow {
     private Rect reset = Rect.EMPTY;
 
     /**
-     * Creates the row.
+     * Creates the accent color row of the Theme page.
      *
      * @param ui    the shared window state
      * @param theme the theme whose accent it edits
      */
     ColorRow(UiContext ui, GuiTheme theme) {
-        super(ui, "Accent Color",
-                "The color of the top bar, switches, sliders and highlights. Every shade follows it. Drag in the square and the bar, or type a hex color such as #FF69B4.");
-        this.theme = theme;
+        this(ui, "Accent Color",
+                "The window's bar, switches and sliders, and the accent color of HUD elements.",
+                theme::accent, theme::setAccent, GuiTheme.DEFAULT_ACCENT);
+    }
+
+    /**
+     * Creates a row that edits any color.
+     *
+     * @param ui           the shared window state
+     * @param name         the row's name
+     * @param description  what the color is for
+     * @param getter       reads the color
+     * @param setter       writes the color
+     * @param defaultColor the color the Reset button puts back
+     */
+    ColorRow(UiContext ui, String name, String description, IntSupplier getter, IntConsumer setter, int defaultColor) {
+        this(ui, name, description, getter, setter, () -> defaultColor, () -> setter.accept(defaultColor));
+    }
+
+    /**
+     * Creates a row for a color that follows another color until it is changed.
+     *
+     * @param ui           the shared window state
+     * @param name         the row's name
+     * @param description  what the color is for
+     * @param getter       reads the color
+     * @param setter       writes the color
+     * @param defaultColor reads the color it follows
+     * @param resetAction  makes it follow again
+     */
+    ColorRow(UiContext ui, String name, String description, IntSupplier getter, IntConsumer setter,
+             IntSupplier defaultColor, Runnable resetAction) {
+        super(ui, name, description);
+        this.getter = getter;
+        this.setter = setter;
+        this.defaultColor = defaultColor;
+        this.resetAction = resetAction;
         this.field = new TextField(ui, 9, this::commitTyped);
         syncFromTheme(true);
-        this.field.setText(GuiTheme.toHex(theme.accent()));
+        this.field.setText(GuiTheme.toHex(getter.getAsInt()));
     }
 
     @Override
@@ -84,13 +124,13 @@ final class ColorRow extends LabeledRow {
      * @param force take them even if the accent looks unchanged
      */
     private void syncFromTheme(boolean force) {
-        if (!force && theme.accent() == lastAccent) return;
-        Hsv hsv = Hsv.fromRgb(theme.accent());
+        if (!force && getter.getAsInt() == lastAccent) return;
+        Hsv hsv = Hsv.fromRgb(getter.getAsInt());
         //A gray or black has no hue of its own, so keep the one the player was on
         if (hsv.s() > 0f && hsv.v() > 0f) hue = hsv.h();
         saturation = hsv.s();
         value = hsv.v();
-        lastAccent = theme.accent();
+        lastAccent = getter.getAsInt();
     }
 
     @Override
@@ -119,10 +159,10 @@ final class ColorRow extends LabeledRow {
         graphics.fill(hueBar.x() - 3, hueY - 2, hueBar.right() + 3, hueY + 3, MARKER_DARK);
         graphics.fill(hueBar.x() - 2, hueY - 1, hueBar.right() + 2, hueY + 2, MARKER_LIGHT);
 
-        ui.box(graphics, swatch, theme.accent(), border);
-        if (!field.isFocused()) field.setText(GuiTheme.toHex(theme.accent()));
+        ui.box(graphics, swatch, getter.getAsInt(), border);
+        if (!field.isFocused()) field.setText(GuiTheme.toHex(getter.getAsInt()));
         field.render(graphics, mouseX, mouseY);
-        ui.button(graphics, reset, "Reset", reset.contains(mouseX, mouseY), !theme.isAccentDefault());
+        ui.button(graphics, reset, "Reset", reset.contains(mouseX, mouseY), getter.getAsInt() != defaultColor.getAsInt());
     }
 
     @Override
@@ -132,10 +172,10 @@ final class ColorRow extends LabeledRow {
         double x = event.x();
         double y = event.y();
         if (reset.contains(x, y)) {
-            if (!theme.isAccentDefault()) {
-                theme.setAccent(GuiTheme.DEFAULT_ACCENT);
+            if (getter.getAsInt() != defaultColor.getAsInt()) {
+                resetAction.run();
                 syncFromTheme(true);
-                field.setText(GuiTheme.toHex(theme.accent()));
+                field.setText(GuiTheme.toHex(getter.getAsInt()));
                 ui.save();
             }
             return true;
@@ -180,8 +220,8 @@ final class ColorRow extends LabeledRow {
         } else if (drag == Drag.HUE) {
             hue = clamp((float) ((mouseY - hueBar.y()) / (hueBar.h() - 1)));
         }
-        theme.setAccent(new Hsv(hue, saturation, value).toRgb());
-        lastAccent = theme.accent();
+        setter.accept(new Hsv(hue, saturation, value).toRgb());
+        lastAccent = getter.getAsInt();
     }
 
     private static float clamp(float number) {
@@ -196,10 +236,10 @@ final class ColorRow extends LabeledRow {
     private void commitTyped(String text) {
         Integer typed = GuiTheme.parseHex(text);
         if (typed != null) {
-            theme.setAccent(typed);
+            setter.accept(typed);
             syncFromTheme(true);
             ui.save();
         }
-        field.setText(GuiTheme.toHex(theme.accent()));
+        field.setText(GuiTheme.toHex(getter.getAsInt()));
     }
 }

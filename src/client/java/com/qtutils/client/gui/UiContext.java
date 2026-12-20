@@ -17,6 +17,7 @@ final class UiContext {
     final Font font;
     private final GuiTheme theme = GuiTheme.current();
     private final Runnable onThemeCommitted;
+    private final Runnable onLayoutChanged;
     private TextField focused;
 
     /**
@@ -24,10 +25,12 @@ final class UiContext {
      *
      * @param font             the font
      * @param onThemeCommitted called when a theme value is final, so the window can lay itself out again
+     * @param onLayoutChanged  called when a row changed its own height, such as an opened drop-down
      */
-    UiContext(Font font, Runnable onThemeCommitted) {
+    UiContext(Font font, Runnable onThemeCommitted, Runnable onLayoutChanged) {
         this.font = font;
         this.onThemeCommitted = onThemeCommitted;
+        this.onLayoutChanged = onLayoutChanged;
     }
 
     /**
@@ -83,6 +86,13 @@ final class UiContext {
      */
     void themeCommitted() {
         onThemeCommitted.run();
+    }
+
+    /**
+     * Tells the window a row changed its height, so the page is laid out again.
+     */
+    void relayout() {
+        onLayoutChanged.run();
     }
 
     /**

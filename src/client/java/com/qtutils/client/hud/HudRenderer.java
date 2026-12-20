@@ -28,6 +28,15 @@ public final class HudRenderer {
     }
 
     /**
+     * Tells whether the GUI editor is open.
+     *
+     * @return {@code true} while it is
+     */
+    public static boolean isEditing() {
+        return editing;
+    }
+
+    /**
      * Draws the widgets that should be visible in the game right now.
      *
      * @param graphics the graphics

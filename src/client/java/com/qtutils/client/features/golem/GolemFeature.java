@@ -1,0 +1,765 @@
+package com.qtutils.client.features.golem;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.qtutils.client.chat.QtChat;
+import com.qtutils.client.featuremanager.core.Category;
+import com.qtutils.client.featuremanager.core.Feature;
+import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.featuremanager.settings.ColorSetting;
+import com.qtutils.client.featuremanager.settings.Setting;
+import com.qtutils.client.features.highlight.HighlightMode;
+import com.qtutils.client.features.highlight.HighlightSettings;
+import com.qtutils.client.features.highlight.HighlightStyle;
+import com.qtutils.client.features.highlight.Highlights;
+import com.qtutils.client.features.golem.GolemTracker.Alert;
+import com.qtutils.client.features.util.ServerClock;
+import com.qtutils.client.features.world.WorldGizmos;
+import com.qtutils.client.gui.model.GuiTheme;
+import com.qtutils.client.hud.HudRenderer;
+import com.qtutils.client.hud.HudWidget;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.level.block.AbstractSkullBlock;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Follows the End Stone Protector in the Dragon's Nest: tells which stage the lobby is at, where
+ * the body is, and counts down to its spawn. Reaching stage 4 or 5 is announced with a sound and a
+ * banner. The golem's stage comes from the tab list, its place from the head block it is made of, its spawn message from chat, and the
+ * countdown runs on server ticks, so lag does not make it wrong.
+ */
+public class GolemFeature extends Feature {
+
+    private static final String STAGE_ID = "golem_stage";
+    private static final String LOCATION_ID = "golem_location";
+    private static final String SPAWN_ID = "golem_spawn";
+
+    //Client ticks between full looks for the head, and checks that a found head is still there
+    private static final int RESCAN_TICKS = 10;
+    //How far (blocks) the risen golem may have walked from its spot and still be counted at it
+    private static final double SPAWNED_REACH = 40.0;
+    //Half the width of the beacon beam's bright core and of its glow (blocks)
+    private static final double BEAM_CORE = 0.2;
+    private static final double BEAM_GLOW = 0.45;
+    private static final int BEAM_CORE_ALPHA = 0xC0;
+    private static final int BEAM_GLOW_ALPHA = 0x50;
+    //The beam always reaches at least this far up (blocks)
+    private static final double BEAM_MIN_HEIGHT = 100.0;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
+    //Client ticks the banner stays up
+    private static final int BANNER_TICKS = 80;
+    //How far from the player a body is looked for by /qtgolem scan and /qtgolem mark
+    private static final int SCAN_RANGE = 40;
+    private static final int MARK_RANGE = 24;
+    //How far above and below the player (blocks) placed heads are looked for by the commands
+    private static final int HEAD_SCAN_HEIGHT = 10;
+    private static final int BANNER_SCALE = 4;
+    private static final int BANNER_COLOR = 0xFFFFFFFF;
+
+    private final BooleanSetting alert;
+    private final BooleanSetting alertSound;
+    private final BooleanSetting alertBanner;
+    private final BooleanSetting showStage;
+    private final BooleanSetting showLocation;
+    private final BooleanSetting showSpawn;
+    private final HighlightSettings highlight;
+    private final BooleanSetting waypoint;
+    private final ColorSetting waypointColor;
+    private final BooleanSetting lootWeight;
+    private final BooleanSetting fightStats;
+
+    private final GolemSpots spots = GolemSpots.withStart();
+    private final GolemTracker tracker = new GolemTracker(ServerClock.shared());
+    private final ProtectorDeathReader deathReader = new ProtectorDeathReader();
+    private final FightClock fightClock = new FightClock();
+    //Whether each spot's chunks were loaded at the last look, so a spot is searched the tick they arrive
+    private final boolean[] spotLoaded = new boolean[GolemSpot.values().length];
+
+    private ClientLevel lastLevel;
+    private ClientPacketListener lastConnection;
+    private BlockPos headPos;
+    private Entity golem;
+    private Report pendingReport;
+    private int tick;
+    private Alert banner = Alert.NONE;
+    private int bannerTicks;
+    private String protectorLine = "";
+
+    /**
+     * A finished fight, waiting to be printed on the next tick so it comes after the leaderboard.
+     *
+     * @param result    what the leaderboard said
+     * @param elapsed   how long the fight took in milliseconds, real time
+     * @param timed     whether the fight was timed at all
+     * @param fromSpawn whether the time starts at the spawn rather than when the player arrived
+     */
+    private record Report(ProtectorDeathReader.Result result, long elapsed, boolean timed, boolean fromSpawn) {}
+
+    /**
+     * Creates the feature and its three HUD elements.
+     */
+    public GolemFeature() {
+        super("Golem Tools",
+                "Shows the End Stone Protector's stage, location and spawn, with alerts, a highlight, a waypoint and fight results.",
+                Category.GOLEM, true);
+        this.alert = registerSetting(new BooleanSetting("S4 / S5 Alert",
+                "Alert when the golem reaches stage 4 or 5.",
+                true));
+        this.alertSound = registerSetting(new BooleanSetting("Alert Sound",
+                "Play a sound with the alert.", true));
+        this.alertBanner = registerSetting(new BooleanSetting("Alert Banner",
+                "Show a banner with the alert.", true));
+        this.showStage = registerSetting(new BooleanSetting("Show Stage",
+                "Show the Golem Stage element.", true));
+        this.showLocation = registerSetting(new BooleanSetting("Show Location",
+                "Show the Golem Loc element.", true));
+        this.showSpawn = registerSetting(new BooleanSetting("Show Spawn Timer",
+                "Show the Golem Spawn element.", true));
+        this.highlight = new HighlightSettings("the spawned golem", GuiTheme.current()::accent, HighlightMode.OFF);
+        for (Setting<?> setting : highlight.all()) registerSetting(setting);
+        Highlights.entities().register(this::highlightFor);
+        this.waypoint = registerSetting(new BooleanSetting("Waypoint",
+                "Show a beacon beam over the golem. At stage 5 it hides within 10 blocks.",
+                true));
+        this.waypointColor = registerSetting(new ColorSetting("Waypoint Color",
+                "The color of the beacon beam.",
+                GuiTheme.current()::accent));
+        this.lootWeight = registerSetting(new BooleanSetting("Loot Weight",
+                "Print your loot weight when the golem dies.",
+                true));
+        this.fightStats = registerSetting(new BooleanSetting("Fight Time & DPS",
+                "Print the fight time and your DPS when the golem dies.",
+                true));
+        WorldGizmos.register(this::drawWaypoint);
+        registerHudWidget(new StageCard());
+        registerHudWidget(new LocationCard());
+        registerHudWidget(new SpawnCard());
+        GolemSpotStore.load(spots);
+    }
+
+    /**
+     * Forgets the lobby when the feature is turned off.
+     */
+    @Override
+    protected void onDisable() {
+        resetLobby(false);
+        lastLevel = null;
+        lastConnection = null;
+    }
+
+    @Override
+    public String getLegacyConfigKey() {
+        //The feature was called Golem Tracker before the tracker got its own page
+        return "golem_tracker";
+    }
+
+    //Forgets everything about the lobby; a fresh tab list can be read at once
+    private void resetLobby(boolean freshList) {
+        tracker.onWorldChanged(freshList);
+        deathReader.reset();
+        fightClock.reset();
+        bannerTicks = 0;
+        headPos = null;
+        golem = null;
+        Arrays.fill(spotLoaded, false);
+    }
+
+    /**
+     * Looks for the spawn message in chat; the message itself is left as it is.
+     *
+     * @param message the incoming message
+     * @return the same message
+     */
+    @Override
+    public Component onModifyGameMessage(Component message) {
+        String text = message.getString();
+        tracker.onChat(text);
+        Alert early = tracker.takeChatAlert();
+        if (early != Alert.NONE) announce(Minecraft.getInstance(), early);
+        for (String line : text.split("\n")) {
+            ProtectorDeathReader.Result result = deathReader.accept(line);
+            if (result != null) onGolemDied(result);
+        }
+        return message;
+    }
+
+    //Stops the fight clock at the kill and keeps the result for the next tick
+    private void onGolemDied(ProtectorDeathReader.Result result) {
+        long now = nowMillis();
+        boolean timed = fightClock.isRunning();
+        pendingReport = new Report(result, fightClock.elapsed(now), timed, fightClock.fromSpawn());
+        Vec3 place = golemCentre(0f);
+        GolemEvents.killed(new GolemEvents.Kill(result.damage(), fightClock.elapsed(now), timed,
+                place == null ? Double.NaN : place.x, place == null ? Double.NaN : place.y,
+                place == null ? Double.NaN : place.z));
+        fightClock.reset();
+        tracker.onDeath();
+        golem = null;
+        headPos = null;
+    }
+
+    private static long nowMillis() {
+        return System.nanoTime() / NANOS_PER_MILLI;
+    }
+
+    /**
+     * Reads the tab list every tick, looks for the golem as the world loads, times the fight and
+     * prints the report after a kill.
+     *
+     * @param client the client
+     */
+    @Override
+    public void onClientTick(Minecraft client) {
+        printReport();
+        if (client.level == null || client.player == null) {
+            if (lastLevel != null) {
+                lastLevel = null;
+                resetLobby(false);
+            }
+            return;
+        }
+        if (client.level != lastLevel) {
+            //A new connection brings a new tab list, which cannot still show the old lobby
+            ClientPacketListener connection = client.getConnection();
+            boolean freshList = connection != lastConnection;
+            lastLevel = client.level;
+            lastConnection = connection;
+            resetLobby(freshList);
+        }
+        if (bannerTicks > 0) bannerTicks--;
+        tick++;
+
+        Alert reached = tracker.onTabRead(readStage(client));
+        if (reached != Alert.NONE) announce(client, reached);
+        findGolem(client);
+        findHead(client);
+        //The fight starts when the countdown runs out, if the golem was not seen rising first
+        if (!fightClock.isRunning() && !tracker.isDead() && tracker.spawnCountdown().isFinished()) {
+            fightClock.start(nowMillis(), true);
+        }
+    }
+
+    /**
+     * Looks for the risen golem while it may be there: at stage 5, once it has spawned, or when the
+     * tab list has a golem line it does not understand. This also finds it when joining a lobby
+     * after it rose, when there is no head left.
+     *
+     * @param client the client
+     */
+    private void findGolem(Minecraft client) {
+        if (golem != null && (golem.isRemoved() || golem.level() != client.level)) golem = null;
+        if (tracker.isDead() || golem instanceof IronGolem) return;
+        GolemStage stage = tracker.stage();
+        boolean wanted = tracker.isSpawned() || stage == GolemStage.SUMMONED
+                || (stage == null && !protectorLine.isEmpty());
+        if (!wanted) return;
+        Entity tag = null;
+        for (Entity entity : client.level.entitiesForRendering()) {
+            if (entity instanceof IronGolem) {
+                golem = entity;
+                break;
+            }
+            if (tag == null && isSpawnedGolem(entity)) tag = entity;
+        }
+        if (golem == null) golem = tag;
+        if (golem == null) return;
+        if (tracker.onGolemSeen()) {
+            //Seen rising after the spawn message: the fight starts now; otherwise from when the player arrived
+            boolean sawSpawn = tracker.spawnCountdown().isRunning() || tracker.spawnCountdown().isFinished();
+            fightClock.start(nowMillis(), sawSpawn);
+        }
+        if (tracker.needsSpot()) {
+            GolemSpot spot = spots.nearest(golem.getX(), golem.getY(), golem.getZ(), SPAWNED_REACH);
+            if (spot != null) tracker.setSpot(spot);
+        }
+    }
+
+    /**
+     * Looks for the head the golem is made of. A spot is searched the tick its chunks arrive, so the
+     * head is found as soon as the world around it loads, and all spots are searched again twice a
+     * second in case the head was placed later. A found head is checked twice a second too, since
+     * it goes when the golem rises.
+     *
+     * @param client the client
+     */
+    private void findHead(Minecraft client) {
+        ClientLevel level = client.level;
+        boolean full = tick % RESCAN_TICKS == 0;
+        if (headPos != null && full && !(level.getBlockState(headPos).getBlock() instanceof AbstractSkullBlock)) {
+            headPos = null;
+        }
+        GolemStage stage = tracker.stage();
+        if (headPos != null || tracker.isSpawned() || tracker.isDead() || stage == null || !stage.hasBody()) return;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (GolemSpot spot : GolemSpot.values()) {
+            int[] box = spots.searchBox(spot);
+            if (box == null) continue;
+            boolean loaded = level.hasChunksAt(box[0], box[4], box[1], box[5]);
+            boolean arrived = loaded && !spotLoaded[spot.ordinal()];
+            spotLoaded[spot.ordinal()] = loaded;
+            if (!loaded || !(arrived || full)) continue;
+            BlockPos head = headIn(level, pos, box);
+            if (head != null) {
+                headPos = head;
+                tracker.setSpot(spot);
+                return;
+            }
+        }
+    }
+
+    //The first placed head in a search box, or null
+    private static BlockPos headIn(ClientLevel level, BlockPos.MutableBlockPos pos, int[] box) {
+        for (int x = box[0]; x <= box[1]; x++) {
+            for (int z = box[4]; z <= box[5]; z++) {
+                for (int y = box[2]; y <= box[3]; y++) {
+                    if (isHead(level, pos, x, y, z)) return pos.immutable();
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Prints the report of a finished fight.
+     */
+    private void printReport() {
+        Report report = pendingReport;
+        if (report == null) return;
+        pendingReport = null;
+        if (!report.result().damaged()) return;
+        if (lootWeight.getValue()) QtChat.send(GolemReport.weightLine(report.result()));
+        if (fightStats.getValue() && report.timed()) {
+            QtChat.send(GolemReport.fightLine(report.result().damage(), report.elapsed(), report.fromSpawn()));
+        }
+    }
+
+    /**
+     * Draws the beacon beam over the golem.
+     *
+     * @param client      the client
+     * @param level       the world being drawn
+     * @param partialTick the fraction of a tick since the last one
+     */
+    private void drawWaypoint(Minecraft client, ClientLevel level, float partialTick) {
+        if (!isEnabled() || !waypoint.getValue() || client.player == null || level != lastLevel) return;
+        Vec3 base = golemCentre(partialTick);
+        if (base == null) return;
+        double distance = client.player.getPosition(partialTick).distanceTo(base);
+        if (!GolemWaypoint.visible(tracker.stage(), tracker.isSpawned(), tracker.isDead(), distance)) return;
+        int rgb = waypointColor.getValue() & 0xFFFFFF;
+        double top = Math.max(base.y + BEAM_MIN_HEIGHT, level.getMaxY());
+        beam(base, top, BEAM_GLOW, (BEAM_GLOW_ALPHA << 24) | rgb);
+        beam(base, top, BEAM_CORE, (BEAM_CORE_ALPHA << 24) | rgb);
+    }
+
+    //One see-through column from the golem up; blocks in front of it hide the part behind them
+    private static void beam(Vec3 base, double top, double half, int argb) {
+        AABB column = new AABB(base.x - half, base.y, base.z - half, base.x + half, top, base.z + half);
+        Gizmos.cuboid(column, GizmoStyle.fill(argb));
+    }
+
+    /**
+     * Finds the middle of the golem: the risen golem, else its head, else its recorded spot.
+     *
+     * @param partialTick the fraction of a tick since the last one
+     * @return the point, or {@code null} if the golem has not been found
+     */
+    private Vec3 golemCentre(float partialTick) {
+        if (golem != null && !golem.isRemoved()) {
+            Vec3 feet = golem.getPosition(partialTick);
+            //A name tag floats over the golem, so only the golem itself is lifted to its middle
+            return golem instanceof IronGolem ? feet.add(0, golem.getBbHeight() / 2.0, 0) : feet;
+        }
+        if (tracker.isSpawned()) return null;
+        if (headPos != null) return Vec3.atCenterOf(headPos);
+        GolemSpot spot = tracker.spot();
+        double[] at = spot == null ? null : spots.position(spot);
+        return at == null ? null : new Vec3(at[0], at[1] + 0.5, at[2]);
+    }
+
+    /**
+     * Draws the alert banner.
+     *
+     * @param graphics    the graphics
+     * @param partialTick the frame interpolation
+     */
+    @Override
+    public void onRenderHud(GuiGraphicsExtractor graphics, float partialTick) {
+        if (bannerTicks <= 0 || banner == Alert.NONE || HudRenderer.isEditing()) return;
+        Font font = Minecraft.getInstance().font;
+        MutableComponent text = banner == Alert.STAGE_5
+                ? Component.literal("S5 SPAWNED").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)
+                : Component.literal("S4 Found").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(graphics.guiWidth() / 2f, graphics.guiHeight() * 0.22f);
+        graphics.pose().scale(BANNER_SCALE, BANNER_SCALE);
+        graphics.centeredText(font, text, 0, -font.lineHeight / 2, BANNER_COLOR);
+        graphics.pose().popMatrix();
+    }
+
+    private void announce(Minecraft client, Alert reached) {
+        if (!alert.getValue()) return;
+        if (alertSound.getValue()) {
+            //Stage 4 is the iron golem's death sound, stage 5 an anvil landing
+            SoundEvent sound = reached == Alert.STAGE_5 ? SoundEvents.ANVIL_LAND : SoundEvents.IRON_GOLEM_DEATH;
+            client.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, 1.0f));
+        }
+        if (alertBanner.getValue()) {
+            banner = reached;
+            bannerTicks = BANNER_TICKS;
+        }
+    }
+
+    /**
+     * Reads the stage from the tab list.
+     *
+     * @param client the client
+     * @return the stage, or {@code null} if the tab list has no golem line
+     */
+    private GolemStage readStage(Minecraft client) {
+        ClientPacketListener connection = client.getConnection();
+        if (connection == null) return null;
+        GolemStage found = null;
+        String line = "";
+        for (PlayerInfo entry : connection.getListedOnlinePlayers()) {
+            Component name = entry.getTabListDisplayName();
+            if (name == null) continue;
+            String text = name.getString().trim();
+            if (!text.toLowerCase(Locale.ROOT).startsWith("protector")) continue;
+            line = text;
+            found = GolemStage.fromTabLine(text);
+            break;
+        }
+        protectorLine = line;
+        return found;
+    }
+
+    //A placed head of any kind: on the ground or on a wall
+    private static boolean isHead(ClientLevel level, BlockPos.MutableBlockPos pos, int x, int y, int z) {
+        pos.set(x, y, z);
+        return level.getBlockState(pos).getBlock() instanceof AbstractSkullBlock;
+    }
+
+    //Every Iron Golem is highlighted, not the name tag above it: the spawned protector is the one a player looks for
+    private HighlightStyle highlightFor(Entity entity) {
+        if (!isEnabled() || !(entity instanceof IronGolem)) return null;
+        return highlight.style();
+    }
+
+    //The golem after it spawned: the Iron Golem, or the name tag above it that names it
+    private static boolean isSpawnedGolem(Entity entity) {
+        if (entity instanceof IronGolem) return true;
+        Component name = entity.getCustomName();
+        return name != null && GolemTracker.isProtectorName(name.getString());
+    }
+
+    /**
+     * Finds the spawned golem's Iron Golem or name tag nearest to the player.
+     *
+     * @param client the client
+     * @param range  how far (blocks) to look
+     * @return the entity, or {@code null} if there is none in reach
+     */
+    private Entity nearestSpawnedGolem(Minecraft client, int range) {
+        if (client.level == null || client.player == null) return null;
+        Entity best = null;
+        double bestDistance = (double) range * range;
+        for (Entity entity : client.level.entitiesForRendering()) {
+            if (!isSpawnedGolem(entity)) continue;
+            double distance = entity.distanceToSqr(client.player);
+            if (distance <= bestDistance) {
+                bestDistance = distance;
+                best = entity;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Finds the placed head nearest to the player.
+     *
+     * @param client the client
+     * @param range  how far across (blocks) to look
+     * @return the block, or {@code null} if there is none in reach
+     */
+    private BlockPos nearestHead(Minecraft client, int range) {
+        List<BlockPos> found = headsNear(client, range);
+        return found.isEmpty() ? null : found.get(0);
+    }
+
+    /**
+     * Lists the placed heads near the player, nearest first.
+     *
+     * @param client the client
+     * @param range  how far across (blocks) to look
+     * @return the blocks
+     */
+    private List<BlockPos> headsNear(Minecraft client, int range) {
+        List<BlockPos> found = new ArrayList<>();
+        ClientLevel level = client.level;
+        if (level == null || client.player == null) return found;
+        BlockPos center = client.player.blockPosition();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = center.getX() - range; x <= center.getX() + range; x++) {
+            for (int z = center.getZ() - range; z <= center.getZ() + range; z++) {
+                for (int y = center.getY() - HEAD_SCAN_HEIGHT; y <= center.getY() + HEAD_SCAN_HEIGHT; y++) {
+                    if (isHead(level, pos, x, y, z)) found.add(pos.immutable());
+                }
+            }
+        }
+        found.sort((a, b) -> Double.compare(a.distSqr(center), b.distSqr(center)));
+        return found;
+    }
+
+    /**
+     * Registers {@code /qtgolem spots|mark|scan|reset}.
+     *
+     * @param dispatcher the client command dispatcher
+     */
+    @Override
+    public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        LiteralArgumentBuilder<FabricClientCommandSource> mark = ClientCommands.literal("mark");
+        for (GolemSpot spot : GolemSpot.values()) {
+            mark.then(ClientCommands.literal(spot.id()).executes(context -> executeMark(spot)));
+        }
+        LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal("qtgolem");
+        root.then(ClientCommands.literal("spots").executes(this::executeSpots));
+        root.then(mark);
+        root.then(ClientCommands.literal("scan").executes(this::executeScan));
+        root.then(ClientCommands.literal("reset").executes(this::executeReset));
+        dispatcher.register(root);
+    }
+
+    /**
+     * Lists the commands for the help screen.
+     *
+     * @return command and description
+     */
+    @Override
+    public Map<String, String> getCommandHelp() {
+        Map<String, String> help = new LinkedHashMap<>();
+        help.put("/qtgolem spots", "List where each of the six golem spots is");
+        help.put("/qtgolem mark <spot>", "Record a golem spot at the nearest placed head, or where you stand");
+        help.put("/qtgolem scan", "List placed heads near you and what the tab list says");
+        help.put("/qtgolem reset", "Forget the spots you recorded");
+        return help;
+    }
+
+    private int executeSpots(CommandContext<FabricClientCommandSource> context) {
+        QtChat.info("Golem spots (left, right and front as seen from the Dragon's Gate facing the egg):");
+        for (GolemSpot spot : GolemSpot.values()) {
+            double[] at = spots.position(spot);
+            String where = at == null ? "not recorded yet, use /qtgolem mark " + spot.id()
+                    : String.format(Locale.ROOT, "%.0f, %.0f, %.0f (%s)", at[0], at[1], at[2],
+                            spots.isMarked(spot) ? "recorded" : "built in");
+            QtChat.detail(spot.label() + ": " + where);
+        }
+        return 1;
+    }
+
+    private int executeMark(GolemSpot spot) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) return 0;
+        BlockPos head = nearestHead(client, MARK_RANGE);
+        //After the golem spawned there is no head any more, so its own position is used
+        Entity golem = head == null ? nearestSpawnedGolem(client, MARK_RANGE) : null;
+        double x = head != null ? head.getX() + 0.5 : golem != null ? golem.getX() : client.player.getX();
+        double y = head != null ? head.getY() : golem != null ? golem.getY() : client.player.getY();
+        double z = head != null ? head.getZ() + 0.5 : golem != null ? golem.getZ() : client.player.getZ();
+        spots.mark(spot, x, y, z);
+        GolemSpotStore.save(spots);
+        if (head != null || golem != null) tracker.setSpot(spot);
+        QtChat.info(String.format(Locale.ROOT, "Recorded %s at %.1f, %.0f, %.1f from %s.", spot.label(), x, y, z,
+                head != null ? "the nearest placed head"
+                        : golem != null ? "the spawned golem"
+                        : "where you stand (no placed head or golem within 24 blocks)"));
+        return 1;
+    }
+
+    private int executeScan(CommandContext<FabricClientCommandSource> context) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null) return 0;
+        QtChat.info("Golem scan:");
+        QtChat.detail("Tab line: " + (protectorLine.isEmpty() ? "none" : protectorLine));
+        GolemStage stage = tracker.stage();
+        GolemSpot spot = tracker.spot();
+        QtChat.detail("Stage: " + (stage == null ? "none" : stage.index() + " " + stage.label())
+                + ", spot: " + (spot == null ? "none" : spot.label()));
+        List<BlockPos> heads = headsNear(client, SCAN_RANGE);
+        if (heads.isEmpty()) QtChat.detail("No placed head within " + SCAN_RANGE + " blocks.");
+        for (int index = 0; index < Math.min(heads.size(), 10); index++) {
+            BlockPos head = heads.get(index);
+            GolemSpot near = spots.classify(head.getX() + 0.5, head.getY(), head.getZ() + 0.5);
+            QtChat.detail(String.format(Locale.ROOT, "Placed head at %d, %d, %d (%s)", head.getX(), head.getY(),
+                    head.getZ(), near == null ? "no spot" : near.label()));
+        }
+        for (Entity entity : client.level.entitiesForRendering()) {
+            if (isSpawnedGolem(entity) && entity.distanceToSqr(client.player) <= (double) SCAN_RANGE * SCAN_RANGE) {
+                QtChat.detail(String.format(Locale.ROOT, "%s at %.1f, %.1f, %.1f", entity instanceof IronGolem
+                        ? "Iron Golem" : "Golem name tag (" + entity.getCustomName().getString() + ")",
+                        entity.getX(), entity.getY(), entity.getZ()));
+            }
+        }
+        return 1;
+    }
+
+    private int executeReset(CommandContext<FabricClientCommandSource> context) {
+        spots.clearMarks();
+        GolemSpotStore.save(spots);
+        QtChat.info("Forgot the golem spots you recorded.");
+        return 1;
+    }
+
+    //The card all three HUD elements share: a label and a value in the accent color
+    private abstract class GolemCard extends HudWidget {
+
+        private List<Component> lines = List.of();
+        private Size size = new Size(0, 0);
+
+        GolemCard(String id, String title, double x, double y) {
+            super(id, title, x, y);
+        }
+
+        abstract String label();
+
+        //The value while the game has it, or null if there is nothing to show
+        abstract String liveValue();
+
+        //What the editor shows when there is no live value
+        abstract String sampleValue();
+
+        abstract boolean enabledBySetting();
+
+        @Override
+        public boolean isShown() {
+            return enabledBySetting() && liveValue() != null;
+        }
+
+        @Override
+        public Size measure(Font font) {
+            String value = liveValue();
+            if (value == null) value = sampleValue();
+            MutableComponent text = Component.literal(label() + ": ");
+            text.append(accentText(value, false));
+            lines = List.of(text);
+            size = measureCard(font, lines);
+            return size;
+        }
+
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font) {
+            drawCard(graphics, font, lines, size);
+        }
+    }
+
+    private final class StageCard extends GolemCard {
+
+        StageCard() {
+            super(STAGE_ID, "Golem Stage", 0.02, 0.30);
+        }
+
+        @Override
+        String label() {
+            return "Golem Stage";
+        }
+
+        @Override
+        String liveValue() {
+            GolemStage stage = tracker.stage();
+            return stage == null ? null : "S" + stage.index() + " (" + stage.label() + ")";
+        }
+
+        @Override
+        String sampleValue() {
+            return "S4 (Awakening)";
+        }
+
+        @Override
+        boolean enabledBySetting() {
+            return showStage.getValue();
+        }
+    }
+
+    private final class LocationCard extends GolemCard {
+
+        LocationCard() {
+            super(LOCATION_ID, "Golem Location", 0.02, 0.36);
+        }
+
+        @Override
+        String label() {
+            return "Golem Loc";
+        }
+
+        @Override
+        String liveValue() {
+            if (!tracker.hasBody()) return null;
+            GolemSpot spot = tracker.spot();
+            return spot == null ? "Unknown" : spot.label();
+        }
+
+        @Override
+        String sampleValue() {
+            return "Middle Front";
+        }
+
+        @Override
+        boolean enabledBySetting() {
+            return showLocation.getValue();
+        }
+    }
+
+    private final class SpawnCard extends GolemCard {
+
+        SpawnCard() {
+            super(SPAWN_ID, "Golem Spawn", 0.02, 0.42);
+        }
+
+        @Override
+        String label() {
+            return "Golem Spawn";
+        }
+
+        @Override
+        String liveValue() {
+            return tracker.spawnCountdown().isRunning() ? tracker.spawnCountdown().format() : null;
+        }
+
+        @Override
+        String sampleValue() {
+            return "20.0s";
+        }
+
+        @Override
+        boolean enabledBySetting() {
+            return showSpawn.getValue();
+        }
+    }
+}

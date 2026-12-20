@@ -12,7 +12,13 @@ import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
 import com.qtutils.client.features.chat.ChatHistoryFeature;
 import com.qtutils.client.features.chat.DadJokeFeature;
+import com.qtutils.client.features.chat.WarpCooldownFeature;
+import com.qtutils.client.features.golem.GolemFeature;
+import com.qtutils.client.features.golem.GolemTrackerFeature;
+import com.qtutils.client.features.render.CustomHandFeature;
+import com.qtutils.client.features.render.HudFpsLimiterFeature;
 import com.qtutils.client.features.skyblock.ZealotTrackerFeature;
+import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.gui.HudEditScreen;
 import com.qtutils.client.gui.QTUtilsConfigScreen;
 import net.fabricmc.api.ClientModInitializer;
@@ -56,9 +62,25 @@ public class QTUtilsClient implements ClientModInitializer {
         ZealotTrackerFeature zealotTrackerFeature = new ZealotTrackerFeature();
         FEATURES.register(zealotTrackerFeature);
 
+        CustomHandFeature customHandFeature = new CustomHandFeature();
+        FEATURES.register(customHandFeature);
+
+        HudFpsLimiterFeature hudFpsLimiterFeature = new HudFpsLimiterFeature();
+        FEATURES.register(hudFpsLimiterFeature);
+
+        GolemFeature golemFeature = new GolemFeature();
+        FEATURES.register(golemFeature);
+
+        GolemTrackerFeature golemTrackerFeature = new GolemTrackerFeature();
+        FEATURES.register(golemTrackerFeature);
+
+        WarpCooldownFeature warpCooldownFeature = new WarpCooldownFeature();
+        FEATURES.register(warpCooldownFeature);
+
         ConfigManager.load(FEATURES);
 
         ClientReceiveMessageEvents.MODIFY_GAME.register(this::handleGameMessage);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> ServerClock.shared().onClientTick());
         ClientTickEvents.END_CLIENT_TICK.register(FEATURES::dispatchClientTick);
         ClientTickEvents.END_CLIENT_TICK.register(this::showWelcomeTip);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> FEATURES.dispatchShutdown());
