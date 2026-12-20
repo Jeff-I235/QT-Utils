@@ -25,6 +25,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -33,6 +34,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Loads and saves {@code config/qtutils.json}: every feature's on/off state and settings, the Theme
+ * page, the GUI editor's places and looks, the dismissed prompts and debug mode. Only values that
+ * differ from the built-in ones are written for the HUD and colors. A file that cannot be read is
+ * kept as {@code qtutils.json.unreadable} before the defaults are written.
+ */
 public final class ConfigManager {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -42,14 +49,14 @@ public final class ConfigManager {
 
     //Top-level key of the prompt ids the player asked not to see again
     private static final String DISMISSED_PROMPTS_KEY = "dismissed_prompts";
-    //Top-level key of the settings window colors that differ from the built-in ones
+    //Top-level key of the Theme page: accent and secondary colors, background opacity and text size
     private static final String THEME_KEY = "theme";
-    //Top-level key of the on-screen elements that were moved or resized in the GUI editor
+    //Top-level key of the on-screen elements whose place, size or look was changed in the GUI editor
     private static final String HUD_KEY = "hud";
     //Top-level key of the global debug mode switched with /qt debug
     private static final String DEBUG_MODE_KEY = "debug_mode";
 
-    /** Private constructor to prevent instantiation of this utility class. */
+    //Private constructor to prevent instantiation of this utility class
     private ConfigManager() {}
 
     /**
@@ -71,34 +78,61 @@ public final class ConfigManager {
                     }
 
                     for (Feature feature : manager.getFeatures()) {
-                        String featureKey = toKey(feature);
-                        //A renamed feature reads what it was saved under before
-                        if (!root.has(featureKey) && feature.getLegacyConfigKey() != null) featureKey = feature.getLegacyConfigKey();
-                        if (!root.has(featureKey)) continue;
-
-                        JsonElement entry = root.get(featureKey);
-                        if (entry.isJsonPrimitive()) {
-                            // Backward compatibility with legacy boolean-only config format
-                            boolean enabled = entry.getAsBoolean();
-                            feature.setEnabled(enabled);
-                        } else if (entry.isJsonObject()) {
-                            JsonObject featureObj = entry.getAsJsonObject();
-                            if (featureObj.has("enabled")) {
-                                boolean enabled = featureObj.get("enabled").getAsBoolean();
-                                feature.setEnabled(enabled);
-                            }
-                            if (featureObj.has("settings") && featureObj.get("settings").isJsonObject()) {
-                                JsonObject settingsObj = featureObj.getAsJsonObject("settings");
-                                loadFeatureSettings(feature, settingsObj);
-                            }
-                        }
+                        loadFeature(root, feature);
                     }
+                } else {
+                    keepUnreadable();
                 }
             } catch (IOException | RuntimeException e) {
                 QTUtils.LOGGER.warn("Failed to load config, using defaults: {}", e.getMessage());
+                keepUnreadable();
             }
         }
         save(manager);
+    }
+
+    /**
+     * Restores one feature's on/off state and settings. A value that cannot be read is skipped, so
+     * one bad entry does not cost the rest of the file.
+     *
+     * @param root    the parsed config root
+     * @param feature the feature
+     */
+    private static void loadFeature(JsonObject root, Feature feature) {
+        String featureKey = toKey(feature);
+        //A renamed feature reads what it was saved under before; once saved, its new key is used
+        if (!root.has(featureKey) && feature.getLegacyConfigKey() != null) featureKey = feature.getLegacyConfigKey();
+        if (!root.has(featureKey)) return;
+        JsonElement entry = root.get(featureKey);
+        try {
+            if (entry.isJsonPrimitive()) {
+                //The oldest format saved only the on/off state
+                feature.setEnabled(entry.getAsBoolean());
+            } else if (entry.isJsonObject()) {
+                JsonObject featureObj = entry.getAsJsonObject();
+                Boolean enabled = readFlag(featureObj, "enabled");
+                if (enabled != null) feature.setEnabled(enabled);
+                if (featureObj.has("settings") && featureObj.get("settings").isJsonObject()) {
+                    loadFeatureSettings(feature, featureObj.getAsJsonObject("settings"));
+                }
+            }
+        } catch (RuntimeException e) {
+            QTUtils.LOGGER.warn("Skipped the saved state of {}: {}", feature.getName(), e.getMessage());
+        }
+    }
+
+    /**
+     * Copies a config file that could not be read next to it, before it is written over with the
+     * defaults, so a hand edit that went wrong can be fixed and put back.
+     */
+    private static void keepUnreadable() {
+        Path copy = CONFIG_PATH.resolveSibling("qtutils.json.unreadable");
+        try {
+            Files.copy(CONFIG_PATH, copy, StandardCopyOption.REPLACE_EXISTING);
+            QTUtils.LOGGER.warn("The unreadable config was kept as {}", copy.getFileName());
+        } catch (IOException e) {
+            QTUtils.LOGGER.warn("Could not keep the unreadable config: {}", e.getMessage());
+        }
     }
 
     /**
@@ -113,16 +147,32 @@ public final class ConfigManager {
             if (!settingsObj.has(settingKey)) continue;
 
             JsonElement valElement = settingsObj.get(settingKey);
-            if (setting instanceof BooleanSetting boolSetting && valElement.isJsonPrimitive()) {
-                boolSetting.setValue(valElement.getAsBoolean());
-            } else if (setting instanceof IntSetting intSetting && valElement.isJsonPrimitive()) {
-                intSetting.setValue(valElement.getAsInt());
-            } else if (setting instanceof ChoiceSetting choice && valElement.isJsonPrimitive()) {
-                choice.setValue(valElement.getAsString());
-            } else if (setting instanceof ColorSetting colorSetting && valElement.isJsonPrimitive()) {
-                Integer color = GuiTheme.parseHex(valElement.getAsString());
-                if (color != null) colorSetting.setValue(color);
+            try {
+                loadSetting(setting, valElement);
+            } catch (RuntimeException e) {
+                //A value of the wrong type keeps the setting's default
+                QTUtils.LOGGER.warn("Skipped the saved value of {}: {}", settingKey, e.getMessage());
             }
+        }
+    }
+
+    /**
+     * Restores one setting from its saved value.
+     *
+     * @param setting    the setting
+     * @param valElement the saved value
+     */
+    private static void loadSetting(Setting<?> setting, JsonElement valElement) {
+        if (!valElement.isJsonPrimitive()) return;
+        if (setting instanceof BooleanSetting boolSetting) {
+            boolSetting.setValue(valElement.getAsBoolean());
+        } else if (setting instanceof IntSetting intSetting) {
+            intSetting.setValue(valElement.getAsInt());
+        } else if (setting instanceof ChoiceSetting choice) {
+            choice.setValue(valElement.getAsString());
+        } else if (setting instanceof ColorSetting colorSetting) {
+            Integer color = GuiTheme.parseHex(valElement.getAsString());
+            if (color != null) colorSetting.loadSaved(color);
         }
     }
 

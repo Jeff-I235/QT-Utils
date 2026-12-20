@@ -398,6 +398,10 @@ public final class GolemTest {
         check(result != null && result.position() == 2 && result.damage() == 8_010_529L && result.firstDamage() == 17_011_768L
                 && result.zealots() == 91, "the leaderboard is read");
         check(result != null && ProtectorLoot.formatWeight(result.weight()).equals("289.54"), "and gives 289.54");
+        check(result != null && result.top().size() == 3
+                && result.top().get(0).equals(new ProtectorDeathReader.Damager(1, "vfgs", 17_011_768L))
+                && result.top().get(1).equals(new ProtectorDeathReader.Damager(2, "Someone", 8_010_529L))
+                && result.top().get(2).equals(new ProtectorDeathReader.Damager(3, "DanMead", 451_056L)), "the top three, ranks dropped");
         check(reader.accept(BAR) == null, "a bar on its own afterwards gives nothing");
 
         //First place, with colour codes, and a player outside the top three
@@ -422,6 +426,13 @@ public final class GolemTest {
         none.accept("1st Damager - [VIP] Big - 10,000,000");
         ProtectorDeathReader.Result absent = none.accept(BAR);
         check(absent != null && !absent.damaged(), "a player not on the leaderboard did no damage");
+        check(absent != null && absent.top().size() == 1 && absent.top().get(0).name().equals("Big"), "a short leaderboard lists who it has");
+        check(top != null && top.top().size() == 1 && top.top().get(0).name().equals("Me"), "a name with color codes and no rank");
+
+        //Every leaderboard starts with an empty top three
+        reader.accept("END STONE PROTECTOR DOWN!");
+        ProtectorDeathReader.Result fresh = reader.accept(BAR);
+        check(fresh != null && fresh.top().isEmpty(), "the last leaderboard's damagers are forgotten");
 
         ProtectorDeathReader runaway = new ProtectorDeathReader();
         runaway.accept("END STONE PROTECTOR DOWN!");
@@ -431,6 +442,9 @@ public final class GolemTest {
     }
 
     private static void fightClock() {
+        check(FightClock.formatMinutes(42_900).equals("0m 42s") && FightClock.formatMinutes(425_000).equals("7m 5s"),
+                "stage 4 times in minutes and seconds");
+        check(FightClock.formatMinutes(-5).equals("0m 0s") && FightClock.formatMinutes(3_600_000).equals("60m 0s"), "edge times");
         FightClock clock = new FightClock();
         check(!clock.isRunning() && clock.elapsed(5000) == 0, "starts stopped");
         clock.start(1000, true);
@@ -443,6 +457,19 @@ public final class GolemTest {
         check(FightClock.dps(5, 0) == 0, "no time is no dps");
         clock.reset();
         check(!clock.isRunning() && !clock.fromSpawn(), "reset stops it");
+
+        //A 5 s fight in real time on a lagging server that only got through 80 ticks
+        FightClock ticks = new FightClock();
+        ticks.start(10_000, 1_000, true);
+        check(ticks.elapsed(15_000, 1_080, true) == 4_000, "in server ticks: 80 ticks is 4 s");
+        check(ticks.elapsed(15_000, 1_080, false) == 5_000, "in real time: 5 s");
+        check(Math.round(FightClock.dps(8_000_000, ticks.elapsed(15_000, 1_080, true))) == 2_000_000,
+                "so lag does not lower the DPS");
+        FightClock realOnly = new FightClock();
+        realOnly.start(10_000, true);
+        check(realOnly.elapsed(15_000, 1_080, true) == 5_000, "a clock started without ticks gives real time");
+        ticks.reset();
+        check(ticks.elapsed(20_000, 2_000, true) == 0, "and reset clears the ticks");
     }
 
     private static void waypoint() {

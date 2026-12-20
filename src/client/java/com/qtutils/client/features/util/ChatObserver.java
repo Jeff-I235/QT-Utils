@@ -1,6 +1,6 @@
 package com.qtutils.client.features.util;
 
-/** Something that wants to read incoming chat messages. */
+//Something that wants to read incoming chat messages
 public interface ChatObserver {
 
     /**

@@ -22,11 +22,14 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * The QTUtils settings window: a top bar with a search box, a sidebar listing every feature under
- * its group, and a page for the selected one. Every color comes from {@link GuiTheme}, and what
+ * The QTUtils settings window: a top bar with a search box, a sidebar listing every page under its
+ * group (and under a subgroup inside it, such as End, then Golem, then Helper GUIs), and the
+ * selected page. Every color comes from {@link GuiTheme}, and what
  * is behind the sidebar and page from a {@link PanelBackground}, so the look can be changed
  * without touching this class.
  */
@@ -36,6 +39,8 @@ public class QTUtilsConfigScreen extends Screen {
     private static final int HEADING_GAP = 6;
     private static final int ITEM_HEIGHT = 16;
     private static final int ITEM_INDENT = 22;
+    //How much further in a page under a subgroup sits
+    private static final int NEST_INDENT = 10;
     private static final int SCROLL_STEP = 20;
     private static final int BAR_WIDTH = 3;
     private static final int ROW_SCROLLBAR_SPACE = 10;
@@ -70,7 +75,9 @@ public class QTUtilsConfigScreen extends Screen {
 
     private enum Drag { NONE, PAGE_BAR, SIDE_BAR }
 
-    private record SideLine(Page page, String label, boolean heading, int y, int h) {}
+    private enum LineKind { HEADING, SUBHEADING, PAGE }
+
+    private record SideLine(Page page, String label, LineKind kind, boolean nested, int y, int h) {}
 
     /**
      * Constructs the main QTUtils settings screen.
@@ -105,16 +112,18 @@ public class QTUtilsConfigScreen extends Screen {
         pages.clear();
         pages.add(new AboutPage(ui, this::openEditor));
         for (Category category : Category.values()) {
+            List<Page> inCategory = new ArrayList<>();
             for (Feature feature : QTUtilsClient.FEATURES.getByCategory(category)) {
-                if (!feature.isSecret()) pages.add(new FeaturePage(ui, feature));
+                if (!feature.isSecret()) inCategory.addAll(pagesOf(feature));
             }
+            pages.addAll(bySubgroup(inCategory));
         }
         pages.add(new ThemePage(ui));
         //The secret pages are only there once the Konami Code was entered in this window
         List<Page> secretPages = new ArrayList<>();
         if (secretUnlocked) {
             for (Feature feature : QTUtilsClient.FEATURES.getFeatures()) {
-                if (feature.isSecret()) secretPages.add(new FeaturePage(ui, feature));
+                if (feature.isSecret()) secretPages.addAll(pagesOf(feature));
             }
             pages.addAll(secretPages);
         }
@@ -143,6 +152,26 @@ public class QTUtilsConfigScreen extends Screen {
         pageScroll.scrollTo(keptScroll);
     }
 
+    //One page for a feature, or one for each of its parts
+    private List<Page> pagesOf(Feature feature) {
+        if (feature.getParts().isEmpty()) return List.of(new FeaturePage(ui, feature));
+        List<Page> parts = new ArrayList<>();
+        for (Feature.Part part : feature.getParts()) parts.add(new FeaturePage(ui, feature, part));
+        return parts;
+    }
+
+    //Keeps the order, but brings the pages of one subgroup together, where its first page was
+    private static List<Page> bySubgroup(List<Page> pages) {
+        Map<String, List<Page>> clusters = new LinkedHashMap<>();
+        for (Page page : pages) {
+            String key = page.subgroup() == null ? "page:" + page.key() : "subgroup:" + page.subgroup();
+            clusters.computeIfAbsent(key, k -> new ArrayList<>()).add(page);
+        }
+        List<Page> ordered = new ArrayList<>();
+        for (List<Page> cluster : clusters.values()) ordered.addAll(cluster);
+        return ordered;
+    }
+
     /**
      * Returns how wide the sidebar must be for its longest heading or entry.
      *
@@ -151,7 +180,9 @@ public class QTUtilsConfigScreen extends Screen {
     private int sidebarWidthFor() {
         int widest = 0;
         for (Page page : pages) {
-            widest = Math.max(widest, ITEM_INDENT + this.font.width(page.title()) + 14);
+            int indent = page.subgroup() == null ? ITEM_INDENT : ITEM_INDENT + NEST_INDENT;
+            widest = Math.max(widest, indent + this.font.width(page.title()) + 14);
+            if (page.subgroup() != null) widest = Math.max(widest, ITEM_INDENT + this.font.width(page.subgroup()) + 14);
             Component heading = Component.literal(page.group()).withStyle(ChatFormatting.BOLD);
             widest = Math.max(widest, 10 + this.font.width(heading) + 14);
         }
@@ -232,15 +263,23 @@ public class QTUtilsConfigScreen extends Screen {
     private void layoutSidebar() {
         sideLines.clear();
         String group = null;
+        String subgroup = null;
         int y = 0;
         for (Page page : shownPages) {
             if (!page.group().equals(group)) {
                 group = page.group();
+                subgroup = null;
                 if (!sideLines.isEmpty()) y += HEADING_GAP;
-                sideLines.add(new SideLine(null, group, true, y, HEADING_HEIGHT));
+                sideLines.add(new SideLine(null, group, LineKind.HEADING, false, y, HEADING_HEIGHT));
                 y += HEADING_HEIGHT;
             }
-            sideLines.add(new SideLine(page, page.title(), false, y, ITEM_HEIGHT));
+            String pageSubgroup = page.subgroup();
+            if (pageSubgroup != null && !pageSubgroup.equals(subgroup)) {
+                sideLines.add(new SideLine(null, pageSubgroup, LineKind.SUBHEADING, false, y, ITEM_HEIGHT));
+                y += ITEM_HEIGHT;
+            }
+            subgroup = pageSubgroup;
+            sideLines.add(new SideLine(page, page.title(), LineKind.PAGE, pageSubgroup != null, y, ITEM_HEIGHT));
             y += ITEM_HEIGHT;
         }
         sideScroll.setSizes(y, layout.sidebarList().h());
@@ -347,9 +386,14 @@ public class QTUtilsConfigScreen extends Screen {
             int top = list.y() + line.y() - offset;
             if (top + line.h() < list.y() || top > list.bottom()) continue;
             int textY = top + (line.h() - this.font.lineHeight) / 2 + 1;
-            if (line.heading()) {
+            if (line.kind() == LineKind.HEADING) {
                 Component heading = Component.literal(line.label()).withStyle(ChatFormatting.BOLD);
                 graphics.text(this.font, heading, sidebar.x() + 10, textY, ui.color(ThemeColor.TEXT));
+                continue;
+            }
+            if (line.kind() == LineKind.SUBHEADING) {
+                String label = fit(line.label(), sidebar.w() - ITEM_INDENT - BAR_WIDTH - 8);
+                graphics.text(this.font, label, sidebar.x() + ITEM_INDENT, textY, ui.color(ThemeColor.TEXT_DIM));
                 continue;
             }
             boolean isSelected = line.page() == selected;
@@ -364,8 +408,15 @@ public class QTUtilsConfigScreen extends Screen {
                         GuiTheme.withAlpha(GuiTheme.lighten(ui.color(ThemeColor.SIDEBAR), 0.5f), 0x30));
             }
             int textColor = line.page().isDimmed() ? ui.color(ThemeColor.TEXT_DIM) : ui.color(ThemeColor.TEXT);
-            String label = fit(line.label(), sidebar.w() - ITEM_INDENT - BAR_WIDTH - 8);
-            graphics.text(this.font, label, sidebar.x() + ITEM_INDENT, textY, textColor);
+            int indent = ITEM_INDENT;
+            if (line.nested()) {
+                //A thin line ties a page to the subgroup above it
+                int guideX = sidebar.x() + ITEM_INDENT + 2;
+                graphics.fill(guideX, top, guideX + 1, top + line.h(), ui.color(ThemeColor.BORDER));
+                indent += NEST_INDENT;
+            }
+            String label = fit(line.label(), sidebar.w() - indent - BAR_WIDTH - 8);
+            graphics.text(this.font, label, sidebar.x() + indent, textY, textColor);
         }
         graphics.disableScissor();
         drawScrollbar(graphics, sideBarTrack(), sideScroll);
@@ -457,7 +508,7 @@ public class QTUtilsConfigScreen extends Screen {
         if (list.contains(x, y) && x < layout.sidebar().right()) {
             double listY = y - list.y() + sideScroll.offset();
             for (SideLine line : sideLines) {
-                if (!line.heading() && listY >= line.y() && listY < line.y() + line.h()) {
+                if (line.kind() == LineKind.PAGE && listY >= line.y() && listY < line.y() + line.h()) {
                     select(line.page());
                     return;
                 }

@@ -1,6 +1,7 @@
 package com.qtutils.client.featuremanager.core;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -13,8 +14,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 
+/**
+ * One feature of the mod. A subclass gives its name, description and category, and can name a
+ * subgroup and split its settings into parts with pages of their own. It registers its
+ * settings and on-screen elements in its constructor, and overrides the hooks it needs: chat in,
+ * action bar, sounds, ticks, HUD drawing, commands and shutdown. The {@link FeatureManager} calls
+ * the hooks only while the feature is on, except {@link #onShutdown()} and
+ * {@link #registerCommands}, which every feature gets.
+ */
 public abstract class Feature {
 
     private final String name;
@@ -22,7 +30,21 @@ public abstract class Feature {
     private final Category category;
     private final List<Setting<?>> settings = new ArrayList<>();
     private final List<HudWidget> hudWidgets = new ArrayList<>();
+    private final List<Part> parts = new ArrayList<>();
+    //The part settings are being registered into, or null before the first one
+    private Part currentPart;
     private boolean enabled;
+
+    /**
+     * A part of a feature with its own page in the settings window and its own on and off switch,
+     * such as Golem Tools' Helper GUIs. The feature is on while any of its parts is.
+     *
+     * @param title       the page title
+     * @param description the line under the title
+     * @param on          the part's switch, saved with the other settings
+     * @param settings    the settings shown on the part's page, filled in while the feature is built
+     */
+    public record Part(String title, String description, BooleanSetting on, List<Setting<?>> settings) {}
 
     /**
      * Constructs a base feature strategy with metadata and an initial enabled state.
@@ -79,6 +101,62 @@ public abstract class Feature {
     }
 
     /**
+     * Returns the heading this feature's pages sit under inside its category, such as Golem in
+     * End, or {@code null} to list them straight under the category.
+     *
+     * @return the subgroup, or {@code null}
+     */
+    public String getSubgroup() {
+        return null;
+    }
+
+    /**
+     * Returns the name the settings window lists this feature's page under. The config keeps
+     * using {@link #getName()}, so this can change without losing saved settings.
+     *
+     * @return the page title
+     */
+    public String getPageTitle() {
+        return name;
+    }
+
+    /**
+     * Returns the parts of this feature, each with its own page, in order.
+     *
+     * @return the parts; empty for a feature with a single page
+     */
+    public List<Part> getParts() {
+        return Collections.unmodifiableList(parts);
+    }
+
+    /**
+     * Turns one part on or off. Turning a part on while the whole feature is off turns only that
+     * part on; the feature is on while any part is.
+     *
+     * @param part the part
+     * @param on   the new state
+     */
+    public void setPartEnabled(Part part, boolean on) {
+        if (on && !enabled) {
+            for (Part other : parts) other.on().setValue(false);
+        }
+        part.on().setValue(on);
+        boolean any = false;
+        for (Part other : parts) any |= other.on().getValue();
+        setEnabled(any);
+    }
+
+    /**
+     * Tells whether a part is working: the feature is on and so is the part.
+     *
+     * @param part the part
+     * @return {@code true} if on
+     */
+    public boolean isPartOn(Part part) {
+        return enabled && part.on().getValue();
+    }
+
+    /**
      * Returns whether this feature is currently enabled.
      *
      * @return {@code true} if enabled, otherwise {@code false}
@@ -94,6 +172,10 @@ public abstract class Feature {
      */
     public void setEnabled(boolean enabled) {
         if (this.enabled == enabled) return;
+        //Turning on a feature whose parts are all off turns them all on, or it would do nothing
+        if (enabled && !parts.isEmpty() && parts.stream().noneMatch(part -> part.on().getValue())) {
+            for (Part part : parts) part.on().setValue(true);
+        }
         this.enabled = enabled;
         if (enabled) {
             onEnable();
@@ -118,7 +200,25 @@ public abstract class Feature {
      */
     protected <T extends Setting<?>> T registerSetting(T setting) {
         settings.add(setting);
+        if (currentPart != null) currentPart.settings().add(setting);
         return setting;
+    }
+
+    /**
+     * Starts a new part of this feature: settings registered after this go on the part's own
+     * page. Settings registered before the first part go on the first part's page.
+     *
+     * @param title       the page title, also the switch's saved name
+     * @param description the line under the title
+     * @return the part
+     */
+    protected Part startPart(String title, String description) {
+        BooleanSetting on = new BooleanSetting(title, "Turns " + title + " on or off.", true);
+        settings.add(on);
+        Part part = new Part(title, description, on, new ArrayList<>());
+        parts.add(part);
+        currentPart = part;
+        return part;
     }
 
     /**
@@ -228,36 +328,8 @@ public abstract class Feature {
     public void onShutdown() {}
 
     /**
-     * One line of figures on the feature's page.
-     *
-     * @param label the name of the figure, or a heading when there is no value
-     * @param value reads the figure when the page is drawn, {@code null} for a heading
-     */
-    public record StatLine(String label, Supplier<String> value) {
-
-        /**
-         * Makes a heading line.
-         *
-         * @param label the heading
-         * @return the line
-         */
-        public static StatLine heading(String label) {
-            return new StatLine(label, null);
-        }
-    }
-
-    /**
-     * Returns the figures the feature shows on its page, under its settings. The list must keep the
-     * same length, since the page is built once.
-     *
-     * @return the lines, in display order
-     */
-    public List<StatLine> getStatLines() {
-        return List.of();
-    }
-
-    /**
-     * Returns the buttons the feature has on its page, under its figures.
+     * Returns the buttons the feature has at the bottom of its page. They are for things that
+     * cannot be undone, so each asks for a second click before it runs.
      *
      * @return each button's text mapped to what it does, in display order
      */

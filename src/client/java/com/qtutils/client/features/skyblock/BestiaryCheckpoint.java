@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  */
 final class BestiaryCheckpoint {
 
-    /** The menus that matter. */
+    //The menus that matter
     enum Page {
         NONE(""),
         ROOT("Bestiary"),
@@ -82,7 +82,7 @@ final class BestiaryCheckpoint {
     private static final Pattern KILLS = Pattern.compile("^Kills:\\s*([0-9][0-9,]*)$");
     private static final Pattern TIER_SUFFIX = Pattern.compile("(?<!Lv)\\s+(?:[IVXL]+|[0-9]+)$");
     private static final Pattern MOB_LEVEL = Pattern.compile("Lv\\.?\\s*([0-9]+)");
-    /** The counter that totals every Zealot of the family, as named on The End menu. */
+    //The counter that totals every Zealot of the family, as named on The End menu
     private static final String FAMILY_PREFIX = "The End > Zealot";
     //Menus sometimes arrive over two updates; in the recordings the rest always came within 61 ms
     private static final long STABLE_MS = 150;
@@ -99,11 +99,11 @@ final class BestiaryCheckpoint {
     //How many counters each page showed when read in full, so a full page is taken at once next time
     private final Map<Page, Integer> fullCounts = new EnumMap<>(Page.class);
 
-    /** Creates an empty checkpoint. */
+    //Creates an empty checkpoint
     BestiaryCheckpoint() {
     }
 
-    /** Forgets the start checkpoint and any menus read so far. */
+    //Forgets the start checkpoint and any menus read so far
     void reset() {
         pages.clear();
         start = null;
@@ -140,7 +140,7 @@ final class BestiaryCheckpoint {
     }
 
     /**
-     * Removes colour codes and outer spaces.
+     * Removes color codes and outer spaces.
      *
      * @param text the raw text
      * @return the plain text
@@ -174,14 +174,14 @@ final class BestiaryCheckpoint {
         String plain = clean(title);
         boolean bestiary = plain.contains("Bestiary") || plain.contains("The End");
         boolean hasKills = !readKills(entries).isEmpty();
-        // The family menus are checked first because their titles may also name The End.
+        //The family menus are checked first because their titles may also name The End
         if (plain.contains(Page.ENDERMITE.label) && hasKills) return Page.ENDERMITE;
         if (plain.contains(Page.ENDERMAN.label) && hasKills) return Page.ENDERMAN;
         if (plain.contains(Page.ZEALOT.label) && hasKills) return Page.ZEALOT;
         if (!bestiary) return Page.NONE;
         if (plain.endsWith(Page.THE_END.label)) return Page.THE_END;
         if (plain.equals(Page.ROOT.label)) return Page.ROOT;
-        // A family menu whose title does not name the family is recognised by its mob levels.
+        //A family menu whose title does not name the family is recognized by its mob levels
         for (Entry entry : entries) {
             String name = clean(entry.name());
             if (!MOB_LEVEL.matcher(name).find()) continue;
@@ -249,7 +249,7 @@ final class BestiaryCheckpoint {
         }
         long away = now - lastMenuMillis;
         lastMenuMillis = now;
-        // Coming back after closing the menus starts the next checkpoint.
+        //Coming back after closing the menus starts the next checkpoint
         boolean rearm = finished && away > REARM_MS;
         boolean expired = !finished && away > PARTIAL_EXPIRY_MS;
         if (rearm || expired) {
@@ -261,8 +261,8 @@ final class BestiaryCheckpoint {
         Map<String, Long> kills = readKills(entries);
         if (kills.isEmpty()) return messages;
         if (page == Page.THE_END && !hasZealot(kills)) return messages;
-        // Menu items can arrive a moment after the menu opens. A page showing as many counters as
-        // when it was last read in full is taken at once; otherwise wait until it stops changing.
+        //Menu items can arrive a moment after the menu opens. A page showing as many counters as
+        //when it was last read in full is taken at once; otherwise wait until it stops changing.
         if (page != waitingPage || !kills.equals(waitingKills)) {
             waitingPage = page;
             waitingKills = kills;

@@ -1,5 +1,7 @@
 package com.qtutils.client.features.chat.history;
 
+import java.util.Locale;
+
 /**
  * Turns a {@link ChatLogRecord} into one line of text and back. The line is a small JSON object:
  * {@code {"t":123,"k":"v","x":"plain text","j":"styled json"}}. The styled JSON is kept as an
@@ -96,7 +98,7 @@ public final class ChatLogCodec {
                 case '\t' -> out.append("\\t");
                 default -> {
                     if (c < 0x20) {
-                        out.append(String.format("\\u%04x", (int) c));
+                        out.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
                     } else {
                         out.append(c);
                     }

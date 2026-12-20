@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * The GUI editor: the whole screen is dimmed and every on-screen element is shown, on or off.
  * Drag an element to move it, scroll over it to resize it, Ctrl and right-click it to put its place
- * and size back, and click the small color square beside it to change its look: accent and primary
+ * and size back, and click the small color square beside it to change its look: primary and secondary
  * color, alignment, background and chroma. The name and scale of an element show only while the mouse is over it.
  * Places and looks are saved when the editor closes.
  */
@@ -199,7 +199,7 @@ public class HudEditScreen extends Screen {
     private void drawLabel(GuiGraphicsExtractor graphics, Entry entry) {
         StringBuilder label = new StringBuilder(entry.widget.title());
         label.append("  ").append(HudLayout.current().get(entry.widget.id()).scale()).append('%');
-        if (!entry.feature.isEnabled()) label.append("  (off)");
+        if (!entry.feature.isEnabled() || !entry.widget.isSwitchedOn()) label.append("  (off)");
         int textY = entry.bounds.y() - this.font.lineHeight - 3;
         //Not enough room above the element, so the name goes below it
         if (textY < 1) textY = entry.bounds.bottom() + 3;

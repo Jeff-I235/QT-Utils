@@ -45,7 +45,7 @@ final class BestiaryScreen {
         this.active = active;
     }
 
-    /** Hooks the outline drawing into every screen. Call once. */
+    //Hooks the outline drawing into every screen. Call once.
     void register() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
                 ScreenEvents.afterExtract(screen).register(
@@ -125,7 +125,7 @@ final class BestiaryScreen {
         for (Slot slot : menu.slots) {
             if (!(slot.container instanceof Inventory)) containerSlots++;
         }
-        // Bestiary menus use the chest layout, whose panel is centred on the screen.
+        //Bestiary menus use the chest layout, whose panel is centered on the screen
         int rows = containerSlots / SLOTS_PER_ROW;
         int left = (screen.width - PANEL_WIDTH) / 2;
         int top = (screen.height - (PANEL_BASE_HEIGHT + rows * SLOT_SIZE)) / 2;
@@ -167,7 +167,7 @@ final class BestiaryScreen {
      * @param graphics the graphics extractor
      * @param x        the item's left edge
      * @param y        the item's top edge
-     * @param color    the frame colour
+     * @param color    the frame color
      */
     static void outline(GuiGraphicsExtractor graphics, int x, int y, int color) {
         int left = x - 1;

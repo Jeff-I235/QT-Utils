@@ -1,14 +1,19 @@
 package com.qtutils.client.features.golem;
 
 /**
- * Times one golem fight in real time, from the spawn, or from when the player first saw the
- * golem if they arrived after it spawned. No game code.
+ * Times one fight, from the spawn, or from when the player first saw the boss if they arrived
+ * after it spawned. It keeps both real time and the server's ticks, so the time can be given
+ * either way: ticks follow the server's own speed, so lag does not make a fight look longer.
+ * No game code.
  */
 public final class FightClock {
 
     private static final long NONE = Long.MIN_VALUE;
+    //One server tick on a healthy server
+    public static final long MILLIS_PER_TICK = 50;
 
     private long startedAt = NONE;
+    private long startedTick = NONE;
     private boolean fromSpawn;
 
     /**
@@ -18,8 +23,20 @@ public final class FightClock {
      * @param sawSpawn   whether the player was there for the spawn
      */
     public void start(long nowMillis, boolean sawSpawn) {
+        start(nowMillis, NONE, sawSpawn);
+    }
+
+    /**
+     * Starts the clock in real time and in server ticks, unless it is already running.
+     *
+     * @param nowMillis the current time in milliseconds
+     * @param nowTicks  the server ticks counted so far
+     * @param sawSpawn  whether the player was there for the spawn
+     */
+    public void start(long nowMillis, long nowTicks, boolean sawSpawn) {
         if (startedAt != NONE) return;
         startedAt = nowMillis;
+        startedTick = nowTicks;
         fromSpawn = sawSpawn;
     }
 
@@ -52,10 +69,25 @@ public final class FightClock {
     }
 
     /**
+     * Returns how long the fight has lasted, in server ticks written as milliseconds (50 each),
+     * or in real time.
+     *
+     * @param nowMillis the current time in milliseconds
+     * @param nowTicks  the server ticks counted so far
+     * @param inTicks   whether to count server ticks; real time is used if the clock has none
+     * @return the milliseconds, 0 if no fight is being timed
+     */
+    public long elapsed(long nowMillis, long nowTicks, boolean inTicks) {
+        if (!inTicks || startedTick == NONE) return elapsed(nowMillis);
+        return startedAt == NONE ? 0 : Math.max(0, nowTicks - startedTick) * MILLIS_PER_TICK;
+    }
+
+    /**
      * Stops timing.
      */
     public void reset() {
         startedAt = NONE;
+        startedTick = NONE;
         fromSpawn = false;
     }
 
@@ -69,6 +101,18 @@ public final class FightClock {
     public static double dps(long damage, long elapsedMillis) {
         if (elapsedMillis <= 0) return 0;
         return damage * 1000.0 / elapsedMillis;
+    }
+
+    /**
+     * Writes a length of time in whole minutes and seconds, such as {@code 0m 42s} or
+     * {@code 7m 5s}.
+     *
+     * @param millis the time
+     * @return the text
+     */
+    public static String formatMinutes(long millis) {
+        long seconds = Math.max(0, millis) / 1000;
+        return (seconds / 60) + "m " + (seconds % 60) + "s";
     }
 
     /**

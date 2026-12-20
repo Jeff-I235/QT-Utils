@@ -3,12 +3,12 @@ package com.qtutils.client.features.util;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Passes each chat message to every observer, in the order they were added. */
+//Passes each chat message to every observer, in the order they were added
 public final class ChatDispatcher {
 
     private final List<ChatObserver> observers = new ArrayList<>();
 
-    /** Creates a dispatcher with no observers. */
+    //Creates a dispatcher with no observers
     public ChatDispatcher() {
     }
 

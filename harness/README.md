@@ -46,3 +46,20 @@ The pet that was out at the start is taken from the recording's `COINDATA` line.
 The harness reproduces the live tracker exactly at every checkpoint when the recording was made
 with the same engine (Hideout recording, 15 of 15 checkpoints; Nest recording with `-Dtags=false`,
 because that game build had no tag scanner).
+
+## Unit checks
+
+Each script compiles one group of the mod's pure classes (no game code) with its checks and runs
+them. Run from the project folder with JDK 21 or newer; each prints `<n> checks, <f> failed` and
+exits non-zero on a failure.
+
+| Script | Covers | Checks |
+| --- | --- | --- |
+| `harness/chat-test.sh` | Chat History log, codec, server keys, sent filter, server-switch carry-over | 53 |
+| `harness/dragon-test.sh` | Dragon eyes, spawns, leaderboard, loot quality, drops for each dragon, dropped pet labels | 27 |
+| `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint | 233 |
+| `harness/tracker-test.sh` | Golem Tracker stats and spawn waits, loot labels, once-per-kill counting, older labels left out, drop rates, `/qt golemstats set`, Warp Cooldown gate, queue and same-island warps, the golem's stage 4 warp confirmation and queued-warp cancel | 127 |
+| `harness/highlight-test.sh` | Highlight modes, rules, settings, theme-following colors | 48 |
+| `harness/gui-test.sh` | Settings window and GUI editor models: theme, layout, looks, sliders, search, scroll | 309 |
+| `harness/hand-test.sh` | Custom Hand math | 39 |
+| `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |

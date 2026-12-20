@@ -38,7 +38,7 @@ final class PromptGuideScreen {
         this.missing = missing;
     }
 
-    /** Hooks the outline drawing into every screen. */
+    //Hooks the outline drawing into every screen
     void register() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
                 ScreenEvents.afterExtract(screen).register(
@@ -68,7 +68,7 @@ final class PromptGuideScreen {
         for (Slot slot : menu.slots) {
             if (!(slot.container instanceof Inventory)) containerSlots++;
         }
-        //Hypixel menus use the chest layout, whose panel is centred on the screen
+        //Hypixel menus use the chest layout, whose panel is centered on the screen
         int rows = containerSlots / SLOTS_PER_ROW;
         int left = (screen.width - PANEL_WIDTH) / 2;
         int top = (screen.height - (PANEL_BASE_HEIGHT + rows * SLOT_SIZE)) / 2;

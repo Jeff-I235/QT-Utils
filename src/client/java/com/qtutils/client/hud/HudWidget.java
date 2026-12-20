@@ -47,34 +47,37 @@ public abstract class HudWidget {
     }
 
     /**
-     * Returns the widget's accent color, which the player can change in the GUI editor. A widget
-     * uses it for the parts that mark it, such as a title or a value.
+     * Returns the widget's primary color, for its title and the keys before its values. It follows
+     * the theme's primary color until the player picks one in the GUI editor. In the layout and the
+     * config it is still stored as the element's accent.
      *
      * @return the color as opaque ARGB
      */
-    protected final int accent() {
+    protected final int primaryColor() {
         return HudLayout.current().accent(id);
     }
 
     /**
-     * Returns the widget's primary color, the color of its main text such as its labels. The
-     * player can change it in the GUI editor.
+     * Returns the widget's secondary color, for its values; any text without a color of its own
+     * takes it. It follows the theme's secondary color until the player picks one in the GUI
+     * editor. In the layout and the config it is still stored as the element's primary.
      *
      * @return the color as opaque ARGB
      */
-    protected final int primary() {
+    protected final int secondaryColor() {
         return HudLayout.current().primary(id);
     }
 
     /**
-     * Makes text in the widget's accent color, or in chroma if the player turned that on.
+     * Makes text in the widget's primary color, or in chroma if the player turned that on. Use it
+     * for the title and for keys such as {@code Kills: }.
      *
      * @param text the text
      * @param bold {@code true} for bold text
      * @return the colored text
      */
-    protected final MutableComponent accentText(String text, boolean bold) {
-        return HudText.accent(id, text, bold);
+    protected final MutableComponent primaryText(String text, boolean bold) {
+        return HudText.primary(id, text, bold);
     }
 
     /**
@@ -110,7 +113,7 @@ public abstract class HudWidget {
         for (Component line : lines) {
             int textX = CARD_PADDING + align.offset(contentWidth, font.width(line));
             //Without a background the text gets a shadow so it stays readable
-            graphics.text(font, line, textX, textY, primary(), !background);
+            graphics.text(font, line, textX, textY, secondaryColor(), !background);
             textY += CARD_LINE_HEIGHT;
         }
     }
@@ -139,6 +142,16 @@ public abstract class HudWidget {
      * @return {@code true} to draw it
      */
     public boolean isShown() {
+        return true;
+    }
+
+    /**
+     * Tells whether the settings that show this widget are on, so the GUI editor can mark one
+     * that is switched off. Unlike {@link #isShown()}, it does not depend on what the game shows.
+     *
+     * @return {@code true} unless a setting hides it
+     */
+    public boolean isSwitchedOn() {
         return true;
     }
 

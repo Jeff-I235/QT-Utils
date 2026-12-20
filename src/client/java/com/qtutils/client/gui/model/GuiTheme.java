@@ -7,13 +7,15 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The look of the settings window: the accent color, the background opacity and the text size.
- * Every other color follows from these, and nothing else in the window holds a color value, so a
- * new theme option or a background image only has to change this. No game code.
+ * The theme: the accent color, the secondary color, the background opacity and the text size.
+ * Every color of the settings window follows from these, and nothing else in the window holds a
+ * color value, so a new theme option or a background image only has to change this. On-screen
+ * elements and feature colors such as the golem highlight follow the accent and secondary colors
+ * until the player gives them their own. No game code.
  */
 public final class GuiTheme {
 
-    /** The accent color the window starts with. */
+    //The accent color the window starts with
     public static final int DEFAULT_ACCENT = 0xFF4048CF;
     //The secondary color at first: white, the color of the main text of HUD elements
     public static final int DEFAULT_SECONDARY = 0xFFFFFFFF;

@@ -19,6 +19,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.PlainTextContents;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -123,7 +124,7 @@ public class DadJokeFeature extends Feature {
         if (client.player == null || !ServerChat.isConnected()) return 0;
 
         String rawChannel = StringArgumentType.getString(context, "channel");
-        String channel = rawChannel.toLowerCase();
+        String channel = rawChannel.toLowerCase(Locale.ROOT);
         if (!ALLOWED_CHANNELS.contains(channel)) return 0;
 
         String target = StringArgumentType.getString(context, "target");

@@ -29,7 +29,7 @@ import java.util.Set;
 final class ZealotWorldRecorder {
 
     private static final int HOTBAR_SIZE = 9;
-    // Armor and the off hand, which the inventory numbers after the main slots.
+    //Armor and the off hand, which the inventory numbers after the main slots
     private static final int FIRST_EXTRA_SLOT = 36;
     private static final int LAST_EXTRA_SLOT = 40;
     private static final int TRACKED_SLOTS = LAST_EXTRA_SLOT + 1;
@@ -53,11 +53,11 @@ final class ZealotWorldRecorder {
     private record Tag(String text, String position) {
     }
 
-    /** Creates an empty recorder. */
+    //Creates an empty recorder
     ZealotWorldRecorder() {
     }
 
-    /** Forgets what was seen, so that everything is written again. */
+    //Forgets what was seen, so that everything is written again
     void reset() {
         for (int slot = 0; slot < TRACKED_SLOTS; slot++) {
             itemData[slot] = null;
@@ -260,4 +260,4 @@ final class ZealotWorldRecorder {
         String withoutReturns = withoutBreaks.replace('\r', ' ');
         return withoutReturns.replace('\t', ' ');
     }
-}
+}

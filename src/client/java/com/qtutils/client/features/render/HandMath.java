@@ -6,17 +6,17 @@ package com.qtutils.client.features.render;
  */
 public final class HandMath {
 
-    //The slowest swing speed, in hundredths: 10 is 0.1x.
+    //The slowest swing speed, in hundredths: 10 is 0.1x
     public static final int MIN_SPEED = 10;
-    //The fastest swing speed, in hundredths: 300 is 3.0x.
+    //The fastest swing speed, in hundredths: 300 is 3.0x
     public static final int MAX_SPEED = 300;
-    //Normal swing speed, in hundredths: 100 is 1.0x.
+    //Normal swing speed, in hundredths: 100 is 1.0x
     public static final int NORMAL_SPEED = 100;
-    //The smallest hand size, in hundredths: 10 is 0.1x.
+    //The smallest hand size, in hundredths: 10 is 0.1x
     public static final int MIN_SCALE = 10;
-    //The largest hand size, in hundredths: 200 is 2.0x.
+    //The largest hand size, in hundredths: 200 is 2.0x
     public static final int MAX_SCALE = 200;
-    //Normal hand size, in hundredths: 100 is 1.0x.
+    //Normal hand size, in hundredths: 100 is 1.0x
     public static final int NORMAL_SCALE = 100;
 
     private HandMath() {}

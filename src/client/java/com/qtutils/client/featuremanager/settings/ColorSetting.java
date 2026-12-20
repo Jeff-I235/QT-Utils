@@ -13,6 +13,8 @@ public class ColorSetting extends Setting<Integer> {
 
     private final IntSupplier fallback;
     private Integer custom;
+    //A color older versions saved as the fixed default; read back, it means "follow" again
+    private Integer legacyDefault;
 
     /**
      * Creates the setting.
@@ -45,6 +47,32 @@ public class ColorSetting extends Setting<Integer> {
     @Override
     public void reset() {
         custom = null;
+    }
+
+    /**
+     * Restores a color read from the config. The old fixed default, which earlier versions saved
+     * even when the player never changed it, is taken as following instead.
+     *
+     * @param color the saved color
+     */
+    public void loadSaved(int color) {
+        if (legacyDefault != null && (color | OPAQUE) == legacyDefault) {
+            custom = null;
+        } else {
+            setValue(color);
+        }
+    }
+
+    /**
+     * Names the fixed default older versions saved, so a config from before the color followed
+     * the theme is read as following.
+     *
+     * @param color the old default
+     * @return this setting
+     */
+    public ColorSetting legacyDefault(int color) {
+        legacyDefault = color | OPAQUE;
+        return this;
     }
 
     /**

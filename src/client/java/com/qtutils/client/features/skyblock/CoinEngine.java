@@ -39,19 +39,19 @@ final class CoinEngine {
     record Mob(String name, String family, String fallback, int level, int baseCoins) {
     }
 
-    /** The Zealot of Dragon's Nest. */
+    //The Zealot of Dragon's Nest
     static final Mob ZEALOT = new Mob("Zealot", "Zealot", "", 73, 24);
-    /** The Watcher, which the Bestiary calls a Seer. */
+    //The Watcher, which the Bestiary calls a Seer
     static final Mob WATCHER = new Mob("Watcher", "Seer", "", 55, 18);
-    /** The Obsidian Defender. */
+    //The Obsidian Defender
     static final Mob OBSIDIAN_DEFENDER = new Mob("Obsidian Defender", "Obsidian Defender", "", 44, 14);
-    /** The Endermite. */
+    //The Endermite
     static final Mob ENDERMITE = new Mob("Endermite", "Endermite", "", 37, 12);
-    /** The Enderman that walks among the Zealots; its XP can be close to a Zealot's without the pet. */
+    //The Enderman that walks among the Zealots; its XP can be close to a Zealot's without the pet
     static final Mob ENDERMAN = new Mob("Enderman", "Enderman", "", 59, 19);
-    /** The Endermite that spawns in Dragon's Nest. */
+    //The Endermite that spawns in Dragon's Nest
     static final Mob NEST_ENDERMITE = new Mob("Nest Endermite", "Endermite", "", 50, 16);
-    /** The Zealot Bruiser of the Hideout. */
+    //The Zealot Bruiser of the Hideout
     static final Mob ZEALOT_BRUISER = new Mob("Zealot Bruiser", "Zealot Bruiser", "Zealot", 115, 38);
 
     /**
@@ -108,15 +108,15 @@ final class CoinEngine {
     record Hit(int scavengerLevel, int championLevel, int comboSteps, int weaponCoins) {
     }
 
-    /** Mercenary Armor adds this many coins on mobs of at least {@link #MERCENARY_MIN_LEVEL}; payments showed none. */
+    //Mercenary Armor adds this many coins on mobs of at least #MERCENARY_MIN_LEVEL; payments showed none
     static final int MERCENARY_COINS = 0;
-    /** The lowest mob level that Mercenary Armor and the Raider Sword pay on. */
+    //The lowest mob level that Mercenary Armor and the Raider Sword pay on
     static final int MERCENARY_MIN_LEVEL = 10;
-    /** The coins of a Raider Sword. */
+    //The coins of a Raider Sword
     static final int RAIDER_COINS = 20;
-    /** Golden Dragon coins for each maxed combat pet. */
+    //Golden Dragon coins for each maxed combat pet
     static final int GOLDEN_DRAGON_PER_PET = 5;
-    /** The most the Hound pet adds. */
+    //The most the Hound pet adds
     static final int HOUND_MAX_COINS = 100;
 
     private static final double SCAVENGER_PER_TIER = 0.3;
@@ -125,7 +125,7 @@ final class CoinEngine {
     private static final double BANK_PER_TIER = 0.5;
     private static final double TOLERANCE = 1e-6;
 
-    /** Not used: every method is static. */
+    //Not used: every method is static
     private CoinEngine() {
     }
 
@@ -148,9 +148,9 @@ final class CoinEngine {
      */
     static int perKill(Mob mob, Sources sources, Hit hit) {
         double scavengerExact = SCAVENGER_PER_TIER * hit.scavengerLevel() * mob.level();
-        // The tolerance stops a whole number such as 99.00000000000001 rounding up.
+        //The tolerance stops a whole number such as 99.00000000000001 rounding up
         double scavengerRounded = Math.ceil(scavengerExact - TOLERANCE);
-        // Eleanor's Armor multiplies the rounded Scavenger coins.
+        //Eleanor's Armor multiplies the rounded Scavenger coins
         double scavenger = scavengerRounded * sources.eleanorMultiplier();
         double accessory = sources.accessoryPerLevel() * mob.level();
         boolean highLevel = mob.level() >= MERCENARY_MIN_LEVEL;
@@ -162,7 +162,7 @@ final class CoinEngine {
                 + championCoins(hit.championLevel());
         double multiplier = 1 + sources.bestiaryFor(mob) / 100.0;
         int bestiaryCoins = (int) Math.floor(sum * multiplier + TOLERANCE);
-        // The Raider Sword's coins come after the Bestiary bonus.
+        //The Raider Sword's coins come after the Bestiary bonus
         return bestiaryCoins + (int) weaponFlat;
     }
 

@@ -7,13 +7,15 @@ import com.qtutils.client.gui.model.ThemeColor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 /**
- * The accent color row of the Theme page: a square to pick saturation and brightness, a bar to
- * pick the hue, a box to type the color in, and a Reset button. Every shade the window uses
- * follows the accent, so the whole window changes color as it is dragged.
+ * A color row: a square to pick saturation and brightness, a bar to pick the hue, a box to type
+ * the color in, and a Reset button. The Theme page uses it for the accent and secondary colors
+ * (the whole window changes color as the accent is dragged) and a feature page for each
+ * {@link com.qtutils.client.featuremanager.settings.ColorSetting}.
  */
 final class ColorRow extends LabeledRow {
 
@@ -31,13 +33,13 @@ final class ColorRow extends LabeledRow {
 
     private final IntSupplier getter;
     private final IntConsumer setter;
-    private final IntSupplier defaultColor;
+    private final BooleanSupplier changed;
     private final Runnable resetAction;
     private final TextField field;
     private float hue;
     private float saturation;
     private float value;
-    private int lastAccent;
+    private int lastColor;
     private Drag drag = Drag.NONE;
     private int labelHeight;
     private Rect square = Rect.EMPTY;
@@ -52,8 +54,8 @@ final class ColorRow extends LabeledRow {
      * @param theme the theme whose accent it edits
      */
     ColorRow(UiContext ui, GuiTheme theme) {
-        this(ui, "Accent Color",
-                "The window's bar, switches and sliders, and the accent color of HUD elements.",
+        this(ui, "Primary Color",
+                "The window's bar, switches and sliders, and the titles and keys of HUD elements.",
                 theme::accent, theme::setAccent, GuiTheme.DEFAULT_ACCENT);
     }
 
@@ -68,26 +70,27 @@ final class ColorRow extends LabeledRow {
      * @param defaultColor the color the Reset button puts back
      */
     ColorRow(UiContext ui, String name, String description, IntSupplier getter, IntConsumer setter, int defaultColor) {
-        this(ui, name, description, getter, setter, () -> defaultColor, () -> setter.accept(defaultColor));
+        this(ui, name, description, getter, setter, () -> getter.getAsInt() != defaultColor,
+                () -> setter.accept(defaultColor));
     }
 
     /**
-     * Creates a row for a color that follows another color until it is changed.
+     * Creates a row for a color that follows another color until the player picks one.
      *
-     * @param ui           the shared window state
-     * @param name         the row's name
-     * @param description  what the color is for
-     * @param getter       reads the color
-     * @param setter       writes the color
-     * @param defaultColor reads the color it follows
-     * @param resetAction  makes it follow again
+     * @param ui          the shared window state
+     * @param name        the row's name
+     * @param description what the color is for
+     * @param getter      reads the color
+     * @param setter      writes the color
+     * @param changed     tells whether the player picked a color, which enables the Reset button
+     * @param resetAction makes it follow again
      */
     ColorRow(UiContext ui, String name, String description, IntSupplier getter, IntConsumer setter,
-             IntSupplier defaultColor, Runnable resetAction) {
+             BooleanSupplier changed, Runnable resetAction) {
         super(ui, name, description);
         this.getter = getter;
         this.setter = setter;
-        this.defaultColor = defaultColor;
+        this.changed = changed;
         this.resetAction = resetAction;
         this.field = new TextField(ui, 9, this::commitTyped);
         syncFromTheme(true);
@@ -118,19 +121,19 @@ final class ColorRow extends LabeledRow {
     }
 
     /**
-     * Takes the hue, saturation and value from the accent when something other than this row's
-     * own dragging changed it, such as the typed hex or the Reset button.
+     * Takes the hue, saturation and value from the color when something other than this row's
+     * own dragging changed it, such as the typed hex, the Reset button or a theme change it follows.
      *
-     * @param force take them even if the accent looks unchanged
+     * @param force take them even if the color looks unchanged
      */
     private void syncFromTheme(boolean force) {
-        if (!force && getter.getAsInt() == lastAccent) return;
+        if (!force && getter.getAsInt() == lastColor) return;
         Hsv hsv = Hsv.fromRgb(getter.getAsInt());
         //A gray or black has no hue of its own, so keep the one the player was on
         if (hsv.s() > 0f && hsv.v() > 0f) hue = hsv.h();
         saturation = hsv.s();
         value = hsv.v();
-        lastAccent = getter.getAsInt();
+        lastColor = getter.getAsInt();
     }
 
     @Override
@@ -162,7 +165,7 @@ final class ColorRow extends LabeledRow {
         ui.box(graphics, swatch, getter.getAsInt(), border);
         if (!field.isFocused()) field.setText(GuiTheme.toHex(getter.getAsInt()));
         field.render(graphics, mouseX, mouseY);
-        ui.button(graphics, reset, "Reset", reset.contains(mouseX, mouseY), getter.getAsInt() != defaultColor.getAsInt());
+        ui.button(graphics, reset, "Reset", reset.contains(mouseX, mouseY), changed.getAsBoolean());
     }
 
     @Override
@@ -172,7 +175,7 @@ final class ColorRow extends LabeledRow {
         double x = event.x();
         double y = event.y();
         if (reset.contains(x, y)) {
-            if (getter.getAsInt() != defaultColor.getAsInt()) {
+            if (changed.getAsBoolean()) {
                 resetAction.run();
                 syncFromTheme(true);
                 field.setText(GuiTheme.toHex(getter.getAsInt()));
@@ -208,7 +211,7 @@ final class ColorRow extends LabeledRow {
     }
 
     /**
-     * Moves the color to where the mouse is, and makes it the accent.
+     * Moves the color to where the mouse is, and sets it.
      *
      * @param mouseX the mouse x in content coordinates
      * @param mouseY the mouse y in content coordinates
@@ -221,7 +224,7 @@ final class ColorRow extends LabeledRow {
             hue = clamp((float) ((mouseY - hueBar.y()) / (hueBar.h() - 1)));
         }
         setter.accept(new Hsv(hue, saturation, value).toRgb());
-        lastAccent = getter.getAsInt();
+        lastColor = getter.getAsInt();
     }
 
     private static float clamp(float number) {

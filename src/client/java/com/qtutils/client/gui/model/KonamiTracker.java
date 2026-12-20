@@ -9,17 +9,17 @@ import java.util.Arrays;
  */
 public final class KonamiTracker {
 
-    /** GLFW code of the up arrow. */
+    //GLFW code of the up arrow
     public static final int KEY_UP = 265;
-    /** GLFW code of the down arrow. */
+    //GLFW code of the down arrow
     public static final int KEY_DOWN = 264;
-    /** GLFW code of the left arrow. */
+    //GLFW code of the left arrow
     public static final int KEY_LEFT = 263;
-    /** GLFW code of the right arrow. */
+    //GLFW code of the right arrow
     public static final int KEY_RIGHT = 262;
-    /** GLFW code of the B key. */
+    //GLFW code of the B key
     public static final int KEY_B = 66;
-    /** GLFW code of the A key. */
+    //GLFW code of the A key
     public static final int KEY_A = 65;
 
     private static final int[] CODE = {
@@ -52,7 +52,7 @@ public final class KonamiTracker {
         return false;
     }
 
-    /** Forgets every key pressed so far. */
+    //Forgets every key pressed so far
     public void reset() {
         seen = 0;
         Arrays.fill(recent, 0);

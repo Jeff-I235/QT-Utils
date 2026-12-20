@@ -14,7 +14,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 @FunctionalInterface
 public interface PanelBackground {
 
-    /** Fills the sidebar and the page with their theme colors. */
+    //Fills the sidebar and the page with their theme colors
     PanelBackground SOLID = (graphics, layout, theme) -> {
         Rect sidebar = layout.sidebar();
         Rect page = layout.page();

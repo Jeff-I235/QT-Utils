@@ -14,13 +14,13 @@ import net.minecraft.world.item.component.ItemLore;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Turns game items into {@link ItemSnapshot}s. It only reads what the client already has. */
+//Turns game items into ItemSnapshots. It only reads what the client already has.
 public final class ItemReader {
 
     private static final int FIRST_ARMOR_SLOT = 36;
     private static final int ARMOR_SLOTS = 4;
 
-    /** Not used: every method is static. */
+    //Not used: every method is static
     private ItemReader() {
     }
 
@@ -66,7 +66,7 @@ public final class ItemReader {
             id = tag.getStringOr("id", "");
             petInfo = tag.getStringOr("petInfo", "");
             CompoundTag enchantments = tag.getCompoundOrEmpty("enchantments");
-            // Bank is an Ultimate enchant, stored as ultimate_bank.
+            //Bank is an Ultimate enchant, stored as ultimate_bank
             bank = enchantments.getIntOr("ultimate_bank", enchantments.getIntOr("bank", 0));
         }
         return new ItemSnapshot(name, lines, id, petInfo, bank);

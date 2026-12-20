@@ -202,8 +202,8 @@ final class LookPopup {
         ui.box(graphics, panel, ui.color(ThemeColor.FIELD), border);
         graphics.text(ui.font, title, panel.x() + PADDING, panel.y() + PADDING, ui.color(ThemeColor.TEXT_DIM), false);
 
-        drawTab(graphics, accentTab, "Accent", !primary, mouseX, mouseY);
-        drawTab(graphics, primaryTab, "Primary", primary, mouseX, mouseY);
+        drawTab(graphics, accentTab, "Primary", !primary, mouseX, mouseY);
+        drawTab(graphics, primaryTab, "Secondary", primary, mouseX, mouseY);
 
         for (int column = 0; column < square.w(); column++) {
             float s = column / (float) (square.w() - 1);

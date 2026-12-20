@@ -9,7 +9,7 @@ rm -rf "$out"
 mkdir -p "$out"
 javac -d "$out" "$src"/features/golem/GolemStats.java "$src"/features/golem/FightClock.java \
   "$src"/features/golem/GolemLootItem.java "$src"/features/golem/GolemLootParser.java \
-  "$src"/features/golem/GolemLootTally.java "$src"/features/golem/GolemStatFields.java "$src"/features/golem/GolemEvents.java \
-  "$src"/features/chat/WarpGate.java \
+  "$src"/features/golem/GolemLootTally.java "$src"/features/golem/GolemLootWindow.java "$src"/features/golem/GolemStatFields.java "$src"/features/golem/GolemEvents.java \
+  "$src"/features/chat/WarpGate.java "$src"/features/chat/WarpIslands.java "$src"/features/golem/GolemWarpGuard.java \
   "$here"/harness/src/com/qtutils/client/features/golem/TrackerTest.java
 java -cp "$out" com.qtutils.client.features.golem.TrackerTest

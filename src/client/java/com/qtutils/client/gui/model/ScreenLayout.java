@@ -13,15 +13,15 @@ package com.qtutils.client.gui.model;
  */
 public record ScreenLayout(Rect panel, Rect bar, Rect tab, Rect search, Rect sidebar, Rect page) {
 
-    /** Height of the top bar. */
+    //Height of the top bar
     public static final int BAR_HEIGHT = 24;
-    /** Space between the page edge and its content. */
+    //Space between the page edge and its content
     public static final int PAGE_PADDING = 14;
-    /** Space above the page title. */
+    //Space above the page title
     public static final int PAGE_TOP = 12;
-    /** Space below the scrolling content. */
+    //Space below the scrolling content
     public static final int PAGE_BOTTOM = 8;
-    /** How far the right edge of the title tab leans. */
+    //How far the right edge of the title tab leans
     public static final int TAB_SLANT = 8;
 
     private static final int MIN_WIDTH = 420;

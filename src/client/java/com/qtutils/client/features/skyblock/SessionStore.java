@@ -25,7 +25,7 @@ final class SessionStore {
     private ZealotKillEngine.Saved written;
     private long changedSince = NEVER;
 
-    /** Creates a store that has written nothing yet. */
+    //Creates a store that has written nothing yet
     SessionStore() {
     }
 

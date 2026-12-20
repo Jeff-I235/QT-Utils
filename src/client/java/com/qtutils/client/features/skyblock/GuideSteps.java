@@ -11,17 +11,17 @@ import java.util.Set;
  */
 final class GuideSteps {
 
-    /** Prompt id for Combat Wisdom on the tab list. */
+    //Prompt id for Combat Wisdom on the tab list
     static final String COMBAT_WISDOM = "combat_wisdom";
-    /** Prompt id for the Bestiary coin bonus. */
+    //Prompt id for the Bestiary coin bonus
     static final String BESTIARY = "bestiary";
-    /** Prompt id for the Pets menu. */
+    //Prompt id for the Pets menu
     static final String PETS = "pets";
-    /** Prompt id for the Accessory Bag. */
+    //Prompt id for the Accessory Bag
     static final String ACCESSORIES = "accessories";
-    /** Prompt id for the Midas Touch attribute. */
+    //Prompt id for the Midas Touch attribute
     static final String MIDAS = "midas";
-    /** Prompt id for the Special Zealot pity tab widget. */
+    //Prompt id for the Special Zealot pity tab widget
     static final String PITY_WIDGET = "pity_widget";
 
     private static final String NEXT_PAGE = "Next Page";

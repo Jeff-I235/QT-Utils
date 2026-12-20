@@ -17,11 +17,11 @@ import java.util.regex.Pattern;
  */
 final class NestKillTags {
 
-    /** How far apart in time a ding and a death tag can be and still belong together, in ms. */
+    //How far apart in time a ding and a death tag can be and still belong together, in ms
     private static final long PAIR_WINDOW_MS = 120L;
-    /** A ding is paired once it is this old, so that the tag of the same kill has arrived. */
+    //A ding is paired once it is this old, so that the tag of the same kill has arrived
     private static final long SETTLE_MS = 200L;
-    /** Each metre away counts like this many milliseconds when choosing between tags. */
+    //Each metre away counts like this many milliseconds when choosing between tags
     private static final double DISTANCE_WEIGHT = 10;
     private static final long MEMORY_MS = 30_000L;
     //A tag floats above its mob, so its distance differs a little from the body's
@@ -51,7 +51,7 @@ final class NestKillTags {
     private record Death(int id, long time, double distance, ZealotNestSolver.Mob mob, boolean special) {
     }
 
-    /** A kill ding and the mob it was paired with. */
+    //A kill ding and the mob it was paired with
     private static final class Ding {
         private final long time;
         private ZealotNestSolver.Mob mob;
@@ -72,11 +72,11 @@ final class NestKillTags {
     private final List<Ding> dings = new ArrayList<>();
     private final List<Integer> usedIds = new ArrayList<>();
 
-    /** Creates an empty set of tags. */
+    //Creates an empty set of tags
     NestKillTags() {
     }
 
-    /** Forgets everything. */
+    //Forgets everything
     void reset() {
         deaths.clear();
         bodies.clear();

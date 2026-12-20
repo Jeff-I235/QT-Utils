@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Keeps {@link CoinSources} in a file in the config folder, so the next session starts with it. */
+//Keeps CoinSources in a file in the config folder, so the next session starts with it
 final class CoinStore {
 
     private static final long NEVER = -1_000_000_000_000L;
@@ -15,7 +15,7 @@ final class CoinStore {
 
     private long changedSince = NEVER;
 
-    /** Creates a store. */
+    //Creates a store
     CoinStore() {
     }
 
@@ -31,7 +31,7 @@ final class CoinStore {
             String text = Files.readString(file, StandardCharsets.UTF_8);
             sources.load(text);
         } catch (IOException exception) {
-            // The menus will teach it again.
+            //The menus will teach it again
         }
     }
 
@@ -75,7 +75,7 @@ final class CoinStore {
         try {
             Files.writeString(file(), text, StandardCharsets.UTF_8);
         } catch (IOException exception) {
-            // Saving is a convenience only.
+            //Saving is a convenience only
         }
     }
 

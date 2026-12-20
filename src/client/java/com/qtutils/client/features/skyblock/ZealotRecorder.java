@@ -6,13 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Writes timestamped tracker inputs to a local text file so a farming run can be replayed. */
+//Writes timestamped tracker inputs to a local text file so a farming run can be replayed
 public final class ZealotRecorder {
 
     private BufferedWriter writer;
     private long startMillis;
 
-    /** Creates an idle recorder. */
+    //Creates an idle recorder
     ZealotRecorder() {
     }
 
@@ -61,7 +61,7 @@ public final class ZealotRecorder {
         }
     }
 
-    /** Closes the file. */
+    //Closes the file
     void stop() {
         if (writer == null) return;
         BufferedWriter closing = writer;
@@ -69,7 +69,7 @@ public final class ZealotRecorder {
         try {
             closing.close();
         } catch (IOException exception) {
-            // The recording is only diagnostic, so a failed close is ignored.
+            //The recording is only diagnostic, so a failed close is ignored
         }
     }
 }

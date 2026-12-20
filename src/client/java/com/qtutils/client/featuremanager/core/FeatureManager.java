@@ -12,6 +12,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Holds every feature and passes each game event on to the ones that are switched on, in the order
+ * they were registered.
+ */
 public class FeatureManager {
 
     private final List<Feature> features = new ArrayList<>();

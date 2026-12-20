@@ -2,7 +2,7 @@ package com.qtutils.client.features.skyblock;
 
 import com.qtutils.client.features.util.ChatObserver;
 
-/** Writes every chat message to the recording, marking the ones another mod hid. */
+//Writes every chat message to the recording, marking the ones another mod hid
 final class ChatRecorder implements ChatObserver {
 
     private final ZealotRecorder recorder;

@@ -1,31 +1,81 @@
 package com.qtutils.client.features.golem;
 
-import java.util.List;
 import java.util.Locale;
 
 /**
- * Something the End Stone Protector can drop, and the names it goes by on the armor stands that
- * show the loot. No game code.
+ * Something the End Stone Protector can drop, with the color its name has in the game. No game code.
  */
 public enum GolemLootItem {
-    ENCHANTED_END_STONE("Enchanted End Stone", true, "enchanted end stone"),
-    CRYSTAL_FRAGMENT("Crystal Fragment", true, "crystal fragment"),
-    TIER_BOOST_CORE("Tier Boost Core", true, "tier boost core"),
-    PROTECTION_VII("Protection VII Book", true, "protection vii", "protection 7"),
-    PROTECTOR_SHARD("End Stone Protector Shard", true, "end stone protector shard", "endstone protector shard"),
-    PEARLESCENT_DYE("Pearlescent Dye", true, "pearlescent dye"),
-    //Left out of the loot pool since, but kept for the player's older counts
-    END_STONE_ROSE("End Stone Rose", false, "end stone rose"),
-    GOLEM_PET("Golem Pet", false, "golem pet");
+    //Enchanted End Stone, Crystal Fragments and the shard come with nearly every kill, so a drop rate says nothing
+    ENCHANTED_END_STONE("Enchanted End Stone", Rarity.UNCOMMON, true, true, false),
+    CRYSTAL_FRAGMENT("Crystal Fragment", Rarity.EPIC, true, true, false),
+    TIER_BOOST_CORE("Tier Boost Core", Rarity.LEGENDARY, false, true, true),
+    PROTECTION_VII("Protection VII Book", Rarity.CHROMA, false, true, true),
+    PROTECTOR_SHARD("End Stone Protector Shard", Rarity.LEGENDARY, false, true, false),
+    PEARLESCENT_DYE("Pearlescent Dye", Rarity.LEGENDARY, false, true, true),
+    //Not in the current loot pool, but kept so older drops can still be counted and shown
+    END_STONE_ROSE("End Stone Rose", Rarity.RARE, false, false, true),
+    EPIC_GOLEM_PET("Epic Golem Pet", Rarity.EPIC, false, false, true),
+    LEGENDARY_GOLEM_PET("Legendary Golem Pet", Rarity.LEGENDARY, false, false, true);
+
+    /**
+     * The color an item's name has in the game.
+     */
+    public enum Rarity {
+        UNCOMMON(0x55FF55),
+        RARE(0x5555FF),
+        EPIC(0xAA00AA),
+        LEGENDARY(0xFFAA00),
+        //Drawn as a moving rainbow, as the game shows the Protection VII drop
+        CHROMA(0xFF55FF);
+
+        private final int rgb;
+
+        Rarity(int rgb) {
+            this.rgb = rgb;
+        }
+
+        /**
+         * Returns the color, or the color to use where a rainbow cannot be drawn.
+         *
+         * @return the color as RGB
+         */
+        public int rgb() {
+            return rgb;
+        }
+    }
 
     private final String display;
-    private final boolean alwaysShown;
-    private final List<String> names;
+    private final Rarity rarity;
+    private final boolean stacks;
+    private final boolean shownByDefault;
+    private final boolean showsDropRate;
 
-    GolemLootItem(String display, boolean alwaysShown, String... names) {
+    GolemLootItem(String display, Rarity rarity, boolean stacks, boolean shownByDefault, boolean showsDropRate) {
         this.display = display;
-        this.alwaysShown = alwaysShown;
-        this.names = List.of(names);
+        this.rarity = rarity;
+        this.stacks = stacks;
+        this.shownByDefault = shownByDefault;
+        this.showsDropRate = showsDropRate;
+    }
+
+    /**
+     * Tells whether the item is a rare drop that gets the rare drop notice.
+     *
+     * @return {@code true} for the Tier Boost Core and Protection VII
+     */
+    public boolean isRare() {
+        return this == TIER_BOOST_CORE || this == PROTECTION_VII;
+    }
+
+    /**
+     * Tells whether Show Droprate puts a drop rate beside the item. Drops that come with nearly
+     * every kill have none.
+     *
+     * @return {@code false} for Enchanted End Stone, Crystal Fragments and the shard
+     */
+    public boolean showsDropRate() {
+        return showsDropRate;
     }
 
     /**
@@ -38,12 +88,31 @@ public enum GolemLootItem {
     }
 
     /**
-     * Tells whether the tracker lists the item even when none was found.
+     * Returns the color of the item's name in the game.
+     *
+     * @return the rarity
+     */
+    public Rarity rarity() {
+        return rarity;
+    }
+
+    /**
+     * Tells whether one kill can give several of the item, so its count says nothing about how
+     * many kills it dropped in.
+     *
+     * @return {@code true} for Enchanted End Stone and Crystal Fragments
+     */
+    public boolean stacks() {
+        return stacks;
+    }
+
+    /**
+     * Tells whether the tracker shows the item until the player turns it off.
      *
      * @return {@code true} for the current loot pool
      */
-    public boolean alwaysShown() {
-        return alwaysShown;
+    public boolean shownByDefault() {
+        return shownByDefault;
     }
 
     /**
@@ -53,21 +122,6 @@ public enum GolemLootItem {
      */
     public String key() {
         return name().toLowerCase(Locale.ROOT);
-    }
-
-    /**
-     * Finds the item a plain, lower case name stands for.
-     *
-     * @param normalized the name without formatting, in lower case
-     * @return the item, or {@code null} if it is not golem loot
-     */
-    public static GolemLootItem fromName(String normalized) {
-        for (GolemLootItem item : values()) {
-            for (String name : item.names) {
-                if (normalized.contains(name)) return item;
-            }
-        }
-        return null;
     }
 
     /**

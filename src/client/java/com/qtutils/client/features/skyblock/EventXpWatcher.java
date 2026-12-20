@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  */
 final class EventXpWatcher implements ChatObserver {
 
-    /** Returned by {@link #poll(long)} while no join has been seen or it is still being read. */
+    //Returned by #poll(long) while no join has been seen or it is still being read
     static final int PENDING = -1;
 
     //Any line giving a percent of extra skill XP; the boost may come from an event or from
@@ -34,7 +34,7 @@ final class EventXpWatcher implements ChatObserver {
     private int announcedPercent;
     private String eventName = "";
 
-    /** Creates a watcher that has seen no join yet. */
+    //Creates a watcher that has seen no join yet
     EventXpWatcher() {
     }
 

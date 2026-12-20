@@ -23,7 +23,7 @@ public final class HighlightSettings {
     /**
      * Creates the settings.
      *
-     * @param subject      what is highlighted, in words that fit "how ... is marked"
+     * @param subject      what is highlighted, in words that fit "how ... is highlighted"
      * @param followColor  the color it follows until the player picks one
      * @param defaultMode  the mode at first
      */
@@ -40,6 +40,17 @@ public final class HighlightSettings {
                 followColor);
         this.throughWalls = new BooleanSetting("Hitbox Through Walls",
                 "Show the hitbox through blocks.", true);
+    }
+
+    /**
+     * Names the fixed color older versions saved, so an old config follows the theme.
+     *
+     * @param oldDefault the old default color
+     * @return this bundle
+     */
+    public HighlightSettings legacyColor(int oldDefault) {
+        color.legacyDefault(oldDefault);
+        return this;
     }
 
     /**

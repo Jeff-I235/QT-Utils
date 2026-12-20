@@ -10,7 +10,7 @@ package com.qtutils.client.gui.model;
  */
 public record Rect(int x, int y, int w, int h) {
 
-    /** A rectangle with no size. */
+    //A rectangle with no size
     public static final Rect EMPTY = new Rect(0, 0, 0, 0);
 
     /**

@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One page of the settings window: a feature's settings, or the Theme page. The sidebar lists
- * pages under their group.
+ * One page of the settings window: a feature's settings, a part of them, or the Theme page. The
+ * sidebar lists pages under their group, and under a subgroup inside it when they have one.
  */
 abstract class Page {
 
@@ -38,6 +38,15 @@ abstract class Page {
      * @return the group name
      */
     abstract String group();
+
+    /**
+     * Returns the subgroup the page sits under inside its group, such as Golem.
+     *
+     * @return the subgroup, or {@code null} to sit straight under the group
+     */
+    String subgroup() {
+        return null;
+    }
 
     /**
      * Returns every row of the page, in order.
@@ -96,6 +105,7 @@ abstract class Page {
     }
 
     private boolean pageMatches(String query) {
-        return SearchMatcher.matches(query, title(), description(), group());
+        String subgroup = subgroup();
+        return SearchMatcher.matches(query, title(), description(), group(), subgroup == null ? "" : subgroup);
     }
 }

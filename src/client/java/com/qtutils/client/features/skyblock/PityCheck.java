@@ -283,7 +283,7 @@ final class PityCheck {
         return lastPity + Math.max(0, tracker - trackerAtLast);
     }
 
-    /** Forgets everything, for a new session. */
+    //Forgets everything, for a new session
     void reset() {
         lastPity = -1;
         basePity = -1;

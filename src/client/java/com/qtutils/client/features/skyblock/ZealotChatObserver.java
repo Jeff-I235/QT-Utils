@@ -4,7 +4,7 @@ import com.qtutils.client.features.util.ChatObserver;
 
 import java.util.regex.Pattern;
 
-/** Passes the chat messages the Zealot tracker cares about to the kill engine. */
+//Passes the chat messages the Zealot tracker cares about to the kill engine
 final class ZealotChatObserver implements ChatObserver {
 
     //A dragon (YOUNG, STRONG, SUPERIOR...) or End Stone Protector death message

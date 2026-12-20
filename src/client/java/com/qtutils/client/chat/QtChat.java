@@ -25,21 +25,21 @@ import java.util.TreeSet;
  */
 public final class QtChat {
 
-    /** Colour of {@code QT} in the prefix. */
+    //Color of QT in the prefix
     public static final ChatFormatting PREFIX_COLOR = ChatFormatting.BLUE;
-    /** Colour of buttons that do what a prompt suggests. */
+    //Color of buttons that do what a prompt suggests
     public static final ChatFormatting ACCEPT_COLOR = ChatFormatting.DARK_GREEN;
-    /** Colour of buttons that decline or dismiss. */
+    //Color of buttons that decline or dismiss
     public static final ChatFormatting DECLINE_COLOR = ChatFormatting.DARK_RED;
-    /** Colour of ordinary message text. */
+    //Color of ordinary message text
     public static final ChatFormatting TEXT_COLOR = ChatFormatting.WHITE;
-    /** Colour of secondary detail lines. */
+    //Color of secondary detail lines
     public static final ChatFormatting DETAIL_COLOR = ChatFormatting.GRAY;
-    /** Colour of clickable phrases placed inside other players' chat lines. */
+    //Color of clickable phrases placed inside other players' chat lines
     public static final ChatFormatting HIGHLIGHT_COLOR = ChatFormatting.GREEN;
-    /** Colour of the hover text on those phrases. */
+    //Color of the hover text on those phrases
     public static final ChatFormatting HIGHLIGHT_HOVER_COLOR = ChatFormatting.YELLOW;
-    /** Command run by a prompt's "don't ask again" button, followed by the prompt id. */
+    //Command run by a prompt's "don't ask again" button, followed by the prompt id
     public static final String DISMISS_COMMAND = "/qt dontask ";
 
     private static final String DISMISS_LABEL = "I get it, don't ask again";
@@ -147,7 +147,7 @@ public final class QtChat {
      * @param text    the phrase, shown as it was
      * @param command the command to run, with its leading slash
      * @param hover   the text shown on hover
-     * @return the phrase, coloured and clickable
+     * @return the phrase, colored and clickable
      */
     public static MutableComponent clickable(String text, String command, String hover) {
         MutableComponent phrase = Component.literal(text);
@@ -242,7 +242,7 @@ public final class QtChat {
         return DISMISSED.add(id);
     }
 
-    /** Lets every dismissed prompt be shown again. */
+    //Lets every dismissed prompt be shown again
     public static void restorePrompts() {
         DISMISSED.clear();
     }
@@ -280,12 +280,12 @@ public final class QtChat {
     }
 
     /**
-     * Builds a bold bracketed button in the given colour.
+     * Builds a bold bracketed button in the given color.
      *
      * @param label   the button text, without brackets
      * @param command the command to run, with its leading slash
      * @param hover   the text shown on hover
-     * @param color   the button colour
+     * @param color   the button color
      * @return the button
      */
     private static MutableComponent button(String label, String command, String hover, ChatFormatting color) {

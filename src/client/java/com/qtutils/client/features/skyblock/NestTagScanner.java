@@ -19,7 +19,7 @@ final class NestTagScanner {
 
     private static final String HEALTH_MARK = "❤";
 
-    /** Not used: every method is static. */
+    //Not used: every method is static
     private NestTagScanner() {
     }
 

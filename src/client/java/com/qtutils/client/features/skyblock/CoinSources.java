@@ -108,7 +108,7 @@ final class CoinSources implements MenuObserver, ChatObserver {
     private int comboWisdomSeen = -1;
     private boolean dirty;
 
-    /** Creates an empty cache. */
+    //Creates an empty cache
     CoinSources() {
     }
 
@@ -182,7 +182,7 @@ final class CoinSources implements MenuObserver, ChatObserver {
             String lore = String.join("\n", cleanAll(item.lore()));
             if (!lore.contains("Kills:")) continue;
             Matcher gain = COIN_GAIN.matcher(lore);
-            // Items that show kills but no coin bonus (a crest, say) are not families.
+            //Items that show kills but no coin bonus (a crest, say) are not families
             if (!gain.find()) continue;
             int percent = Integer.parseInt(gain.group(1));
             Matcher family = FAMILY.matcher(name);
@@ -337,7 +337,7 @@ final class CoinSources implements MenuObserver, ChatObserver {
             dirty = true;
             return;
         }
-        // A loadout can bring out another pet without saying so.
+        //A loadout can bring out another pet without saying so
         if (plain.startsWith("You equipped Loadout")) activeKnown = false;
     }
 
@@ -701,7 +701,7 @@ final class CoinSources implements MenuObserver, ChatObserver {
             try {
                 loadEntry(key, value);
             } catch (RuntimeException exception) {
-                // A damaged line is skipped; the menus will teach it again.
+                //A damaged line is skipped; the menus will teach it again
             }
         }
         //Data saved before pages were tracked has no flag; pets read then count as complete
@@ -742,7 +742,7 @@ final class CoinSources implements MenuObserver, ChatObserver {
             activeType = parts[0];
             activeLevel = Integer.parseInt(parts[1]);
             activeTier = parts[2];
-            // The pet may have changed while the game was closed.
+            //The pet may have changed while the game was closed
             activeKnown = false;
         }
     }

@@ -13,6 +13,7 @@ import com.qtutils.client.featuremanager.core.FeatureManager;
 import com.qtutils.client.features.chat.ChatHistoryFeature;
 import com.qtutils.client.features.chat.DadJokeFeature;
 import com.qtutils.client.features.chat.WarpCooldownFeature;
+import com.qtutils.client.features.dragon.DragonFeature;
 import com.qtutils.client.features.golem.GolemFeature;
 import com.qtutils.client.features.golem.GolemTrackerFeature;
 import com.qtutils.client.features.render.CustomHandFeature;
@@ -21,6 +22,7 @@ import com.qtutils.client.features.skyblock.ZealotTrackerFeature;
 import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.gui.HudEditScreen;
 import com.qtutils.client.gui.QTUtilsConfigScreen;
+import com.qtutils.client.hud.RareDropAlert;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -59,9 +61,6 @@ public class QTUtilsClient implements ClientModInitializer {
         ChatHistoryFeature chatHistoryFeature = new ChatHistoryFeature();
         FEATURES.register(chatHistoryFeature);
 
-        ZealotTrackerFeature zealotTrackerFeature = new ZealotTrackerFeature();
-        FEATURES.register(zealotTrackerFeature);
-
         CustomHandFeature customHandFeature = new CustomHandFeature();
         FEATURES.register(customHandFeature);
 
@@ -73,6 +72,13 @@ public class QTUtilsClient implements ClientModInitializer {
 
         GolemTrackerFeature golemTrackerFeature = new GolemTrackerFeature();
         FEATURES.register(golemTrackerFeature);
+
+        DragonFeature dragonFeature = new DragonFeature();
+        FEATURES.register(dragonFeature);
+
+        //After the golem and dragon features, so the settings window lists them before it under End
+        ZealotTrackerFeature zealotTrackerFeature = new ZealotTrackerFeature();
+        FEATURES.register(zealotTrackerFeature);
 
         WarpCooldownFeature warpCooldownFeature = new WarpCooldownFeature();
         FEATURES.register(warpCooldownFeature);
@@ -89,6 +95,7 @@ public class QTUtilsClient implements ClientModInitializer {
         HudElement hudElement = (graphics, tickCounter) -> {
             float partialTick = tickCounter.getGameTimeDeltaPartialTick(true);
             FEATURES.dispatchRenderHud(graphics, partialTick);
+            RareDropAlert.draw(graphics);
         };
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS, hudId, hudElement);
 

@@ -6,27 +6,54 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
 /**
- * Builds the text of an element that is drawn in its accent color: one color, or a moving rainbow
- * when the player turned chroma on for that element.
+ * Builds the text of an element that is drawn in its primary color (its title and keys): one color,
+ * or a moving rainbow when the player turned chroma on for that element.
  */
 public final class HudText {
 
     private HudText() {}
 
     /**
-     * Makes accent-colored text for an element.
+     * Makes text in an element's primary color.
      *
      * @param id   the element id
      * @param text the text
      * @param bold {@code true} for bold text
      * @return the colored text
      */
-    public static MutableComponent accent(String id, String text, boolean bold) {
+    public static MutableComponent primary(String id, String text, boolean bold) {
         Boolean boldValue = bold ? Boolean.TRUE : null;
         if (!HudLayout.current().chroma(id)) {
             int color = HudLayout.current().accent(id) & 0xFFFFFF;
             return Component.literal(text).withStyle(style -> style.withColor(color).withBold(boldValue));
         }
+        return chroma(text, bold);
+    }
+
+    /**
+     * Makes a key and its value, such as {@code Kills: 1,000}: the key in the element's primary
+     * color, the value with no color of its own, so the card draws it in the secondary color. The
+     * two sit side by side under an empty parent; a value appended to the key itself would take
+     * the key's color.
+     *
+     * @param id    the element's id
+     * @param key   the key, without the colon
+     * @param value the value
+     * @return the line
+     */
+    public static MutableComponent keyValue(String id, String key, Component value) {
+        return Component.empty().append(primary(id, key + ": ", false)).append(value);
+    }
+
+    /**
+     * Makes text in a moving rainbow, whatever the element's own setting.
+     *
+     * @param text the text
+     * @param bold {@code true} for bold text
+     * @return the colored text
+     */
+    public static MutableComponent chroma(String text, boolean bold) {
+        Boolean boldValue = bold ? Boolean.TRUE : null;
         long now = System.currentTimeMillis();
         MutableComponent root = Component.empty();
         int index = 0;

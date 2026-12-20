@@ -7,13 +7,13 @@ import net.fabricmc.loader.api.FabricLoader;
  */
 public final class ModInfo {
 
-    /** The mod's id. */
+    //The mod's id
     public static final String ID = "qtutils";
-    /** The mod's name. */
+    //The mod's name
     public static final String NAME = "QTUtils";
-    /** Who made it. */
+    //Who made it
     public static final String AUTHOR = "JeffQT";
-    /** What it is, in a sentence or two. Keep the same text in fabric.mod.json. */
+    //What it is, in a sentence or two. Keep the same text in fabric.mod.json.
     public static final String DESCRIPTION =
             "A Utility mod for Hypixel Skyblock. Various features that provide helpful information and improvements for different tasks.";
 

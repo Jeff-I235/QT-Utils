@@ -78,7 +78,7 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     private static final String AREA_DRAGONS_NEST = "Dragon's Nest";
-    /** The action bar names this zone on entering the Hideout, before the sidebar changes. */
+    //The action bar names this zone on entering the Hideout, before the sidebar changes
     private static final String ZONE_VOID_SLATE = "Void Slate";
     private static final String AREA_BRUISER_HIDEOUT = "Zealot Bruiser Hideout";
     private static final Identifier SOUND_EXP_PICKUP =
@@ -147,11 +147,11 @@ public class ZealotTrackerFeature extends Feature {
     private long lastPromptMillis = NEVER;
     private final Set<String> promptedThisSession = new HashSet<>();
 
-    /** Initializes the feature and its settings. */
+    //Initializes the feature and its settings
     public ZealotTrackerFeature() {
         super("Zealot Tracker",
                 "Counts your Zealot kills in the End and shows them on screen.",
-                Category.SKYBLOCK, true);
+                Category.END, true);
         //Pet bonuses are not settings: they are read from the Pets menu and the Kill Combo messages
         this.endOnly = registerSetting(new BooleanSetting(
                 "Only in End Areas",
@@ -187,7 +187,7 @@ public class ZealotTrackerFeature extends Feature {
         HiddenChatHook.register(chat, this::isEnabled, ZealotTrackerFeature::currentMillis);
     }
 
-    /** Drops baselines and ends any recording. */
+    //Drops baselines and ends any recording
     @Override
     protected void onDisable() {
         sessionStore.flush(engine);
@@ -686,7 +686,7 @@ public class ZealotTrackerFeature extends Feature {
      */
     private List<Component> buildHudLines(int totalKills) {
         List<Component> lines = new ArrayList<>();
-        MutableComponent title = HudText.accent(HUD_ID, "Zealot Tracker", true);
+        MutableComponent title = HudText.primary(HUD_ID, "Zealot Tracker", true);
         lines.add(title);
         addStat(lines, "Kills", String.format(Locale.ROOT, "%,d", totalKills));
         if (showLobbyKills.getValue()) {
@@ -718,17 +718,16 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Appends one overlay row: the label in the card's primary color, the value in its accent color or chroma.
+     * Appends one overlay row: the key in the card's primary color (or chroma), the value in its
+     * secondary color.
      *
      * @param lines the rows being built
      * @param label the row label
      * @param value the row value
      */
     private static void addStat(List<Component> lines, String label, String value) {
-        //The label has no color of its own, so it takes the card's primary color
-        MutableComponent line = Component.literal(label + ": ");
-        line.append(HudText.accent(HUD_ID, value, false));
-        lines.add(line);
+        //The key in the primary color, the value in the card's secondary color
+        lines.add(HudText.keyValue(HUD_ID, label, Component.literal(value)));
     }
 
 
@@ -838,7 +837,7 @@ public class ZealotTrackerFeature extends Feature {
             Component displayName = entry.getTabListDisplayName();
             if (displayName == null) continue;
             String text = plainText(displayName).trim();
-            // Widget lines have a colon; player names do not, so they are left out of recordings.
+            //Widget lines have a colon; player names do not, so they are left out of recordings
             boolean widget = text.contains(":");
             if (recorder.isRecording() && widget && recordedTabLines.add(text)) {
                 recorder.log(now, "TAB", text);
@@ -873,7 +872,7 @@ public class ZealotTrackerFeature extends Feature {
                 saysEnd = text.substring(TAB_AREA_PREFIX.length()).trim().equals(AREA_THE_END);
                 continue;
             }
-            // Anchored to the start so that chat-like text elsewhere in the row cannot match.
+            //Anchored to the start so that chat-like text elsewhere in the row cannot match
             if (wisdomFound) continue;
             Matcher matcher = TAB_WISDOM_PATTERN.matcher(text);
             if (!matcher.lookingAt()) continue;

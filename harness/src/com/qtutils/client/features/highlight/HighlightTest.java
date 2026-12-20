@@ -115,6 +115,14 @@ public final class HighlightTest {
         setting.reset();
         check(setting.getValue() == 0xFF00AA00 && !setting.isCustom(), "reset follows again");
         check("highlight_color".equals(setting.getKey()), "the key comes from the name");
+        ColorSetting old = new ColorSetting("Old", "d", () -> 0xFF123456).legacyDefault(0xFFFF5555);
+        old.loadSaved(0xFFFF5555);
+        check(!old.isCustom() && old.getValue() == 0xFF123456, "the old fixed default loads as following");
+        old.loadSaved(0x00ABCDEF);
+        check(old.isCustom() && old.getValue() == 0xFFABCDEF, "any other saved color loads as picked");
+        ColorSetting plain = new ColorSetting("Plain", "d", () -> 0xFF123456);
+        plain.loadSaved(0xFFFF5555);
+        check(plain.isCustom(), "without an old default every saved color is picked");
     }
 
     private static void bundle() {

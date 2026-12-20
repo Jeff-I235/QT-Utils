@@ -6,7 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Theme page: the accent color, how solid the backgrounds are, and the size of the text.
+ * The Theme page: the accent and secondary colors, how solid the backgrounds are, and the size of
+ * the text.
  */
 final class ThemePage extends Page {
 
@@ -20,7 +21,7 @@ final class ThemePage extends Page {
     ThemePage(UiContext ui) {
         GuiTheme theme = GuiTheme.current();
         rows.add(new ColorRow(ui, theme));
-        rows.add(new ColorRow(ui, "Secondary Color", "The main text color of HUD elements.",
+        rows.add(new ColorRow(ui, "Secondary Color", "The values of HUD elements.",
                 theme::secondary, theme::setSecondary, GuiTheme.DEFAULT_SECONDARY));
         rows.add(new SliderRow(ui, theme.backgroundOpacity()));
         rows.add(new SliderRow(ui, theme.textSize(), ui::themeCommitted));
@@ -50,7 +51,7 @@ final class ThemePage extends Page {
 
     @Override
     String group() {
-        return "Appearance";
+        return "Mod Settings";
     }
 
     @Override

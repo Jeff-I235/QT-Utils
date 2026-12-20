@@ -5,7 +5,8 @@ import java.util.Properties;
 /**
  * The totals the Golem Tracker keeps over every golem the player hit. A golem the player did no
  * damage to counts for nothing, and only a timed fight counts for the time and the damage per
- * second. No game code.
+ * second. The spawn wait is kept apart, since it is counted for every golem that reaches stage 5
+ * while the player is in the lobby. No game code.
  */
 public final class GolemStats {
 
@@ -15,6 +16,8 @@ public final class GolemStats {
     private double dpsSum;
     private double highestDps;
     private long highestDamage;
+    private long spawnCount;
+    private long spawnTotalMillis;
 
     /**
      * Adds one golem kill.
@@ -33,6 +36,47 @@ public final class GolemStats {
         double dps = FightClock.dps(damage, elapsedMillis);
         dpsSum += dps;
         highestDps = Math.max(highestDps, dps);
+    }
+
+    /**
+     * Adds how long the player waited from stage 4 to stage 5: the whole stage when it was seen
+     * from its start, the time since joining when the lobby was joined during it, and 0 when the
+     * lobby was joined at stage 5.
+     *
+     * @param millis the wait in milliseconds
+     */
+    public void recordSpawn(long millis) {
+        spawnCount++;
+        spawnTotalMillis += Math.max(0, millis);
+    }
+
+    /**
+     * Returns the average wait from stage 4 to stage 5.
+     *
+     * @return the average in milliseconds, 0 if there is none
+     */
+    public long averageSpawnMillis() {
+        return spawnCount == 0 ? 0 : spawnTotalMillis / spawnCount;
+    }
+
+    /**
+     * Tells whether a spawn wait was ever recorded.
+     *
+     * @return {@code true} if one was
+     */
+    public boolean hasSpawns() {
+        return spawnCount > 0;
+    }
+
+    /**
+     * Sets the average wait from stage 4 to stage 5. It counts as the average of the waits so far,
+     * at least one.
+     *
+     * @param millis the average in milliseconds
+     */
+    public void setAverageSpawnMillis(long millis) {
+        spawnCount = Math.max(1, spawnCount);
+        spawnTotalMillis = Math.max(0, millis) * spawnCount;
     }
 
     /**
@@ -81,16 +125,23 @@ public final class GolemStats {
     }
 
     /**
-     * Sets the kill count.
+     * Sets the kill count. The averages stay as they are, and from then on count as the average of
+     * that many fights, so later fights move them by their share.
      *
      * @param value the kills, 0 or more
      */
     public void setKills(long value) {
         kills = Math.max(0, value);
+        if (timedKills == 0) return;
+        double dps = averageDps();
+        long millis = averageMillis();
+        timedKills = Math.max(1, kills);
+        dpsSum = dps * timedKills;
+        totalMillis = millis * timedKills;
     }
 
     /**
-     * Sets the average damage per second.
+     * Sets the average damage per second. It counts as the average of the kills so far, at least one.
      *
      * @param value the average
      */
@@ -100,7 +151,7 @@ public final class GolemStats {
     }
 
     /**
-     * Sets the average fight time.
+     * Sets the average fight time. It counts as the average of the kills so far, at least one.
      *
      * @param millis the average in milliseconds
      */
@@ -142,6 +193,8 @@ public final class GolemStats {
         dpsSum = 0;
         highestDps = 0;
         highestDamage = 0;
+        spawnCount = 0;
+        spawnTotalMillis = 0;
     }
 
     /**
@@ -156,6 +209,8 @@ public final class GolemStats {
         properties.setProperty("dps_sum", String.valueOf(dpsSum));
         properties.setProperty("highest_dps", String.valueOf(highestDps));
         properties.setProperty("highest_damage", String.valueOf(highestDamage));
+        properties.setProperty("spawn_count", String.valueOf(spawnCount));
+        properties.setProperty("spawn_total_millis", String.valueOf(spawnTotalMillis));
     }
 
     /**
@@ -170,6 +225,8 @@ public final class GolemStats {
         dpsSum = decimal(properties, "dps_sum");
         highestDps = decimal(properties, "highest_dps");
         highestDamage = whole(properties, "highest_damage");
+        spawnCount = whole(properties, "spawn_count");
+        spawnTotalMillis = whole(properties, "spawn_total_millis");
     }
 
     private static long whole(Properties properties, String key) {

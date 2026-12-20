@@ -1,0 +1,78 @@
+package com.qtutils.client.hud;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.sounds.SoundEvents;
+
+/**
+ * The big notice for a rare drop: the item's name in bold in its rarity's color, between two
+ * runs of scrambled characters in the same color, for a few seconds, with the challenge-complete
+ * sound. The golem and the dragons share it.
+ */
+public final class RareDropAlert {
+
+    private static final long SHOW_MILLIS = 3_500L;
+    private static final float SCALE = 2.5f;
+    //Scrambled characters on each side; the game redraws them as random letters every frame
+    private static final String SCRAMBLE = "iiii";
+
+    private static String name;
+    private static int rgb;
+    private static boolean chroma;
+    private static long shownAt = Long.MIN_VALUE;
+
+    private RareDropAlert() {
+    }
+
+    /**
+     * Shows the notice and plays the sound.
+     *
+     * @param itemName the item's name
+     * @param color    its rarity's color as RGB
+     * @param rainbow  whether to draw it as a moving rainbow, as the game does for Protection VII
+     */
+    public static void show(String itemName, int color, boolean rainbow) {
+        name = itemName;
+        rgb = color & 0xFFFFFF;
+        chroma = rainbow;
+        shownAt = System.currentTimeMillis();
+        Minecraft client = Minecraft.getInstance();
+        client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f));
+    }
+
+    /**
+     * Draws the notice while it lasts. Called once per frame for the whole mod.
+     *
+     * @param graphics the graphics
+     */
+    public static void draw(GuiGraphicsExtractor graphics) {
+        if (name == null || HudRenderer.isEditing()) return;
+        if (System.currentTimeMillis() - shownAt > SHOW_MILLIS) {
+            name = null;
+            return;
+        }
+        Font font = Minecraft.getInstance().font;
+        MutableComponent text = Component.empty()
+                .append(part(SCRAMBLE).withStyle(ChatFormatting.OBFUSCATED))
+                .append(Component.literal(" "))
+                .append(part(name))
+                .append(Component.literal(" "))
+                .append(part(SCRAMBLE).withStyle(ChatFormatting.OBFUSCATED));
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(graphics.guiWidth() / 2f, graphics.guiHeight() * 0.32f);
+        graphics.pose().scale(SCALE, SCALE);
+        graphics.centeredText(font, text, 0, -font.lineHeight / 2, 0xFF000000 | rgb);
+        graphics.pose().popMatrix();
+    }
+
+    //Bold text in the rarity's color, or a bold rainbow
+    private static MutableComponent part(String text) {
+        if (chroma) return HudText.chroma(text, true);
+        return Component.literal(text).withStyle(style -> style.withColor(rgb).withBold(true));
+    }
+}

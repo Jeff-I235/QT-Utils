@@ -71,7 +71,7 @@ public enum GolemStage {
     /**
      * Reads the stage from one tab list line, like {@code Protector: Awakening}.
      *
-     * @param line the line, colour codes allowed
+     * @param line the line, color codes allowed
      * @return the stage, or {@code null} if the line is not the golem's
      */
     public static GolemStage fromTabLine(String line) {

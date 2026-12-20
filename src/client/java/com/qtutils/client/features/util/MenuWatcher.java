@@ -23,7 +23,7 @@ public final class MenuWatcher {
     private final List<MenuObserver> observers = new ArrayList<>();
     private String lastContent = "";
 
-    /** Creates a watcher with no observers. */
+    //Creates a watcher with no observers
     public MenuWatcher() {
     }
 

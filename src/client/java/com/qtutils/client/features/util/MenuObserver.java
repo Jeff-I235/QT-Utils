@@ -4,7 +4,7 @@ import com.qtutils.client.features.domain.ItemSnapshot;
 
 import java.util.List;
 
-/** Something that wants to read each menu the player opens. */
+//Something that wants to read each menu the player opens
 public interface MenuObserver {
 
     /**

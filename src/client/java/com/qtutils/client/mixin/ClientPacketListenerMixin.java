@@ -3,6 +3,7 @@ package com.qtutils.client.mixin;
 import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.features.chat.ChatHistoryHooks;
 import com.qtutils.client.features.chat.WarpCooldownFeature;
+import com.qtutils.client.features.chat.WarpHooks;
 import com.qtutils.client.features.util.ServerClock;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.gui.screens.Screen;
@@ -79,7 +80,7 @@ public class ClientPacketListenerMixin {
     }
 
     /**
-     * Drops a warp command the game is about to send when it would be refused. Typed commands and
+     * Drops a warp command the game is about to send when it would be refused or needs confirming. Typed commands and
      * chat macros both come through here.
      *
      * @param command the command without its slash
@@ -87,7 +88,7 @@ public class ClientPacketListenerMixin {
      */
     @Inject(method = "sendCommand", at = @At("HEAD"), cancellable = true)
     private void qtutils$onSendCommand(String command, CallbackInfo ci) {
-        if (WarpCooldownFeature.intercept(command)) ci.cancel();
+        if (WarpHooks.intercept(command)) ci.cancel();
     }
 
     /**
@@ -99,7 +100,7 @@ public class ClientPacketListenerMixin {
      */
     @Inject(method = "sendUnattendedCommand", at = @At("HEAD"), cancellable = true)
     private void qtutils$onSendUnattendedCommand(String command, Screen screen, CallbackInfo ci) {
-        if (WarpCooldownFeature.intercept(command)) ci.cancel();
+        if (WarpHooks.intercept(command)) ci.cancel();
     }
 
     /**
@@ -110,6 +111,6 @@ public class ClientPacketListenerMixin {
      */
     @Inject(method = "sendChat", at = @At("HEAD"), cancellable = true)
     private void qtutils$onSendChat(String message, CallbackInfo ci) {
-        if (message != null && message.startsWith("/") && WarpCooldownFeature.intercept(message)) ci.cancel();
+        if (message != null && message.startsWith("/") && WarpHooks.intercept(message)) ci.cancel();
     }
 }

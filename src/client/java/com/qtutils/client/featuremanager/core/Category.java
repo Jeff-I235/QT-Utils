@@ -1,11 +1,12 @@
 package com.qtutils.client.featuremanager.core;
 
+/**
+ * The groups the settings window lists features under, in this order.
+ */
 public enum Category {
-    CHAT("Chat"),
-    SKYBLOCK("SkyBlock"),
-    GOLEM("Golem"),
-    RENDER("Render"),
-    MISC("Misc");
+    END("End"),
+    CHAT("General Chat"),
+    RENDER("Render & World");
 
     private final String displayName;
 

@@ -474,9 +474,13 @@ public class ChatHistoryFeature extends Feature {
      */
     private int executeClearConfirmed(CommandContext<FabricClientCommandSource> context) {
         closeStore();
-        boolean gone = ChatLogStore.deleteTree(root);
         sessionStarted = false;
-        QtChat.info(gone ? "Saved chat history deleted." : "Could not delete all of the saved history.");
+        //Deleted on the worker, after anything it is still writing or compressing, then reported on the game thread
+        worker.execute(() -> {
+            boolean gone = ChatLogStore.deleteTree(root);
+            Minecraft.getInstance().execute(() ->
+                    QtChat.info(gone ? "Saved chat history deleted." : "Could not delete all of the saved history."));
+        });
         return 1;
     }
 }

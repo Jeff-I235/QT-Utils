@@ -13,7 +13,7 @@ import java.util.function.LongSupplier;
  */
 public final class HiddenChatHook {
 
-    /** Not used: every method is static. */
+    //Not used: every method is static
     private HiddenChatHook() {
     }
 

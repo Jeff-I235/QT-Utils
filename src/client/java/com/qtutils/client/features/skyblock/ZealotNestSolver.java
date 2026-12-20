@@ -11,7 +11,7 @@ import java.util.List;
  * player's wisdom, which fixes what each other mob must have given. The earlier part of the rise is
  * then split into whole mobs, using the number of kill dings to choose between equal sums.
  *
- * <p>A Zealot killed with another pet out (in another loadout, say) is recognised by the reward it
+ * <p>A Zealot killed with another pet out (in another loadout, say) is recognized by the reward it
  * gives without the Enderman bonus. The solver remembers that, because other mobs' rewards do not
  * show which pet is out.
  *
@@ -23,7 +23,7 @@ import java.util.List;
  */
 final class ZealotNestSolver {
 
-    /** Mobs that share Dragon's Nest, with their base Combat XP. */
+    //Mobs that share Dragon's Nest, with their base Combat XP
     enum Mob {
         ZEALOT("Zealot", 109, true, 0, 0),
         SEER("Watcher/Seer", 82, false, 0, 1),
@@ -135,20 +135,20 @@ final class ZealotNestSolver {
     }
 
     private static final double WISDOM_TOLERANCE = 0.1;
-    // Slack for the server's own arithmetic when comparing exact rewards with the total.
+    //Slack for the server's own arithmetic when comparing exact rewards with the total
     private static final double ROUNDING_SLACK = 0.01;
     private static final int MOST_EARLIER_KILLS = 6;
     private static final double SMALLEST_REWARD = 40;
     private static final int VERY_RARE = 3;
-    // Penalties for ranking sums that all add up. A rare mob outweighs everything else.
+    //Penalties for ranking sums that all add up. A rare mob outweighs everything else.
     static final double RARE_COST = 10_000;
-    // Without the Enderman pet, a Zealot and an Endermite give exactly the XP of two Watchers
-    // (109 + 55 = 2 x 82). Watchers are far more common, so the pair must cost more than two of them.
+    //Without the Enderman pet, a Zealot and an Endermite give exactly the XP of two Watchers
+    //(109 + 55 = 2 x 82). Watchers are far more common, so the pair must cost more than two of them.
     static final double ENDERMITE_COST = 3;
     private static final double SWAP_PENALTY = 15;
     private static final double PET_PENALTY = 15;
     private static final double TIER_PENALTY = 6;
-    // Penalties for each mob an explanation lacks that the name tags showed dying, or has beyond them.
+    //Penalties for each mob an explanation lacks that the name tags showed dying, or has beyond them
     private static final double HINT_MISSING_PENALTY = 12;
     private static final double HINT_EXTRA_PENALTY = 3;
     private static final double DING_PENALTY = 10;
@@ -156,28 +156,28 @@ final class ZealotNestSolver {
     private static final double NO_PET_SCORE = 50;
     private static final double OFF_TAB_SCORE = 60;
     private static final double FRACTION_SCORE = 10;
-    // The tab list drops the fraction, so the real value may be a little under one point higher.
+    //The tab list drops the fraction, so the real value may be a little under one point higher
     private static final double TAB_FRACTION = 0.95;
     private static final int MOST_TIERS = 3;
 
     private final List<Option> options = new ArrayList<>();
     private final int[] chosen = new int[MOST_EARLIER_KILLS];
     private double needed;
-    // The latest kill; more of a rare mob like it are not unlikely among the earlier kills.
+    //The latest kill; more of a rare mob like it are not unlikely among the earlier kills
     private Mob latestMob;
     private Carry known = Carry.UNKNOWN;
     private double bestSum;
     private List<Mob> best;
     private double bestScore;
-    // How many of each mob the name tags showed dying for the rise, or null; see setHint.
+    //How many of each mob the name tags showed dying for the rise, or null; see setHint
     private int[] hint;
-    // The kill before the latest and its player values, or null; see setPrevious.
+    //The kill before the latest and its player values, or null; see setPrevious
     private Latest previous;
     private Player previousPlayer;
-    // Whether the Enderman pet was out for the last Zealot seen.
+    //Whether the Enderman pet was out for the last Zealot seen
     private boolean petOut = true;
 
-    /** Creates a solver. */
+    //Creates a solver
     ZealotNestSolver() {
     }
 
@@ -234,7 +234,7 @@ final class ZealotNestSolver {
             if (mob == excluded) continue;
             for (boolean champion : new boolean[] {true, false}) {
                 for (boolean pet : new boolean[] {true, false}) {
-                    // Only Zealots are looked for without the pet; it changes nothing for others.
+                    //Only Zealots are looked for without the pet; it changes nothing for others
                     if (!pet && mob != Mob.ZEALOT) continue;
                     double bonus = champion ? player.champion() : 1;
                     double multiplier = reward / (mob.baseXp * bonus * player.event());
@@ -245,11 +245,11 @@ final class ZealotNestSolver {
                     double fromHalf = Math.abs(wisdom * 2 - Math.round(wisdom * 2)) / 2;
                     if (fromHalf > WISDOM_TOLERANCE) continue;
                     boolean whole = fromWhole <= WISDOM_TOLERANCE;
-                    // Without the pet, other rewards could pass for a Zealot unless Champion applies.
+                    //Without the pet, other rewards could pass for a Zealot unless Champion applies
                     if (!pet && !champion) continue;
-                    // Very rare mobs need a clean match, or unlisted rewards would pass for them.
+                    //Very rare mobs need a clean match, or unlisted rewards would pass for them
                     if (mob.rarity >= VERY_RARE && (!whole || !champion)) continue;
-                    // Prefer common mobs, then the pet, a plausible wisdom and Champion.
+                    //Prefer common mobs, then the pet, a plausible wisdom and Champion
                     double rounded = Math.round(wisdom * 2) / 2.0;
                     double doubt = (player.shownWisdom() >= 0)
                             ? tabScore(rounded, player)
@@ -258,7 +258,7 @@ final class ZealotNestSolver {
                             + (champion ? 0 : 1) + fromHalf;
                     if (score < matchScore) {
                         matchScore = score;
-                        // Only a Zealot reward shows which pet is out.
+                        //Only a Zealot reward shows which pet is out
                         boolean petSeen = (mob == Mob.ZEALOT) ? pet : petOut;
                         match = new Latest(mob, rounded, champion, petSeen);
                     }
@@ -279,12 +279,12 @@ final class ZealotNestSolver {
      */
     private static double tabScore(double wisdom, Player player) {
         double step = player.comboStep();
-        // The Enderman bonus only applies against Endermen, so the tab list leaves it out.
+        //The Enderman bonus only applies against Endermen, so the tab list leaves it out
         double offset = wisdom - player.shownWisdom();
         double tiers = (step > 0) ? Math.floor((offset + WISDOM_TOLERANCE) / step) : 0;
         double fraction = offset - tiers * step;
         double apart = Math.abs(tiers);
-        // The combo only has a few tiers, so a bigger difference means the reading is wrong.
+        //The combo only has a few tiers, so a bigger difference means the reading is wrong
         if (Math.abs(fraction) > TAB_FRACTION || apart > MOST_TIERS) return OFF_TAB_SCORE;
         return apart;
     }
@@ -304,7 +304,7 @@ final class ZealotNestSolver {
         latestMob = latest.mob();
         double latestReward = reward(latest.mob(), latest.wisdom(), latest.champion(),
                 latest.pet(), player);
-        // The earlier kills plus the old fraction must account for the rest of the rise.
+        //The earlier kills plus the old fraction must account for the rest of the rise
         needed = rise - latestReward;
         if (needed < SMALLEST_REWARD) {
             Carry next = narrow(carry, needed);
@@ -315,8 +315,8 @@ final class ZealotNestSolver {
         double foundScore = bestScore;
         double foundSum = bestSum;
         Carry used = carry;
-        // The remembered fraction is wrong after an earlier misreading, and would then force an
-        // unlikely sum. It only settles choices between equally likely ones.
+        //The remembered fraction is wrong after an earlier misreading, and would then force an
+        //unlikely sum. It only settles choices between equally likely ones.
         if (!carry.equals(Carry.UNKNOWN)) {
             List<Mob> free = solve(expected, Carry.UNKNOWN);
             boolean likelier = bestScore < foundScore;
@@ -344,7 +344,7 @@ final class ZealotNestSolver {
         bestScore = Double.MAX_VALUE;
         int wanted = Math.max(1, Math.min(expected, MOST_EARLIER_KILLS));
         for (int count = 1; count <= MOST_EARLIER_KILLS; count++) {
-            // Matching the dings matters, but enough wisdom changes can still outweigh it.
+            //Matching the dings matters, but enough wisdom changes can still outweigh it
             double countScore = Math.abs(count - wanted) * DING_PENALTY + count * KILL_PENALTY;
             if (countScore >= bestScore) continue;
             search(0, 0, count, 0, countScore);
@@ -398,7 +398,7 @@ final class ZealotNestSolver {
         for (Mob mob : Mob.values()) {
             for (int tier = -3; tier <= 1; tier++) {
                 addOptions(mob, latest, player, tier, latest.pet(), 0);
-                // The pet only matters to Endermen, and may have been changed during the rise.
+                //The pet only matters to Endermen, and may have been changed during the rise
                 if (mob.enderman) addOptions(mob, latest, player, tier, !latest.pet(), 1);
             }
         }
@@ -459,7 +459,7 @@ final class ZealotNestSolver {
         for (Mob mob : earlier) counts[mob.ordinal()]++;
         double penalty = 0;
         for (int index = 0; index < counts.length; index++) {
-            // The tags can miss a kill, so a mob they did not show costs less than one they did.
+            //The tags can miss a kill, so a mob they did not show costs less than one they did
             int missing = Math.max(0, hint[index] - counts[index]);
             int extra = Math.max(0, counts[index] - hint[index]);
             penalty += missing * HINT_MISSING_PENALTY + extra * HINT_EXTRA_PENALTY;
@@ -500,7 +500,7 @@ final class ZealotNestSolver {
         for (int index = from; index < options.size(); index++) {
             Option option = options.get(index);
             double reward = option.reward();
-            // Later options are smaller, so once even this size is too little, stop.
+            //Later options are smaller, so once even this size is too little, stop
             if (sum + reward * left < needed - known.high() - ROUNDING_SLACK) return;
             double most = needed - known.low() + 1 + ROUNDING_SLACK;
             if (sum + reward + smallest * (left - 1) > most) continue;
