@@ -1,7 +1,10 @@
 package com.qtutils.client.gui;
 
 import com.qtutils.client.gui.model.GuiTheme;
+import com.qtutils.client.gui.model.Rect;
+import com.qtutils.client.gui.model.RiskTag;
 import com.qtutils.client.gui.model.ThemeColor;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -64,6 +67,22 @@ abstract class LabeledRow extends Row {
         return bounds.y() + PAD_Y;
     }
 
+    @Override
+    String tooltipAt(double x, double y) {
+        return isRisky() && tagArea().contains(x, y) ? RiskTag.TIP : null;
+    }
+
+    //The tag after the name
+    private Rect tagArea() {
+        Component tag = riskTag();
+        return RiskTag.area(bounds.x(), ui.font.width(name), ui.font.width(" "), nameTop(), ui.font.width(tag),
+                ui.font.lineHeight);
+    }
+
+    private static Component riskTag() {
+        return Component.literal(RiskTag.TEXT).withStyle(ChatFormatting.BOLD);
+    }
+
     /**
      * Draws the name, the description and the line under the row.
      *
@@ -71,6 +90,10 @@ abstract class LabeledRow extends Row {
      */
     protected void drawLabel(GuiGraphicsExtractor graphics) {
         graphics.text(ui.font, name, bounds.x(), nameTop(), ui.color(ThemeColor.TEXT));
+        if (isRisky()) {
+            Rect tag = tagArea();
+            graphics.text(ui.font, riskTag(), tag.x(), tag.y(), RiskTag.COLOR);
+        }
         int y = nameTop() + ui.font.lineHeight + DESC_GAP;
         for (FormattedCharSequence line : descriptionLines) {
             graphics.text(ui.font, line, bounds.x(), y, ui.color(ThemeColor.TEXT_DIM), false);

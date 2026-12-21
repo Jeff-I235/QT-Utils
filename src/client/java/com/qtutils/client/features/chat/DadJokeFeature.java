@@ -55,6 +55,8 @@ public class DadJokeFeature extends Feature {
                 Category.CHAT,
                 false
         );
+        //The reply link sends two messages for one click
+        markAyor();
 
         IntSetting delaySetting = new IntSetting(
                 "Reply Delay",

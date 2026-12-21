@@ -3,6 +3,7 @@ package com.qtutils.client.features.render;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 
 /**
@@ -38,6 +39,7 @@ public class CustomHandFeature extends Feature {
         super("Custom Hand",
                 "Moves, turns and resizes your first-person hand and item, changes how fast it swings and adds the 1.7 block pose. Visual only.",
                 Category.RENDER, false);
+        registerSetting(new HeadingSetting("Position"));
         this.positionX = registerSetting(new IntSetting("Position X",
                 "Moves the hand right or left, in centimetres.",
                 0, -POSITION_LIMIT_CM, POSITION_LIMIT_CM, 1, ""));
@@ -47,6 +49,7 @@ public class CustomHandFeature extends Feature {
         this.positionZ = registerSetting(new IntSetting("Position Z",
                 "Moves the hand away from or toward you, in centimetres.",
                 0, -POSITION_LIMIT_CM, POSITION_LIMIT_CM, 1, ""));
+        registerSetting(new HeadingSetting("Rotation"));
         this.rotationX = registerSetting(new IntSetting("Rotation X",
                 "Tilts the hand up or down, in degrees.",
                 0, -ROTATION_LIMIT_DEGREES, ROTATION_LIMIT_DEGREES, 1, DEGREES));
@@ -56,18 +59,20 @@ public class CustomHandFeature extends Feature {
         this.rotationZ = registerSetting(new IntSetting("Rotation Z",
                 "Rolls the hand, in degrees.",
                 0, -ROTATION_LIMIT_DEGREES, ROTATION_LIMIT_DEGREES, 1, DEGREES));
-        this.onlyWithItem = registerSetting(new BooleanSetting("Only When Holding an Item",
-                "Apply only while the hand holds something.",
-                false));
-        this.affectOffHand = registerSetting(new BooleanSetting("Include Off Hand",
-                "Also apply to the off hand, mirrored.",
-                true));
+        registerSetting(new HeadingSetting("Size & Speed"));
         this.handScale = registerSetting(new IntSetting("Hand Scale",
                 "The size of the hand and item. 1.00 is normal.",
                 HandMath.NORMAL_SCALE, HandMath.MIN_SCALE, HandMath.MAX_SCALE, 5, "x").decimal(100));
         this.swingSpeed = registerSetting(new IntSetting("Swing Speed",
                 "How fast your arm swings. 1.00 is normal. Visual only.",
                 HandMath.NORMAL_SPEED, HandMath.MIN_SPEED, HandMath.MAX_SPEED, 5, "x").decimal(100));
+        registerSetting(new HeadingSetting("Options"));
+        this.onlyWithItem = registerSetting(new BooleanSetting("Only When Holding an Item",
+                "Apply only while the hand holds something.",
+                false));
+        this.affectOffHand = registerSetting(new BooleanSetting("Include Off Hand",
+                "Also apply to the off hand, mirrored.",
+                true));
         this.blockHit = registerSetting(new BooleanSetting("1.7 Block Hit",
                 "Show the old sword blocking pose while holding right-click. Animation only.",
                 false));

@@ -4,9 +4,11 @@ import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
+import com.qtutils.client.gui.model.FoldState;
 import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.gui.model.KonamiTracker;
 import com.qtutils.client.gui.model.Rect;
+import com.qtutils.client.gui.model.RiskTag;
 import com.qtutils.client.gui.model.ScreenLayout;
 import com.qtutils.client.gui.model.ScrollState;
 import com.qtutils.client.gui.model.ThemeColor;
@@ -25,6 +27,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /**
  * The QTUtils settings window: a top bar with a search box, a sidebar listing every page under its
@@ -46,8 +51,15 @@ public class QTUtilsConfigScreen extends Screen {
     private static final int ROW_SCROLLBAR_SPACE = 10;
     private static final float TITLE_SCALE = 1.5f;
     private static final int KEY_F = 70;
+    private static final int KEY_ESCAPE = 256;
+    //Where a foldable heading's name starts, after its arrow
+    private static final int HEADING_FOLD_INDENT = 14;
+    //The + and - buttons on the first heading
+    private static final int FOLD_BUTTON = 12;
 
     private static PanelBackground background = PanelBackground.SOLID;
+    //What is folded in the sidebar, kept while the game runs so it is as you left it when the window opens again
+    private static final FoldState FOLDS = new FoldState();
 
     private final Screen parent;
     private final List<Page> pages = new ArrayList<>();
@@ -58,6 +70,7 @@ public class QTUtilsConfigScreen extends Screen {
     private final KonamiTracker konami = new KonamiTracker();
 
     private UiContext ui;
+    private ColorPopup colorPopup;
     private ScreenLayout layout;
     private float scale = 1f;
     private TextField searchField;
@@ -72,12 +85,16 @@ public class QTUtilsConfigScreen extends Screen {
     private boolean jumpToSecret;
     private Drag drag = Drag.NONE;
     private int dragGrab;
+    //What to show beside the cursor this frame, set while the window is drawn
+    private String pendingTip;
 
     private enum Drag { NONE, PAGE_BAR, SIDE_BAR }
 
     private enum LineKind { HEADING, SUBHEADING, PAGE }
 
-    private record SideLine(Page page, String label, LineKind kind, boolean nested, int y, int h) {}
+    //foldKey is null for a line that cannot be folded; controls is true on the heading that carries the + and - buttons
+    private record SideLine(Page page, String label, LineKind kind, boolean nested, int y, int h, String foldKey,
+                            boolean folded, boolean controls) {}
 
     /**
      * Constructs the main QTUtils settings screen.
@@ -105,6 +122,8 @@ public class QTUtilsConfigScreen extends Screen {
     @Override
     protected void init() {
         ui = new UiContext(this.font, this::themeCommitted, this::layoutPage);
+        colorPopup = new ColorPopup(ui);
+        ui.setColorHost(this::openColorPopup);
         //The text size scales the whole window, so it is laid out for a screen smaller or larger
         //by that factor and drawn and clicked through the same factor
         scale = GuiTheme.current().textScale();
@@ -181,12 +200,22 @@ public class QTUtilsConfigScreen extends Screen {
         int widest = 0;
         for (Page page : pages) {
             int indent = page.subgroup() == null ? ITEM_INDENT : ITEM_INDENT + NEST_INDENT;
-            widest = Math.max(widest, indent + this.font.width(page.title()) + 14);
+            int tagReserve = page.risky() ? tagWidth() + this.font.width(" ") : 0;
+            widest = Math.max(widest, indent + this.font.width(page.title()) + tagReserve + 14);
             if (page.subgroup() != null) widest = Math.max(widest, ITEM_INDENT + this.font.width(page.subgroup()) + 14);
             Component heading = Component.literal(page.group()).withStyle(ChatFormatting.BOLD);
-            widest = Math.max(widest, 10 + this.font.width(heading) + 14);
+            widest = Math.max(widest, HEADING_FOLD_INDENT + this.font.width(heading) + 14);
         }
-        return widest;
+        //Room for the + and - buttons beside the first heading
+        return Math.max(widest, 100);
+    }
+
+    private static Component riskTag() {
+        return Component.literal(RiskTag.TEXT).withStyle(ChatFormatting.BOLD);
+    }
+
+    private int tagWidth() {
+        return this.font.width(riskTag());
     }
 
     /**
@@ -226,6 +255,53 @@ public class QTUtilsConfigScreen extends Screen {
         }
     }
 
+    //Opens the color popup beside a swatch; the anchor comes in page coordinates, so the page's scroll is taken off
+    private void openColorPopup(String title, IntSupplier getter, IntConsumer setter, BooleanSupplier changed,
+                                Runnable resetAction, Rect anchor) {
+        Rect inWindow = new Rect(anchor.x(), anchor.y() - pageScroll.offset(), anchor.w(), anchor.h());
+        colorPopup.open(title, getter, setter, changed, resetAction, inWindow,
+                Math.round(this.width / scale), Math.round(this.height / scale));
+    }
+
+    //Every group and subgroup, which is what the - button folds
+    private List<String> allFoldKeys() {
+        List<String> keys = new ArrayList<>();
+        for (Page page : pages) {
+            String group = FoldState.groupKey(page.group());
+            if (!keys.contains(group)) keys.add(group);
+            if (page.subgroup() != null) {
+                String sub = FoldState.subgroupKey(page.group(), page.subgroup());
+                if (!keys.contains(sub)) keys.add(sub);
+            }
+        }
+        return keys;
+    }
+
+    private Rect minusButton(SideLine line) {
+        Rect list = layout.sidebarList();
+        int top = list.y() + line.y() - sideScroll.offset();
+        return new Rect(layout.sidebar().right() - BAR_WIDTH - 8 - FOLD_BUTTON, top + (line.h() - FOLD_BUTTON) / 2,
+                FOLD_BUTTON, FOLD_BUTTON);
+    }
+
+    private Rect plusButton(SideLine line) {
+        Rect minus = minusButton(line);
+        return new Rect(minus.x() - FOLD_BUTTON - 2, minus.y(), FOLD_BUTTON, FOLD_BUTTON);
+    }
+
+    //A small arrow: down when the group is open, right when it is folded
+    private static void drawArrow(GuiGraphicsExtractor graphics, int x, int y, boolean open, int color) {
+        if (open) {
+            graphics.fill(x, y + 2, x + 5, y + 3, color);
+            graphics.fill(x + 1, y + 3, x + 4, y + 4, color);
+            graphics.fill(x + 2, y + 4, x + 3, y + 5, color);
+        } else {
+            graphics.fill(x + 1, y, x + 2, y + 5, color);
+            graphics.fill(x + 2, y + 1, x + 3, y + 4, color);
+            graphics.fill(x + 3, y + 2, x + 4, y + 3, color);
+        }
+    }
+
     /**
      * Called when a theme value is final. A new text size needs the whole window laid out again.
      */
@@ -248,6 +324,7 @@ public class QTUtilsConfigScreen extends Screen {
      * sidebar and the page.
      */
     private void refilter() {
+        colorPopup.close();
         shownPages.clear();
         for (Page page : pages) {
             if (page.matches(searchQuery)) shownPages.add(page);
@@ -262,24 +339,40 @@ public class QTUtilsConfigScreen extends Screen {
 
     private void layoutSidebar() {
         sideLines.clear();
+        //A search shows every match, so nothing is folded while one is typed
+        boolean searching = !searchQuery.isBlank();
         String group = null;
         String subgroup = null;
+        boolean groupFolded = false;
+        boolean subgroupFolded = false;
         int y = 0;
         for (Page page : shownPages) {
             if (!page.group().equals(group)) {
                 group = page.group();
                 subgroup = null;
+                subgroupFolded = false;
+                String key = FoldState.groupKey(group);
+                groupFolded = !searching && FOLDS.isFolded(key);
                 if (!sideLines.isEmpty()) y += HEADING_GAP;
-                sideLines.add(new SideLine(null, group, LineKind.HEADING, false, y, HEADING_HEIGHT));
+                boolean first = sideLines.isEmpty();
+                sideLines.add(new SideLine(null, group, LineKind.HEADING, false, y, HEADING_HEIGHT,
+                        searching ? null : key, groupFolded, first && !searching));
                 y += HEADING_HEIGHT;
             }
+            if (groupFolded) continue;
             String pageSubgroup = page.subgroup();
             if (pageSubgroup != null && !pageSubgroup.equals(subgroup)) {
-                sideLines.add(new SideLine(null, pageSubgroup, LineKind.SUBHEADING, false, y, ITEM_HEIGHT));
+                String key = FoldState.subgroupKey(group, pageSubgroup);
+                subgroupFolded = !searching && FOLDS.isFolded(key);
+                sideLines.add(new SideLine(null, pageSubgroup, LineKind.SUBHEADING, false, y, ITEM_HEIGHT,
+                        searching ? null : key, subgroupFolded, false));
                 y += ITEM_HEIGHT;
             }
+            if (pageSubgroup == null) subgroupFolded = false;
             subgroup = pageSubgroup;
-            sideLines.add(new SideLine(page, page.title(), LineKind.PAGE, pageSubgroup != null, y, ITEM_HEIGHT));
+            if (subgroupFolded) continue;
+            sideLines.add(new SideLine(page, page.title(), LineKind.PAGE, pageSubgroup != null, y, ITEM_HEIGHT, null,
+                    false, false));
             y += ITEM_HEIGHT;
         }
         sideScroll.setSizes(y, layout.sidebarList().h());
@@ -322,6 +415,7 @@ public class QTUtilsConfigScreen extends Screen {
     private void select(Page page) {
         if (page == selected) return;
         ui.clearFocus();
+        colorPopup.close();
         selected = page;
         pageScroll.scrollTo(0);
         layoutPage();
@@ -340,12 +434,15 @@ public class QTUtilsConfigScreen extends Screen {
         GuiTheme theme = GuiTheme.current();
         graphics.fill(0, 0, this.width, this.height, theme.get(ThemeColor.SCRIM));
 
+        pendingTip = null;
         graphics.pose().pushMatrix();
         graphics.pose().scale(scale, scale);
         int windowMouseX = (int) Math.floor(mouseX / scale);
         int windowMouseY = (int) Math.floor(mouseY / scale);
         drawWindow(graphics, theme, windowMouseX, windowMouseY);
         graphics.pose().popMatrix();
+        //The tip is drawn at the real cursor, outside the window's scale, so it keeps its normal size
+        if (pendingTip != null) graphics.setTooltipForNextFrame(this.font, Component.literal(pendingTip), mouseX, mouseY);
     }
 
     private void drawWindow(GuiGraphicsExtractor graphics, GuiTheme theme, int mouseX, int mouseY) {
@@ -357,6 +454,7 @@ public class QTUtilsConfigScreen extends Screen {
         drawPage(graphics, mouseX, mouseY);
         Rect panel = layout.panel();
         graphics.outline(panel.x(), panel.y(), panel.w(), panel.h(), theme.get(ThemeColor.BORDER));
+        colorPopup.render(graphics, mouseX, mouseY);
     }
 
     private void drawBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -386,12 +484,26 @@ public class QTUtilsConfigScreen extends Screen {
             int top = list.y() + line.y() - offset;
             if (top + line.h() < list.y() || top > list.bottom()) continue;
             int textY = top + (line.h() - this.font.lineHeight) / 2 + 1;
+            boolean foldable = line.foldKey() != null;
+            boolean overLine = list.contains(mouseX, mouseY) && mouseY >= top && mouseY < top + line.h()
+                    && mouseX < sidebar.right() - BAR_WIDTH - 2;
+            if (foldable && overLine && !(line.controls() && overFoldButton(line, mouseX, mouseY))) {
+                graphics.fill(sidebar.x(), top, sidebar.right() - 1, top + line.h(),
+                        GuiTheme.withAlpha(GuiTheme.lighten(ui.color(ThemeColor.SIDEBAR), 0.5f), 0x30));
+            }
             if (line.kind() == LineKind.HEADING) {
+                if (foldable) drawArrow(graphics, sidebar.x() + 5, textY, !line.folded(), ui.color(ThemeColor.TEXT_DIM));
                 Component heading = Component.literal(line.label()).withStyle(ChatFormatting.BOLD);
-                graphics.text(this.font, heading, sidebar.x() + 10, textY, ui.color(ThemeColor.TEXT));
+                graphics.text(this.font, heading, sidebar.x() + (foldable ? HEADING_FOLD_INDENT : 10), textY,
+                        ui.color(ThemeColor.TEXT));
+                if (line.controls()) {
+                    drawFoldButton(graphics, plusButton(line), "+", mouseX, mouseY);
+                    drawFoldButton(graphics, minusButton(line), "-", mouseX, mouseY);
+                }
                 continue;
             }
             if (line.kind() == LineKind.SUBHEADING) {
+                if (foldable) drawArrow(graphics, sidebar.x() + 12, textY, !line.folded(), ui.color(ThemeColor.TEXT_DIM));
                 String label = fit(line.label(), sidebar.w() - ITEM_INDENT - BAR_WIDTH - 8);
                 graphics.text(this.font, label, sidebar.x() + ITEM_INDENT, textY, ui.color(ThemeColor.TEXT_DIM));
                 continue;
@@ -415,11 +527,32 @@ public class QTUtilsConfigScreen extends Screen {
                 graphics.fill(guideX, top, guideX + 1, top + line.h(), ui.color(ThemeColor.BORDER));
                 indent += NEST_INDENT;
             }
-            String label = fit(line.label(), sidebar.w() - indent - BAR_WIDTH - 8);
+            boolean risky = line.page().risky();
+            int tagReserve = risky ? tagWidth() + this.font.width(" ") : 0;
+            String label = fit(line.label(), sidebar.w() - indent - BAR_WIDTH - 8 - tagReserve);
             graphics.text(this.font, label, sidebar.x() + indent, textY, textColor);
+            if (risky) {
+                Rect tag = RiskTag.area(sidebar.x() + indent, this.font.width(label), this.font.width(" "), textY,
+                        tagWidth(), this.font.lineHeight);
+                graphics.text(this.font, riskTag(), tag.x(), tag.y(), RiskTag.COLOR);
+                if (list.contains(mouseX, mouseY) && tag.contains(mouseX, mouseY)) pendingTip = RiskTag.TIP;
+            }
         }
         graphics.disableScissor();
         drawScrollbar(graphics, sideBarTrack(), sideScroll);
+    }
+
+    private boolean overFoldButton(SideLine line, int mouseX, int mouseY) {
+        return plusButton(line).contains(mouseX, mouseY) || minusButton(line).contains(mouseX, mouseY);
+    }
+
+    //A bold + or - that lights up in the primary color under the cursor
+    private void drawFoldButton(GuiGraphicsExtractor graphics, Rect button, String symbol, int mouseX, int mouseY) {
+        boolean hovered = button.contains(mouseX, mouseY);
+        int color = hovered ? ui.color(ThemeColor.ACCENT) : ui.color(ThemeColor.TEXT);
+        Component text = Component.literal(symbol).withStyle(ChatFormatting.BOLD);
+        graphics.centeredText(this.font, text, button.x() + button.w() / 2, button.y() + (button.h() - this.font.lineHeight) / 2 + 1,
+                color);
     }
 
     private void drawPage(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -438,7 +571,16 @@ public class QTUtilsConfigScreen extends Screen {
             graphics.pose().translate((float) header.x(), (float) header.y());
             graphics.pose().scale(TITLE_SCALE, TITLE_SCALE);
             graphics.text(this.font, title, 0, 0, ui.color(ThemeColor.TEXT));
+            if (selected.risky()) {
+                graphics.text(this.font, riskTag(), this.font.width(title) + this.font.width(" "), 0, RiskTag.COLOR);
+            }
             graphics.pose().popMatrix();
+            if (selected.risky()) {
+                Rect tag = RiskTag.area(header.x(), Math.round(this.font.width(title) * TITLE_SCALE),
+                        Math.round(this.font.width(" ") * TITLE_SCALE), header.y(), Math.round(tagWidth() * TITLE_SCALE),
+                        Math.round(this.font.lineHeight * TITLE_SCALE));
+                if (tag.contains(mouseX, mouseY)) pendingTip = RiskTag.TIP;
+            }
             int y = header.y() + Math.round(this.font.lineHeight * TITLE_SCALE) + 6;
             for (FormattedCharSequence line : descriptionLines) {
                 graphics.text(this.font, line, header.x(), y, ui.color(ThemeColor.TEXT_DIM), false);
@@ -455,6 +597,10 @@ public class QTUtilsConfigScreen extends Screen {
             Rect bounds = row.bounds();
             if (bounds.bottom() - offset < content.y() || bounds.y() - offset > content.bottom()) continue;
             row.render(graphics, mouseX, worldMouseY);
+            if (content.contains(mouseX, mouseY)) {
+                String tip = row.tooltipAt(mouseX, worldMouseY);
+                if (tip != null) pendingTip = tip;
+            }
         }
         graphics.pose().popMatrix();
         graphics.disableScissor();
@@ -498,6 +644,11 @@ public class QTUtilsConfigScreen extends Screen {
     private void dispatchPress(MouseButtonEvent event, boolean doubleClick) {
         double x = event.x();
         double y = event.y();
+        if (colorPopup.isOpen()) {
+            //A press inside the popup is its own; a press anywhere else only closes it
+            if (!colorPopup.mouseClicked(event, doubleClick)) colorPopup.close();
+            return;
+        }
         if (event.button() != 0 || !layout.panel().contains(x, y)) return;
         if (searchField.mouseClicked(event, doubleClick)) return;
 
@@ -508,10 +659,26 @@ public class QTUtilsConfigScreen extends Screen {
         if (list.contains(x, y) && x < layout.sidebar().right()) {
             double listY = y - list.y() + sideScroll.offset();
             for (SideLine line : sideLines) {
-                if (line.kind() == LineKind.PAGE && listY >= line.y() && listY < line.y() + line.h()) {
+                if (listY < line.y() || listY >= line.y() + line.h()) continue;
+                if (line.kind() == LineKind.PAGE) {
                     select(line.page());
                     return;
                 }
+                if (line.controls() && plusButton(line).contains(x, y)) {
+                    FOLDS.expandAll();
+                    layoutSidebar();
+                    return;
+                }
+                if (line.controls() && minusButton(line).contains(x, y)) {
+                    FOLDS.collapseAll(allFoldKeys());
+                    layoutSidebar();
+                    return;
+                }
+                if (line.foldKey() != null) {
+                    FOLDS.toggle(line.foldKey());
+                    layoutSidebar();
+                }
+                return;
             }
             return;
         }
@@ -551,6 +718,10 @@ public class QTUtilsConfigScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent screenEvent, double dx, double dy) {
         MouseButtonEvent event = inWindow(screenEvent);
+        if (colorPopup.isDragging()) {
+            colorPopup.mouseDragged(event);
+            return true;
+        }
         if (drag == Drag.SIDE_BAR) {
             Rect track = sideBarTrack();
             sideScroll.scrollToThumb((int) event.y() - track.y() - dragGrab, track.h());
@@ -574,6 +745,7 @@ public class QTUtilsConfigScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent screenEvent) {
         MouseButtonEvent event = inWindow(screenEvent);
         drag = Drag.NONE;
+        colorPopup.mouseReleased();
         MouseButtonEvent world = new MouseButtonEvent(event.x(), event.y() + pageScroll.offset(), event.buttonInfo());
         for (Row row : shownRows) row.mouseReleased(world);
         return true;
@@ -590,6 +762,8 @@ public class QTUtilsConfigScreen extends Screen {
      */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        //The popup is tied to a row, which moves when the page scrolls
+        colorPopup.close();
         int delta = (int) Math.round(-scrollY * SCROLL_STEP);
         if (layout.sidebar().contains(mouseX / scale, mouseY / scale)) sideScroll.scrollBy(delta);
         else pageScroll.scrollBy(delta);
@@ -607,6 +781,10 @@ public class QTUtilsConfigScreen extends Screen {
     public boolean keyPressed(KeyEvent event) {
         TextField editing = ui.focused();
         if (editing != null && editing.keyPressed(event)) return true;
+        if (event.key() == KEY_ESCAPE && colorPopup.isOpen()) {
+            colorPopup.close();
+            return true;
+        }
         if (event.hasControlDown() && event.key() == KEY_F) {
             searchField.focus();
             return true;

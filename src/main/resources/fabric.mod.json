@@ -9,9 +9,9 @@
 	],
 	"contact": {
 		"homepage": "https://modrinth.com/mod/qtutils",
-		"sources": "https://github.com/OWNER/qtutils"
+		"sources": "https://github.com/Jeff-I235/QT-Utils"
 	},
-	"license": "CC0-1.0",
+	"license": "MIT",
 	"icon": "assets/qtutils/icon.png",
 	"environment": "*",
 	"entrypoints": {

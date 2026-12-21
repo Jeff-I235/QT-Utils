@@ -13,9 +13,37 @@ abstract class Row {
 
     protected final UiContext ui;
     protected Rect bounds = Rect.EMPTY;
+    private boolean risky;
 
     Row(UiContext ui) {
         this.ui = ui;
+    }
+
+    /**
+     * Marks the row as use at your own risk, so its name gets the [AYOR] tag.
+     */
+    void markRisky() {
+        this.risky = true;
+    }
+
+    /**
+     * Tells whether the row is marked use at your own risk.
+     *
+     * @return {@code true} if its name gets the tag
+     */
+    boolean isRisky() {
+        return risky;
+    }
+
+    /**
+     * Returns the text to show beside the cursor, if it is over something that explains itself.
+     *
+     * @param x the cursor x in content coordinates
+     * @param y the cursor y in content coordinates
+     * @return the text, or {@code null} for none
+     */
+    String tooltipAt(double x, double y) {
+        return null;
     }
 
     /**

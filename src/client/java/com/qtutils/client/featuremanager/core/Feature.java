@@ -34,6 +34,7 @@ public abstract class Feature {
     //The part settings are being registered into, or null before the first one
     private Part currentPart;
     private boolean enabled;
+    private boolean ayor;
 
     /**
      * A part of a feature with its own page in the settings window and its own on and off switch,
@@ -60,6 +61,23 @@ public abstract class Feature {
         this.category = category;
         //A secret feature always starts off, whatever it asks for
         this.enabled = defaultEnabled && !isSecret();
+    }
+
+    /**
+     * Marks the whole feature as use at your own risk, for a feature that automates something. The
+     * settings window adds a dark blue [AYOR] tag to its pages.
+     */
+    protected void markAyor() {
+        this.ayor = true;
+    }
+
+    /**
+     * Tells whether the feature is marked use at your own risk.
+     *
+     * @return {@code true} if the settings window tags its pages
+     */
+    public boolean isAyor() {
+        return ayor;
     }
 
     /**

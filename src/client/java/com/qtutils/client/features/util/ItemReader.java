@@ -1,7 +1,5 @@
 package com.qtutils.client.features.util;
 
-import com.qtutils.client.features.domain.ItemSnapshot;
-
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;

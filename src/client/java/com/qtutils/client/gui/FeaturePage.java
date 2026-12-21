@@ -63,7 +63,9 @@ final class FeaturePage extends Page {
         }
         for (Setting<?> setting : settings) {
             Row row = rowFor(ui, setting);
-            if (row != null) rows.add(row);
+            if (row == null) continue;
+            if (setting.isAyor()) row.markRisky();
+            rows.add(row);
         }
         List<Feature.Part> parts = feature.getParts();
         if (part == null || part == parts.get(parts.size() - 1)) {
@@ -134,6 +136,11 @@ final class FeaturePage extends Page {
         if (feature.getSubgroup() != null) return feature.getSubgroup();
         //The parts of a feature with no subgroup sit under the feature's own name
         return part == null ? null : feature.getPageTitle();
+    }
+
+    @Override
+    boolean risky() {
+        return feature.isAyor();
     }
 
     @Override

@@ -1,0 +1,404 @@
+package com.qtutils.client.features.end.dragon;
+
+import com.qtutils.client.chat.QtChat;
+import com.qtutils.client.featuremanager.core.Category;
+import com.qtutils.client.featuremanager.core.Feature;
+import com.qtutils.client.config.DebugMode;
+import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.featuremanager.settings.ColorSetting;
+import com.qtutils.client.featuremanager.settings.HeadingSetting;
+import com.qtutils.client.featuremanager.settings.Setting;
+import com.qtutils.client.features.end.boss.BossHealth;
+import com.qtutils.client.features.end.boss.BossLeaderboardReader;
+import com.qtutils.client.features.end.boss.FightClock;
+import com.qtutils.client.features.end.boss.LeaderboardLinks;
+import com.qtutils.client.features.end.boss.LootLabels;
+import com.qtutils.client.features.highlight.HighlightMode;
+import com.qtutils.client.features.highlight.HighlightSettings;
+import com.qtutils.client.features.highlight.HighlightStyle;
+import com.qtutils.client.features.highlight.Highlights;
+import com.qtutils.client.features.util.ServerClock;
+import com.qtutils.client.features.util.SidebarLines;
+import com.qtutils.client.features.util.TickCountdown;
+import com.qtutils.client.features.warp.WarpRule;
+import com.qtutils.client.features.warp.WarpRules;
+import com.qtutils.client.gui.model.GuiTheme;
+import com.qtutils.client.hud.HealthBarWidget;
+import com.qtutils.client.hud.HudText;
+import com.qtutils.client.hud.HudWidget;
+import com.qtutils.client.hud.RareDropAlert;
+import com.qtutils.client.hud.RareDropIcons;
+import com.qtutils.client.mixin.BossHealthOverlayAccessor;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.BossHealthOverlay;
+import net.minecraft.client.gui.components.LerpingBossEvent;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Follows the Ender Dragon fights in The End. Helper GUIs shows a countdown from the eighth
+ * Summoning Eye to the spawn. Utilities prints your loot quality, with the drops it reaches for
+ * that dragon, and the fight time with your damage per second after the dragon dies, highlights
+ * the dragon and its end crystals, makes the names on the leaderboard open the profile viewer when
+ * clicked, drops a queued warp when the dragon spawns or an eye goes in, and shows a rare drop
+ * notice when an Ender Dragon pet or a dye drops for you. Everything is read from chat, the world
+ * and the server's ticks; nothing is sent.
+ */
+public final class DragonFeature extends Feature implements WarpRule {
+
+    private static final String SPAWN_ID = "dragon_spawn";
+    private static final long NANOS_PER_MILLI = 1_000_000L;
+    //How long after a kill the loot labels are read, and how far from the player
+    private static final int LOOT_WINDOW_TICKS = 300;
+    private static final double LOOT_RADIUS = 30.0;
+    //Gold, the color of a legendary dye
+    private static final int DYE_RGB = 0xFFAA00;
+
+    private final Part helperGuis;
+    private final Part utilities;
+    private final BooleanSetting showSpawn;
+    private final BooleanSetting showHealthBar;
+    private final ColorSetting healthBarColor;
+    private final BooleanSetting cleanBossBar;
+    private final BooleanSetting lootQuality;
+    private final BooleanSetting fightStats;
+    private final HighlightSettings highlight;
+    private final HighlightSettings crystalHighlight;
+    private final BooleanSetting rareDropAlert;
+    private final BooleanSetting cancelOnSpawn;
+    private final BooleanSetting cancelOnEyes;
+
+    private final DragonTracker tracker = new DragonTracker();
+    private final BossHealth health = new BossHealth();
+    private final DragonBossBar barWatch = DragonBossBar.watch();
+    private final BossLeaderboardReader deathReader = BossLeaderboardReader.forDragons();
+    private final TickCountdown countdown = new TickCountdown(ServerClock.shared());
+    private final FightClock fightClock = new FightClock();
+    //Pets already shown for this kill
+    private final Set<DragonLoot.Pet> petsShown = EnumSet.noneOf(DragonLoot.Pet.class);
+    //Whether the dye's notice was shown for this kill
+    private boolean dyeShown;
+
+    private ClientLevel lastLevel;
+    private Report pendingReport;
+    private int lootTicks;
+    //Ticks left to keep the health bar after the last sign of a living dragon
+    private int healthTicks;
+    private int healthReads;
+
+    /**
+     * A finished fight, printed on the next tick so it comes after the leaderboard.
+     *
+     * @param result  what the leaderboard said
+     * @param type    the dragon, or {@code null} if its spawn was not seen
+     * @param eyes    the eyes you placed
+     * @param elapsed how long the fight took in milliseconds, counted in server ticks
+     * @param timed   whether the spawn was seen, so the fight was timed
+     */
+    private record Report(BossLeaderboardReader.Result result, DragonType type, int eyes, long elapsed, boolean timed) {}
+
+    /**
+     * Creates the feature, its two pages and its countdown element.
+     */
+    public DragonFeature() {
+        super("Dragon Tools",
+                "Shows the dragon spawn countdown, highlights the dragon, and prints its loot quality and your DPS.",
+                Category.END, true);
+        this.helperGuis = startPart("Helper GUIs", "The on-screen elements: the countdown from the eighth eye to the spawn.");
+        this.showSpawn = registerSetting(new BooleanSetting("Show Spawn Timer",
+                "Show the Dragon Spawn element.", true));
+        this.showHealthBar = registerSetting(new BooleanSetting("Show Health Bar",
+                "Show the Dragon Health element: a bar read from the scoreboard, or from the boss bar when the scoreboard has no health.", true));
+        this.healthBarColor = registerSetting(new ColorSetting("Health Bar Color",
+                "The color of the filled part of the health bar.", GuiTheme.current()::accent));
+
+        this.utilities = startPart("Utilities",
+                "Loot quality and fight results in chat, a highlight on the dragon, and rare drop notices.");
+        registerSetting(new HeadingSetting("Alerts"));
+        this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
+                "Show a notice with the totem of undying animation and play a sound when an Epic or Legendary Ender Dragon pet or a dye drops for you.", true));
+        registerSetting(new HeadingSetting("Boss Bar"));
+        this.cleanBossBar = registerSetting(new BooleanSetting("Remove Stuck Boss Bar",
+                "Remove the dragon boss bar at the top of the screen when no dragon is alive, as when dragons die too fast for the server to remove it or you join a lobby where it is stuck.", true));
+        registerSetting(new HeadingSetting("Chat"));
+        this.lootQuality = registerSetting(new BooleanSetting("Loot Quality",
+                "Print your loot quality when the dragon dies, with the drops it reaches.", true));
+        this.fightStats = registerSetting(new BooleanSetting("Fight Time & DPS",
+                "Print the fight time and your DPS when the dragon dies.", true));
+        registerSetting(new HeadingSetting("Highlight"));
+        this.highlight = new HighlightSettings("the dragon", GuiTheme.current()::accent, HighlightMode.OFF);
+        for (Setting<?> setting : highlight.all()) registerSetting(setting);
+        registerSetting(new HeadingSetting("End Crystal Highlight"));
+        this.crystalHighlight = new HighlightSettings("Crystal", "the end crystals", GuiTheme.current()::accent,
+                HighlightMode.OFF);
+        for (Setting<?> setting : crystalHighlight.all()) registerSetting(setting);
+        Highlights.entities().register(this::highlightFor);
+        registerSetting(new HeadingSetting("Warps"));
+        this.cancelOnSpawn = registerSetting(new BooleanSetting("Cancel Queued Warp on Dragon Spawn",
+                "Drop a warp queued by Warp Cooldown if the dragon spawns while it waits.", true));
+        this.cancelOnEyes = registerSetting(new BooleanSetting("Cancel Queued Warp on Eye Placed",
+                "Drop a warp queued by Warp Cooldown if a Summoning Eye is placed while it waits.", true));
+        registerHudWidget(new SpawnCard());
+        registerHudWidget(new HealthBarWidget("dragon_health", "Dragon Health", 0.37, 0.07,
+                () -> isPartOn(helperGuis) && showHealthBar.getValue(),
+                this::healthDisplay, healthBarColor::getValue,
+                new HealthBarWidget.Display("Superior Dragon", 0.47, "4.2M / 9M (47%)")));
+        WarpRules.register(this);
+    }
+
+    /**
+     * Lists the dragon's pages under Dragon, in End.
+     *
+     * @return the subgroup
+     */
+    @Override
+    public String getSubgroup() {
+        return "Dragon";
+    }
+
+    /**
+     * Forgets the lobby when the feature is turned off.
+     */
+    @Override
+    protected void onDisable() {
+        resetLobby();
+        lastLevel = null;
+    }
+
+    private void resetLobby() {
+        tracker.reset();
+        deathReader.reset();
+        countdown.cancel();
+        fightClock.reset();
+        pendingReport = null;
+        lootTicks = 0;
+        health.reset();
+        barWatch.reset();
+        healthTicks = 0;
+    }
+
+    /**
+     * Reads the eye, spawn and leaderboard messages; the messages are left as they are.
+     *
+     * @param message the incoming message
+     * @return the same message
+     */
+    @Override
+    public Component onModifyGameMessage(Component message) {
+        Component result = message;
+        for (String line : message.getString().split("\n")) {
+            DragonTracker.Event event = tracker.onChat(line);
+            if (event == DragonTracker.Event.ALL_EYES) {
+                countdown.start(DragonTracker.SPAWN_TICKS);
+            } else if (event == DragonTracker.Event.SPAWNED) {
+                countdown.cancel();
+                health.reset();
+                fightClock.start(nowMillis(), ServerClock.shared().ticks(), true);
+            }
+            BossLeaderboardReader.Result died = deathReader.accept(line);
+            if (died != null) onDragonDied(died);
+        }
+        //Names on the leaderboard open the profile viewer when clicked, whatever the settings
+        if (deathReader.isReading()) result = LeaderboardLinks.link(message);
+        return result;
+    }
+
+    //Keeps the result for the next tick and starts looking for a pet
+    private void onDragonDied(BossLeaderboardReader.Result result) {
+        DragonType type = tracker.type() != null ? tracker.type() : DragonType.fromName(result.boss());
+        boolean timed = fightClock.isRunning();
+        //Server ticks, so a lagging server does not lower the DPS
+        long elapsed = fightClock.elapsed(nowMillis(), ServerClock.shared().ticks(), true);
+        pendingReport = new Report(result, type, tracker.yours(), elapsed, timed);
+        health.reset();
+        healthTicks = 0;
+        fightClock.reset();
+        countdown.cancel();
+        tracker.onDeath();
+        if (result.damaged()) {
+            lootTicks = LOOT_WINDOW_TICKS;
+            petsShown.clear();
+            dyeShown = false;
+        }
+    }
+
+    /**
+     * Prints the report after a kill, reads pet labels for a while after it, and forgets the
+     * lobby when the world changes.
+     *
+     * @param client the client
+     */
+    @Override
+    public void onClientTick(Minecraft client) {
+        printReport();
+        if (client.level != lastLevel) {
+            lastLevel = client.level;
+            resetLobby();
+        }
+        watchDragons(client);
+        if (lootTicks <= 0 || client.level == null || client.player == null) return;
+        lootTicks--;
+        if (!isPartOn(utilities) || !rareDropAlert.getValue()) return;
+        LootLabels.forEachNew(client.level, client.player.getX(), client.player.getY(), client.player.getZ(),
+                LOOT_RADIUS, LOOT_WINDOW_TICKS - lootTicks, (entity, label) -> {
+                    DragonDrops.Drop drop = DragonDrops.parse(label);
+                    if (drop == null) return;
+                    DragonLoot.Pet pet = DragonLoot.petIn(label);
+                    if (pet != null && petsShown.add(pet)) {
+                        RareDropAlert.show(pet.display(), pet.rgb(), false, RareDropIcons.dragonPet());
+                    } else if (drop.item() == DragonDrops.PEARLESCENT_DYE && !dyeShown) {
+                        dyeShown = true;
+                        RareDropAlert.show(drop.item().display(), DYE_RGB, false, RareDropIcons.dye());
+                    }
+                });
+    }
+
+    /**
+     * Looks at the dragons and the boss bars once a tick: removes a dragon boss bar that is left
+     * over when no dragon is alive, and reads the dragon's health for the health bar. It does not
+     * depend on a death being seen, so it also clears a bar that was already stuck on joining.
+     *
+     * @param client the client
+     */
+    private void watchDragons(Minecraft client) {
+        if (client.level == null || client.player == null || !isPartOn(helperGuis) && !isPartOn(utilities)) return;
+        boolean alive = false;
+        for (Entity entity : client.level.entitiesForRendering()) {
+            if (entity instanceof EnderDragon dragon && dragon.isAlive() && !dragon.isDeadOrDying()) {
+                alive = true;
+                break;
+            }
+        }
+        BossHealthOverlay overlay = client.gui.hud.getBossOverlay();
+        Map<UUID, LerpingBossEvent> events = ((BossHealthOverlayAccessor) overlay).qtutils$getEvents();
+        List<UUID> bars = new ArrayList<>();
+        float fill = -1f;
+        for (LerpingBossEvent event : events.values()) {
+            String name = ChatFormatting.stripFormatting(event.getName().getString());
+            if (!DragonBossBar.isDragonBar(name)) continue;
+            bars.add(event.getId());
+            fill = event.getProgress();
+        }
+        if (isPartOn(utilities) && cleanBossBar.getValue()) {
+            if (barWatch.tick(!bars.isEmpty(), alive)) {
+                for (UUID id : bars) overlay.update(ClientboundBossEventPacket.createRemovePacket(id));
+            }
+        } else {
+            barWatch.reset();
+        }
+        readHealth(client, alive, fill);
+    }
+
+    //Reads the health twice a second while a dragon is alive: the scoreboard first, the boss bar's fill if the scoreboard has none
+    private void readHealth(Minecraft client, boolean alive, float bossBarFill) {
+        if (alive) healthTicks = 10;
+        else if (healthTicks > 0) healthTicks--;
+        if (healthTicks <= 0) return;
+        if (++healthReads % 2 != 0) return;
+        BossHealth.Reading reading = BossHealth.fromLines(SidebarLines.read(client), SidebarLines.tab(client));
+        if (reading != null) health.feed(reading, "scoreboard");
+        else if (bossBarFill >= 0f) health.feedFraction(bossBarFill, "boss bar");
+    }
+
+    //What the health bar shows, or nothing while no dragon is alive
+    private HealthBarWidget.Display healthDisplay() {
+        if (healthTicks <= 0 || !health.isKnown()) return null;
+        String name = tracker.type() != null ? tracker.type().display() + " Dragon" : "Dragon";
+        String value = health.valueText() + (DebugMode.isEnabled() ? " [" + health.source() + "]" : "");
+        return new HealthBarWidget.Display(name, health.fraction(), value);
+    }
+
+    private void printReport() {
+        Report report = pendingReport;
+        if (report == null) return;
+        pendingReport = null;
+        if (!report.result().damaged() || !isPartOn(utilities)) return;
+        if (lootQuality.getValue()) QtChat.send(DragonReport.qualityLine(report.result(), report.type(), report.eyes()));
+        if (fightStats.getValue() && report.timed()) {
+            QtChat.send(DragonReport.fightLine(report.result(), report.type(), report.elapsed()));
+        }
+    }
+
+    //Any Ender Dragon, which on Hypixel only fly in the Dragon's Nest, and the end crystals on the pillars
+    private HighlightStyle highlightFor(Entity entity) {
+        if (!isPartOn(utilities)) return null;
+        if (entity instanceof EnderDragon) return highlight.style();
+        if (entity instanceof EndCrystal) return crystalHighlight.style();
+        return null;
+    }
+
+    /**
+     * Watches a warp queued by Warp Cooldown, to drop it if the dragon spawns or a Summoning Eye is
+     * placed while it waits, as the two settings choose.
+     *
+     * @return the watch
+     */
+    @Override
+    public QueuedWatch watchQueued() {
+        DragonWarpGuard.State whenQueued = warpState();
+        return () -> {
+            if (!isEnabled() || !isPartOn(utilities)) return null;
+            DragonWarpGuard.State now = warpState();
+            if (cancelOnSpawn.getValue() && DragonWarpGuard.spawnCancels(whenQueued, now)) return "the dragon spawned";
+            if (cancelOnEyes.getValue() && DragonWarpGuard.eyeCancels(whenQueued, now)) return "a Summoning Eye was placed";
+            return null;
+        };
+    }
+
+    //The lobby's dragon: whether one has spawned and how many eyes are in the altar
+    private DragonWarpGuard.State warpState() {
+        return new DragonWarpGuard.State(tracker.type() != null, tracker.placed());
+    }
+
+    private static long nowMillis() {
+        return System.nanoTime() / NANOS_PER_MILLI;
+    }
+
+    //The countdown from the eighth eye to the spawn
+    private final class SpawnCard extends HudWidget {
+
+        private List<Component> lines = List.of();
+        private Size size = new Size(0, 0);
+
+        SpawnCard() {
+            super(SPAWN_ID, "Dragon Spawn", 0.02, 0.54);
+        }
+
+        @Override
+        public boolean isShown() {
+            return isSwitchedOn() && countdown.isRunning();
+        }
+
+        @Override
+        public boolean isSwitchedOn() {
+            return isPartOn(helperGuis) && showSpawn.getValue();
+        }
+
+        @Override
+        public Size measure(Font font) {
+            String value = countdown.isRunning() ? countdown.format() : TickCountdown.format(DragonTracker.SPAWN_TICKS);
+            lines = List.of(HudText.keyValue(id(), "Dragon Spawn", Component.literal(value)));
+            size = measureCard(font, lines);
+            return size;
+        }
+
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font) {
+            drawCard(graphics, font, lines, size);
+        }
+    }
+}

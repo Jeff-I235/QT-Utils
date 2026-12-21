@@ -11,16 +11,16 @@ COINS=${COINS:-harness/qtutils-coin-data.properties}
 rm -rf "$OUT"
 mkdir -p "$OUT"
 javac -d "$OUT" \
-  $SRC/skyblock/ZealotKillEngine.java $SRC/skyblock/ZealotNestSolver.java $SRC/skyblock/NestKillTags.java \
-  $SRC/skyblock/CoinEngine.java $SRC/skyblock/CoinSources.java $SRC/skyblock/ZealotChatObserver.java $SRC/skyblock/PityCheck.java \
-  $SRC/util/ChatObserver.java $SRC/util/MenuObserver.java $SRC/domain/ItemSnapshot.java \
-  harness/src/com/qtutils/client/features/skyblock/Replay.java
+  $SRC/end/zealot/ZealotKillEngine.java $SRC/end/zealot/ZealotNestSolver.java $SRC/end/zealot/NestKillTags.java \
+  $SRC/end/zealot/CoinEngine.java $SRC/end/zealot/CoinSources.java $SRC/end/zealot/ZealotChatObserver.java $SRC/end/zealot/PityCheck.java \
+  $SRC/util/ChatObserver.java $SRC/util/MenuObserver.java $SRC/util/ItemSnapshot.java \
+  harness/src/com/qtutils/client/features/end/zealot/Replay.java
 
 run() {
   local area=$1 file=$2
   shift 2
   java -cp "$OUT" -Darea="$area" -Dfollow=true -Dcoins="$COINS" "$@" \
-    com.qtutils.client.features.skyblock.Replay "$file" | tail -1
+    com.qtutils.client.features.end.zealot.Replay "$file" | tail -1
 }
 
 # Each recording starts in the area listed in harness/start-areas.txt (file name, a tab, nest or

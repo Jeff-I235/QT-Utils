@@ -14,6 +14,7 @@ public abstract class Setting<T> {
     private final T defaultValue;
     private T value;
     private String keyOverride;
+    private boolean ayor;
 
     /**
      * Constructs a new configurable setting with a default value.
@@ -72,6 +73,23 @@ public abstract class Setting<T> {
      */
     public void setValue(T value) {
         this.value = value;
+    }
+
+    /**
+     * Marks this setting as use at your own risk: it automates something or shows things through
+     * walls. The settings window adds a dark blue [AYOR] tag to its name.
+     */
+    public void markAyor() {
+        this.ayor = true;
+    }
+
+    /**
+     * Tells whether this setting is marked use at your own risk.
+     *
+     * @return {@code true} if the settings window tags it
+     */
+    public boolean isAyor() {
+        return ayor;
     }
 
     /**

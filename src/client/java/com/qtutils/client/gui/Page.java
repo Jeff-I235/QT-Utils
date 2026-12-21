@@ -49,6 +49,15 @@ abstract class Page {
     }
 
     /**
+     * Tells whether the page's name gets the [AYOR] tag, in the sidebar and above the rows.
+     *
+     * @return {@code true} for a page of a use-at-your-own-risk feature
+     */
+    boolean risky() {
+        return false;
+    }
+
+    /**
      * Returns every row of the page, in order.
      *
      * @return the rows

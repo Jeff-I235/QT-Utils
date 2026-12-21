@@ -8,6 +8,10 @@ import com.qtutils.client.gui.model.ThemeColor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+
 /**
  * What the parts of the settings window share: the font, the theme, which text field has the
  * keyboard, saving, and the few shapes every part draws.
@@ -19,6 +23,26 @@ final class UiContext {
     private final Runnable onThemeCommitted;
     private final Runnable onLayoutChanged;
     private TextField focused;
+    private ColorHost colorHost;
+
+    /**
+     * Whatever shows the color popup for a row. The settings window is the only one.
+     */
+    interface ColorHost {
+
+        /**
+         * Opens the popup for a color.
+         *
+         * @param title       the name of the color
+         * @param getter      reads the color
+         * @param setter      writes the color
+         * @param changed     tells whether the player picked a color
+         * @param resetAction puts the color back
+         * @param anchor      the swatch in content coordinates
+         */
+        void open(String title, IntSupplier getter, IntConsumer setter, BooleanSupplier changed, Runnable resetAction,
+                  Rect anchor);
+    }
 
     /**
      * Creates the shared state.
@@ -86,6 +110,30 @@ final class UiContext {
      */
     void themeCommitted() {
         onThemeCommitted.run();
+    }
+
+    /**
+     * Sets who shows the color popup.
+     *
+     * @param host the window that does
+     */
+    void setColorHost(ColorHost host) {
+        this.colorHost = host;
+    }
+
+    /**
+     * Asks for the color popup beside a swatch.
+     *
+     * @param title       the name of the color
+     * @param getter      reads the color
+     * @param setter      writes the color
+     * @param changed     tells whether the player picked a color
+     * @param resetAction puts the color back
+     * @param anchor      the swatch in content coordinates
+     */
+    void openColor(String title, IntSupplier getter, IntConsumer setter, BooleanSupplier changed, Runnable resetAction,
+                   Rect anchor) {
+        if (colorHost != null) colorHost.open(title, getter, setter, changed, resetAction, anchor);
     }
 
     /**

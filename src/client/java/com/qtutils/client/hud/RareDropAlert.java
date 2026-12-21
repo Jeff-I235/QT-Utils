@@ -5,14 +5,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * The big notice for a rare drop: the item's name in bold in its rarity's color, between two
  * runs of scrambled characters in the same color, for a few seconds, with the challenge-complete
- * sound. The golem and the dragons share it.
+ * sound and, if there is an icon, the totem of undying animation with that item in its place. The
+ * golem and the dragons share it.
  */
 public final class RareDropAlert {
 
@@ -20,6 +23,8 @@ public final class RareDropAlert {
     private static final float SCALE = 2.5f;
     //Scrambled characters on each side; the game redraws them as random letters every frame
     private static final String SCRAMBLE = "iiii";
+    //The totem's own particles, as many as the game makes when a totem pops
+    private static final int TOTEM_PARTICLES = 30;
 
     private static String name;
     private static int rgb;
@@ -37,12 +42,29 @@ public final class RareDropAlert {
      * @param rainbow  whether to draw it as a moving rainbow, as the game does for Protection VII
      */
     public static void show(String itemName, int color, boolean rainbow) {
+        show(itemName, color, rainbow, null);
+    }
+
+    /**
+     * Shows the notice, plays the sound and runs the totem animation with an item.
+     *
+     * @param itemName the item's name
+     * @param color    its rarity's color as RGB
+     * @param rainbow  whether to draw it as a moving rainbow, as the game does for Protection VII
+     * @param icon     the item the totem animation shows, or {@code null} for no animation
+     */
+    public static void show(String itemName, int color, boolean rainbow, ItemStack icon) {
         name = itemName;
         rgb = color & 0xFFFFFF;
         chroma = rainbow;
         shownAt = System.currentTimeMillis();
         Minecraft client = Minecraft.getInstance();
         client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f));
+        if (icon != null && client.player != null) {
+            //The same two calls the game makes when a totem of undying pops
+            client.gameRenderer.displayItemActivation(icon);
+            client.particleEngine.createTrackingEmitter(client.player, ParticleTypes.TOTEM_OF_UNDYING, TOTEM_PARTICLES);
+        }
     }
 
     /**

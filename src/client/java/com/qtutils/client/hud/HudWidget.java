@@ -24,8 +24,8 @@ public abstract class HudWidget {
      */
     public record Size(int w, int h) {}
 
-    private static final int CARD_PADDING = 6;
-    private static final int CARD_LINE_HEIGHT = 11;
+    protected static final int CARD_PADDING = 6;
+    protected static final int CARD_LINE_HEIGHT = 11;
     private static final int CARD_BACKGROUND = 0x88181825;
 
     private final String id;
@@ -116,6 +116,16 @@ public abstract class HudWidget {
             graphics.text(font, line, textX, textY, secondaryColor(), !background);
             textY += CARD_LINE_HEIGHT;
         }
+    }
+
+    /**
+     * Fills the card's background if the element has one switched on.
+     *
+     * @param graphics the graphics, with the origin at the card's top left
+     * @param size     the card's size
+     */
+    protected final void drawCardBackground(GuiGraphicsExtractor graphics, Size size) {
+        if (HudLayout.current().background(id)) graphics.fill(0, 0, size.w(), size.h(), CARD_BACKGROUND);
     }
 
     /**

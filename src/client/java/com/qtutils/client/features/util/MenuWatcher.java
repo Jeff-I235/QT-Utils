@@ -1,7 +1,5 @@
 package com.qtutils.client.features.util;
 
-import com.qtutils.client.features.domain.ItemSnapshot;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;

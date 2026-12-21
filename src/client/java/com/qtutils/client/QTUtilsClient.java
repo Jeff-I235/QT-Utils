@@ -12,14 +12,15 @@ import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
 import com.qtutils.client.features.chat.ChatHistoryFeature;
 import com.qtutils.client.features.chat.DadJokeFeature;
-import com.qtutils.client.features.chat.WarpCooldownFeature;
-import com.qtutils.client.features.dragon.DragonFeature;
-import com.qtutils.client.features.golem.GolemFeature;
-import com.qtutils.client.features.golem.GolemTrackerFeature;
+import com.qtutils.client.features.end.dragon.DragonFeature;
+import com.qtutils.client.features.end.dragon.DragonTrackerFeature;
+import com.qtutils.client.features.end.golem.GolemFeature;
+import com.qtutils.client.features.end.golem.GolemTrackerFeature;
+import com.qtutils.client.features.end.zealot.ZealotTrackerFeature;
 import com.qtutils.client.features.render.CustomHandFeature;
 import com.qtutils.client.features.render.HudFpsLimiterFeature;
-import com.qtutils.client.features.skyblock.ZealotTrackerFeature;
 import com.qtutils.client.features.util.ServerClock;
+import com.qtutils.client.features.warp.WarpCooldownFeature;
 import com.qtutils.client.gui.HudEditScreen;
 import com.qtutils.client.gui.QTUtilsConfigScreen;
 import com.qtutils.client.hud.RareDropAlert;
@@ -75,6 +76,9 @@ public class QTUtilsClient implements ClientModInitializer {
 
         DragonFeature dragonFeature = new DragonFeature();
         FEATURES.register(dragonFeature);
+
+        DragonTrackerFeature dragonTrackerFeature = new DragonTrackerFeature();
+        FEATURES.register(dragonTrackerFeature);
 
         //After the golem and dragon features, so the settings window lists them before it under End
         ZealotTrackerFeature zealotTrackerFeature = new ZealotTrackerFeature();

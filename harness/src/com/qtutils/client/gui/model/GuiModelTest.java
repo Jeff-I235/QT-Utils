@@ -1,5 +1,7 @@
 package com.qtutils.client.gui.model;
 
+import com.qtutils.client.featuremanager.settings.IntSetting;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -24,6 +26,9 @@ public final class GuiModelTest {
         hudLooks();
         editorGeometry();
         konami();
+        riskTag();
+        settingFlags();
+        folds();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -511,5 +516,44 @@ public final class GuiModelTest {
         reset.reset();
         check(!feed(reset, right, left, right, b, a), "reset forgets the keys so far");
         check(!new KonamiTracker().accept(0), "a lone key does nothing");
+    }
+
+    private static void riskTag() {
+        Rect tag = RiskTag.area(10, 60, 4, 20, 30, 9);
+        check(tag.x() == 74 && tag.y() == 20 && tag.w() == 30 && tag.h() == 9, "the tag sits after the name and a gap");
+        check(tag.contains(74, 20) && tag.contains(103, 28), "the tag's corners are over it");
+        check(!tag.contains(73, 24) && !tag.contains(104, 24), "the gap and the space after the tag are not");
+        check(!tag.contains(80, 19) && !tag.contains(80, 29), "the lines above and below are not");
+        check(RiskTag.area(0, 0, 0, 0, 5, 5).x() == 0, "an empty name puts the tag at the left edge");
+        check(RiskTag.TEXT.equals("[AYOR]") && RiskTag.COLOR == 0xFF0000AA, "the tag reads [AYOR] in dark blue");
+        check(RiskTag.TIP.equals("Use at your own risk"), "hovering says use at your own risk");
+    }
+
+    private static void settingFlags() {
+        IntSetting plain = new IntSetting("Plain", "d", 1, 0, 10, 1, "");
+        check(!plain.isAyor(), "a setting is not marked at first");
+        plain.markAyor();
+        check(plain.isAyor(), "a setting can be marked");
+        plain.reset();
+        check(plain.isAyor(), "resetting the value keeps the mark");
+    }
+
+    private static void folds() {
+        FoldState folds = new FoldState();
+        String end = FoldState.groupKey("End");
+        String golem = FoldState.subgroupKey("End", "Golem");
+        check(!folds.isFolded(end) && !folds.isFolded(golem), "nothing is folded at first");
+        folds.toggle(golem);
+        check(folds.isFolded(golem) && !folds.isFolded(end), "a click folds a subgroup and leaves its group");
+        folds.toggle(golem);
+        check(!folds.isFolded(golem), "another click opens it");
+        folds.toggle(end);
+        check(folds.isFolded(end), "a group folds too");
+        check(!FoldState.subgroupKey("End", "Golem").equals(FoldState.subgroupKey("General", "Golem")), "the same subgroup name in two groups is two keys");
+        check(!FoldState.groupKey("End").equals(FoldState.subgroupKey("End", "End")), "a group and a subgroup never share a key");
+        folds.collapseAll(java.util.List.of(end, golem, FoldState.groupKey("General")));
+        check(folds.isFolded(end) && folds.isFolded(golem) && folds.isFolded(FoldState.groupKey("General")), "minus folds everything");
+        folds.expandAll();
+        check(!folds.isFolded(end) && !folds.isFolded(golem), "plus opens everything");
     }
 }

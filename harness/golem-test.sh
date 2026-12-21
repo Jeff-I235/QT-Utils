@@ -8,9 +8,9 @@ out="$here/harness/out/golem"
 rm -rf "$out"
 mkdir -p "$out"
 javac -d "$out" "$src"/features/util/ServerClock.java "$src"/features/util/TickCountdown.java \
-  "$src"/features/golem/GolemStage.java "$src"/features/golem/GolemSpot.java \
-  "$src"/features/golem/GolemSpots.java "$src"/features/golem/GolemTracker.java \
-  "$src"/features/golem/ProtectorLoot.java "$src"/features/golem/ProtectorDeathReader.java \
-  "$src"/features/golem/FightClock.java "$src"/features/golem/GolemWaypoint.java \
-  "$here"/harness/src/com/qtutils/client/features/golem/GolemTest.java
-java -cp "$out" com.qtutils.client.features.golem.GolemTest
+  "$src"/features/end/golem/GolemStage.java "$src"/features/end/golem/GolemSpot.java \
+  "$src"/features/end/golem/GolemSpots.java "$src"/features/end/golem/GolemTracker.java \
+  "$src"/features/end/golem/ProtectorLoot.java "$src"/features/end/boss/BossLeaderboardReader.java \
+  "$src"/features/end/boss/FightClock.java "$src"/features/end/boss/BossText.java "$src"/features/end/boss/BossHealth.java "$src"/features/end/golem/GolemWaypoint.java \
+  "$here"/harness/src/com/qtutils/client/features/end/golem/GolemTest.java
+java -cp "$out" com.qtutils.client.features.end.golem.GolemTest
