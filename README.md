@@ -92,7 +92,7 @@ Everything is under `src/client/java/com/qtutils/client`. The packages follow th
 | `features/end/golem`, `features/end/dragon`, `features/end/zealot` | The End: Golem Tools and Golem Tracker, Dragon Tools and Dragon Tracker, the Zealot Tracker |
 | `features/end/boss` | What the golem and the dragons share: the leaderboard reader and its click links, the fight clock, loot label reading, number text and the chat report pieces. It knows neither boss |
 | `features/warp` | The Warp Cooldown, its gate and island table, and `WarpRule`: a feature adds a rule about warps with `WarpRules.register`, so the warp code never names Golem Tools or Dragon Tools |
-| `features/chat`, `features/chat/history` | Chat History, the dad jokes, and the chat log code |
+| `features/chat`, `features/chat/history` | Chat History and the chat log code |
 | `features/highlight`, `features/render`, `features/util` | The entity highlight and world gizmos, Custom Hand and the HUD FPS limit, and helpers (server ticks, countdowns, menu and chat observers, item reading) |
 | `featuremanager`, `config`, `chat`, `hud`, `gui`, `mixin` | The feature and setting model, the saved config, chat output, on-screen elements, the settings window and the game hooks |
 

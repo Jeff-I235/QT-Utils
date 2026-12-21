@@ -7,12 +7,10 @@ Modrinth page. Setup and building are in the [README](../README.md).
 
 A feature or setting that automates something has a dark blue
 **[AYOR]** tag after its name in the settings window, and hovering the tag says "Use at your own
-risk". Whether such a thing is allowed is up to the server, so these are the ones to think about
-before you turn them on. The golem, dragon and crystal highlights are not tagged: those mobs are never
+risk". Whether such a thing is allowed is up to the server, so think about it before you turn it on. The golem, dragon and crystal highlights are not tagged: those mobs are never
 somewhere a wall hides them in a way that helps, so seeing them through blocks gives no real edge.
 
 - **Queue Warp** (Warp Cooldown): sends a command for you once the wait is over. Off at first.
-- **Dad Joke Responder**: one click on its reply sends a second chat message by itself. Off at first.
 
 ## Features
 
