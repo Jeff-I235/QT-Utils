@@ -7,8 +7,9 @@ Modrinth page. Setup and building are in the [README](../README.md).
 
 A feature or setting that automates something has a dark blue
 **[AYOR]** tag after its name in the settings window, and hovering the tag says "Use at your own
-risk". Whether such a thing is allowed is up to the server, so think about it before you turn it on. The golem, dragon and crystal highlights are not tagged: those mobs are never
-somewhere a wall hides them in a way that helps, so seeing them through blocks gives no real edge.
+risk". We reccomend you think about the implications before utilizing these features, but will not
+stop you from using them. With that said we take no liability if anything happens in the case that
+you use them.
 
 - **Queue Warp** (Warp Cooldown): sends a command for you once the wait is over. Off at first.
 
@@ -18,11 +19,10 @@ somewhere a wall hides them in a way that helps, so seeing them through blocks g
 shows them in a small HUD: total and lobby kills, kills per hour, kills since the last Special
 Zealot and active time. The HUD is moved and resized with `/qt gui`, and the count carries on
 after you close and reopen the game. The count is checked against the
-in-game Bestiary and aims to be within 2 kills per 1,000.
+in-game Bestiary and aims to be within 0.2% accuracy.
 
 The tracker is passive. It only reads what your client already shows (action bar, chat, sidebar,
-tab list, sounds, name tags and menus you open) and draws a HUD. It never sends packets, clicks or
-opens menus for you.
+tab list, sounds, name tags and menus you open) and draws a HUD.
 
 A few values can only be read from a menu, such as your Bestiary coin bonus. When one is missing,
 the mod asks once in chat with a green button that runs the command for that menu, and a red
@@ -41,12 +41,11 @@ commands that carry a password, such as `/login`, are never saved.
 so Hypixel does not refuse it with "Couldn't warp you!" and restart the wait. A warp to a place on the
 island you are already on, such as `/warp drag` or `/warp void` in The End, stays on the same server
 and always goes; the island is read from the tab list's Area line (turn on the Area widget). With **Queue Warp** on, the
-held-back command goes out by itself 3.1 to 3.35 seconds after the join (3.2 s with a small random
-offset). It stops the command before the game sends it, whether you typed it or a macro or keybind
+held-back command goes out by itself after the cooldown expires. Opening a menu while it waits (your inventory, a chest or a SkyBlock menu; not the pause menu or the chat) drops the queued warp. It stops the command before the game sends it, whether you typed it or a keybind
 sent it, and adds nothing to what the game sends.
 
 **HUD FPS Limit.** Redraws the HUD only as often as you choose (20 up to Unlimited) and shows the last
-picture on the frames in between, which saves processor time on a fast machine. The crosshair, hotbar,
+picture on the frames in between, which saves a considerable amount of processor time on huds with many elements. The crosshair, hotbar,
 chat and health update at that rate. Menus are not affected: while one is open the HUD is drawn the
 normal way.
 
@@ -56,9 +55,9 @@ which of the six spots it is on (Left, Middle Front, Middle, Middle Back, Right 
 seen from the Dragon's Gate facing the egg); and when the server announces the spawn, **Golem Spawn**
 counts down the 20 seconds. From stage 4, **Golem S4 Timer** counts up (Since S4: 3m 12s), and
 when stage 5 is reached the time stage 4 took is printed in chat and kept for the Golem Tracker's
-average spawn time. Joining a lobby during stage 4 starts the timer at 0, and joining at stage 5 counts
-as a wait of 0. If you join a stage 5 lobby where no spawn was announced and the golem is not in sight after a second, Golem Spawn starts anyway, from what is left of the 20 seconds, and shows a `~` in front of the time because it is a guess (no setting). It stops as soon as the golem is seen, and a spawn message replaces it with the real countdown. The spawn message also sets stage 5 at once, before the tab list catches up. The countdown follows the server's own ticks, so lag does not make it
-end early. Reaching stage 4 or 5 plays a sound (the iron golem's death sound at stage 4, an anvil landing at stage 5) and shows a banner (**S4 Found**,
+average spawn time. The timer starts from Hypixel's tremor message at stage 3, which comes a couple of seconds before the tab list shows stage 4. Joining a lobby during stage 4 starts the timer at 0, and joining at stage 5 counts
+as a wait of 0. If you join a stage 5 lobby where no spawn was announced and the golem is not in sight after a second, Golem Spawn starts anyway, from what is left of the 20 seconds, and shows a `~` in front of the time because it is a guess. It stops as soon as the golem is seen, and a spawn message replaces it with the real countdown. The spawn message also sets stage 5 at once, before the tab list catches up. The countdown follows the server's own ticks, so lag does not make it
+end early. Reaching stage 4 or 5 plays a sound and shows a banner (**S4 Found**,
 **S5 SPAWNED**), also when you join a lobby where it is already there. Each element can be moved and
 recolored in `/qt gui`. In the settings, Golem Tools has two pages under End, then Golem: **Helper
 GUIs** (the four elements) and **Utilities** (the alerts, the highlight, the waypoint and the chat
@@ -69,10 +68,10 @@ while the golem is at stage 4, a warp out of the lobby is held back once and onl
 the same command again within 5 seconds; warps to other places in The End, such as `/warp drag`,
 go at once. **Cancel Queued Warp at S4/S5**: a warp the Warp Cooldown queued is dropped if the
 golem reaches stage 4 or 5 while it waits, for example when you queued it before the tab list
-showed the stage. A warp you queue knowing the golem is already at stage 4 is kept. All six spots come with coordinates built in; fix any that are off with
+showed the stage. A warp you queue knowing the golem is already at stage 4 is kept. All six spots come with coordinates built in; with debug mode on, any that are off can be fixed with
 `/qtgolem mark <spot>` while standing next to that golem's head.
 
-**Golem health bar.** Under Helper GUIs, **Show Health Bar** adds an on-screen bar for the spawned golem and **Health Bar Color** sets the fill (it follows the theme's primary color until you pick one, and Reset goes back to that; the element is moved and restyled in `/qt gui` like the other elements). The numbers come from the golem's name tag, which you can read when you are close, so they are as exact as the tag (about 0.1M steps). With **Debug Mode** on, the bar shows where its reading came from.
+**Golem health bar.** Under Helper GUIs, **Show Health Bar** adds an on-screen bar for the spawned golem and **Health Bar Color** sets the fill (it follows the theme's primary color until you pick one, and Reset goes back to that; the element is moved and restyled in `/qt gui` like the other elements). The numbers come from the golem's name tag, which you can read when you are close, so they are as exact as the tag (about 0.1M steps). With **Debug Mode** on, the bar shows where its reading came from. When the golem dies, the bar stays up at zero for 10 seconds.
 
 **Click a name for the profile viewer.** On the golem's and the dragons' leaderboards each player's
 name is clickable: a click runs `/pv <name>`, yours too. It is always on and has no setting. The line
@@ -114,12 +113,12 @@ straight to your Hunting Box. The fight time and the spawn wait come from Golem 
 figures are only kept while Golem Tools is on. Reset Stats and Reset Loot ask for a second click.
 `/qt golemstats set <figure> <value>` sets any figure by hand, for example `kills`, `highest_dps`,
 `average_time` or `average_spawn_time` (in seconds), `tier_boost_core`, or `crystal_fragment_drops`
-(the kills it dropped in); chat suggests the names.
+(the kills it dropped in); chat suggests the names. The three averages (DPS, golem time and spawn time) are over your last 50 fights or waits only, not over the kill count, so setting `kills` to your bestiary number does not weigh them down. Setting an average makes it stand in for those 50, and each new fight moves it by a fiftieth. Highest DPS and highest damage are your best ever.
 
 **Dragon Tools.** Follows the Ender Dragon fights in the Dragon's Nest, with two pages under End,
 then Dragon. **Helper GUIs** has the **Dragon Spawn** element: when the eighth Summoning Eye goes in,
 it counts down the 10 seconds to the spawn on the server's own ticks. **Utilities** prints two lines
-when a dragon you hit dies. **Remove Stuck Boss Bar** (on at first) removes the dragon's boss bar at the top of the screen when no living dragon has been around for a second, which happens when dragons die too fast for the server to clear it, and also when you join a lobby where the bar is stuck. It goes by what is in the world, not by whether a death was seen. **Show Health Bar** and **Health Bar Color** (Helper GUIs) add a dragon health bar. It reads the health from the scoreboard or tab list; if no line there can be read it falls back to the percentage in the vanilla boss bar. When you join mid-fight and only the current health is shown, the highest value seen is taken as the maximum.
+when a dragon you hit dies. **Remove Stuck Boss Bar** (on at first) hides the dragon's boss bar at the top of the screen when no living dragon has been around for a second and the server has not changed the bar, which happens when dragons die too fast for the server to clear it, and also when you join a lobby where the bar is stuck. It goes by what is in the world, not by whether a death was seen. **Show Health Bar** and **Health Bar Color** (Helper GUIs) add a dragon health bar. **Match Health Bar to Dragon** (off at first) colors the bar like the dragon instead, and **Hide Vanilla Boss Bar** (Helper GUIs, off at first) stops the game from drawing its own boss bar for the dragon, since the health bar shows the same thing; other boss bars are not touched. **Match Highlight to Dragon** does the same for its highlight (not the crystals'): orange for Superior, red for Strong, purple for Unstable, beige for Old, gray for Protector, aqua for Wise and white for Young. While the kind is not known the chosen color is used. It reads the health from the scoreboard or tab list; if no line there can be read it falls back to the percentage in the vanilla boss bar. When you join mid-fight and only the current health is shown, the highest value seen is taken as the maximum. After the dragon dies the bar stays up at zero for 10 seconds.
 
 **Loot Quality** is your base for your damage placement (300 for 1st,
 250 for 2nd, 200 for 3rd, down to 70), plus 100 for each eye you placed, plus 100 times your damage
@@ -163,28 +162,35 @@ blocks. It starts off, with every value at Minecraft's own.
 
 ## The settings window
 
-The feature list on the left folds. Click a heading (End) or a subheading (Golem) to hide what is under it, and click again to open it. The **+** and **-** buttons on the first heading open or fold everything. Folds are kept while the game is running and are ignored while you search, so a match is never hidden. Color settings are a small swatch; click it to open a picker (saturation and brightness square, hue bar, hex field and Reset) that closes when you click away.
+The window opens on the page you had open last, until the game is closed; after a restart it opens on About. The feature list on the left folds. Click a heading (End) or a subheading (Golem) to hide what is under it, and click again to open it. The **+** and **-** buttons on the first heading open or fold everything. Folds are kept while the game is running and are ignored while you search, so a match is never hidden. Color settings are a small swatch; click it to open a picker (saturation and brightness square, hue bar, hex field and Reset) that closes when you click away.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `/qt` or `/qtutils` | Open the settings: an About page, then pages grouped by End (Golem with its Helper GUIs, Utilities and Stats Tracker, Dragon with its Helper GUIs, Utilities and Stats Tracker, then the Zealot Tracker), General Chat and Render & World, a search box, and under Mod Settings a Theme page for the primary color, secondary color, background opacity and text size. On-screen elements, the golem highlight and the waypoint follow the theme's colors until you give them their own |
-| `/qt gui` | Open the GUI editor: every on-screen element is shown over a dimmed screen. Drag one to move it, scroll over it to resize it (down to 20%), Ctrl and right-click it to put its place and size back. Click the small color square beside an element to change its look: primary color (titles and keys such as `Kills:`) and secondary color (values), text alignment (left, center, right), a background on or off (off at first), and chroma (a moving rainbow instead of the primary color). Reset All also puts the looks back |
+| `/qt gui` | Open the GUI editor: every on-screen element is shown over a dimmed screen. Drag one to move it, scroll over it to resize it (down to 20%), Ctrl and right-click it to put its place and size back. Click the small color square beside an element to change its look: primary color (titles and keys such as `Kills:`) and secondary color (values), text alignment (left, center, right), a background on or off (off at first), and chroma (a moving rainbow instead of the primary color). Reset All also puts the looks back. Hide Tips removes the box of instructions at the top so elements can be placed behind it, and Show Tips brings it back |
 | `/qt help` | List every command |
 | `/qt resetprompts` | Show the tips you chose not to see again |
 | `/qt debug` | Turn debug mode on or off (extra commands and HUD lines) |
 | `/qtchat clear` | Delete the saved chat history of every server |
+| `/qt golemstats set <figure> <value>` | Set a Golem Tracker figure by hand, such as `kills`, `average_time` (seconds) or `crystal_fragment` |
+| `/qt dragonstats` | List your dragon kills of each dragon and every drop tracked: pets, rare drops, each dragon's fragments and armor, pearls and Dragon Essence |
+
+### Debug commands
+
+These only exist after `/qt debug` turns debug mode on, and are left out of `/qt help` until then.
+
+| Command | What it does |
+| --- | --- |
+| `/qt raredroptest <item>` | Show the rare drop notice, with its sound and totem animation, for `tier_boost_core`, `protection_vii`, `pearlescent_dye`, `epic_dragon_pet` or `legendary_dragon_pet`, without a kill |
 | `/qtgolem spots` | List where each of the six golem spots is |
 | `/qtgolem mark <spot>` | Record a golem spot (`left`, `middle_front`, `middle`, `middle_back`, `right_front`, `right_back`) at the nearest placed head, or where you stand |
 | `/qtgolem scan` | List placed heads near you and what the tab list says about the golem |
 | `/qtgolem reset` | Forget the spots you recorded |
-| `/qt golemstats set <figure> <value>` | Set a Golem Tracker figure by hand, such as `kills`, `average_time` (seconds) or `crystal_fragment` |
-| `/qt dragonstats` | List your dragon kills of each dragon and every drop tracked: pets, rare drops, each dragon's fragments and armor, pearls and Dragon Essence |
 | `/qtzealot reset` | Start a new Zealot Tracker session at 0 kills |
-| `/qtzealot eventxp <percent>` | Set the skill XP boost by hand |
-| `/qtzealot record` | Start or stop a recording for bug reports (debug mode) |
-| `/qtzealot debug` | Show what the Zealot Tracker has read so far (debug mode) |
+| `/qtzealot record` | Start or stop a recording for bug reports |
+| `/qtzealot debug` | Show what the Zealot Tracker has read so far |
 
 ## Getting the best count
 

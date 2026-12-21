@@ -56,9 +56,9 @@ exits non-zero on a failure.
 | Script | Covers | Checks |
 | --- | --- | --- |
 | `harness/chat-test.sh` | Chat History log, codec, server keys, sent filter, server-switch carry-over | 53 |
-| `harness/dragon-test.sh` | Dragon eyes, spawns, leaderboard and essence, loot quality, drops for each dragon, loot labels, the tracker's totals, the queued-warp rules for a spawn and an eye, the stuck boss bar rule | 62 |
-| `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint, the rough spawn countdown, health reading from name tags and scoreboard lines | 280 |
-| `harness/tracker-test.sh` | Golem Tracker stats and spawn waits, loot labels, once-per-kill counting, older labels left out, drop rates, `/qt golemstats set`, Warp Cooldown gate, queue and same-island warps, the golem's stage 4 warp confirmation and queued-warp cancel, the warp rule registry | 133 |
+| `harness/dragon-test.sh` | Dragon eyes, spawns, leaderboard and essence, loot quality, drops for each dragon, loot labels, the tracker's totals, the queued-warp rules for a spawn and an eye, the stuck boss bar rule | 67 |
+| `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint, the rough spawn countdown, health reading from name tags and scoreboard lines | 304 |
+| `harness/tracker-test.sh` | Golem Tracker stats and spawn waits, loot labels, once-per-kill counting, older labels left out, drop rates, `/qt golemstats set`, Warp Cooldown gate, queue and same-island warps, the golem's stage 4 warp confirmation and queued-warp cancel, the warp rule registry | 141 |
 | `harness/highlight-test.sh` | Highlight modes, rules, settings, theme-following colors | 48 |
 | `harness/gui-test.sh` | Settings window and GUI editor models: theme, layout, looks, sliders, search, scroll, the [AYOR] tag, sidebar folds | 327 |
 | `harness/hand-test.sh` | Custom Hand math | 39 |

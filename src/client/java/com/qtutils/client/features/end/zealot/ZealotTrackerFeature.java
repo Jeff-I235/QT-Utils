@@ -196,15 +196,17 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Registers {@code /qtzealot reset|debug|record}.
+     * Registers {@code /qtzealot reset|debug|record}, all debug commands, and {@code eventxp}, which is only
+     * the target of the Event XP question's buttons and is not listed anywhere.
      *
      * @param dispatcher the client command dispatcher
      */
     @Override
     public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        LiteralArgumentBuilder<FabricClientCommandSource> reset = ClientCommands.literal("reset");
-        reset.executes(this::executeReset);
         //Debug commands only exist for players who turned on debug mode with /qt debug
+        LiteralArgumentBuilder<FabricClientCommandSource> reset = ClientCommands.literal("reset");
+        reset.requires(source -> DebugMode.isEnabled());
+        reset.executes(this::executeReset);
         LiteralArgumentBuilder<FabricClientCommandSource> debug = ClientCommands.literal("debug");
         debug.requires(source -> DebugMode.isEnabled());
         debug.executes(this::executeDebug);
@@ -410,7 +412,7 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Sets the Event XP Bonus. Run by the event question's buttons, or typed.
+     * Sets the Event XP Bonus. Run by the event question's buttons; it is not in the help list or the docs.
      *
      * @param context the command context, with the percent
      * @return {@code 1}
@@ -533,9 +535,8 @@ public class ZealotTrackerFeature extends Feature {
     @Override
     public Map<String, String> getCommandHelp() {
         Map<String, String> help = new LinkedHashMap<>();
-        help.put("/qtzealot reset", "Start a new Zealot Tracker session at 0 kills");
-        help.put("/qtzealot eventxp <percent>", "Set the Event XP Bonus, 0 when no XP boost is running");
         if (DebugMode.isEnabled()) {
+            help.put("/qtzealot reset", "Start a new Zealot Tracker session at 0 kills");
             help.put("/qtzealot record", "Start or stop a recording for bug reports");
             help.put("/qtzealot debug", "Show what the Zealot Tracker has read so far");
         }

@@ -14,7 +14,8 @@
 		"ItemInHandRendererMixin",
 		"LevelExtractorMixin",
 		"LivingEntityMixin",
-		"MinecraftMixin"
+		"MinecraftMixin",
+		"ScreenEffectRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

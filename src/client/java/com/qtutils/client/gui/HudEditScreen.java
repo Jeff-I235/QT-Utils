@@ -40,6 +40,9 @@ public class HudEditScreen extends Screen {
     private static final int LEFT_BUTTON = 0;
     private static final int RIGHT_BUTTON = 1;
 
+    //Whether the tip box at the top is shown; kept while the game runs so it stays as you left it
+    private static boolean showTips = true;
+
     private final Screen parent;
     private final List<Entry> entries = new ArrayList<>();
 
@@ -144,14 +147,23 @@ public class HudEditScreen extends Screen {
         popupOwner = null;
     }
 
-    private Rect doneButton() {
-        int x = this.width / 2 + BUTTON_GAP / 2;
+    //The three buttons sit in a row in the middle: tips, reset, done
+    private Rect buttonAt(int index) {
+        int total = BUTTON_WIDTH * 3 + BUTTON_GAP * 2;
+        int x = (this.width - total) / 2 + index * (BUTTON_WIDTH + BUTTON_GAP);
         return new Rect(x, this.height - BUTTON_BOTTOM_MARGIN - BUTTON_HEIGHT, BUTTON_WIDTH, BUTTON_HEIGHT);
     }
 
+    private Rect tipsButton() {
+        return buttonAt(0);
+    }
+
     private Rect resetButton() {
-        int x = this.width / 2 - BUTTON_GAP / 2 - BUTTON_WIDTH;
-        return new Rect(x, this.height - BUTTON_BOTTOM_MARGIN - BUTTON_HEIGHT, BUTTON_WIDTH, BUTTON_HEIGHT);
+        return buttonAt(1);
+    }
+
+    private Rect doneButton() {
+        return buttonAt(2);
     }
 
     /**
@@ -182,7 +194,8 @@ public class HudEditScreen extends Screen {
             drawSwatch(graphics, entry, mouseX, mouseY, !popupHovered);
         }
 
-        drawHint(graphics);
+        if (showTips) drawHint(graphics);
+        ui.button(graphics, tipsButton(), showTips ? "Hide Tips" : "Show Tips", tipsButton().contains(mouseX, mouseY), true);
         ui.button(graphics, resetButton(), "Reset All", resetButton().contains(mouseX, mouseY), true);
         ui.button(graphics, doneButton(), "Done", doneButton().contains(mouseX, mouseY), true);
         popup.render(graphics, mouseX, mouseY);
@@ -246,6 +259,10 @@ public class HudEditScreen extends Screen {
             Entry colored = swatchAt(x, y);
             if (colored != null) {
                 openLook(colored);
+                return true;
+            }
+            if (tipsButton().contains(x, y)) {
+                showTips = !showTips;
                 return true;
             }
             if (doneButton().contains(x, y)) {

@@ -19,6 +19,7 @@ import com.qtutils.client.features.end.golem.GolemTrackerFeature;
 import com.qtutils.client.features.end.zealot.ZealotTrackerFeature;
 import com.qtutils.client.features.render.CustomHandFeature;
 import com.qtutils.client.features.render.HudFpsLimiterFeature;
+import com.qtutils.client.features.util.RareDropTest;
 import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.features.warp.WarpCooldownFeature;
 import com.qtutils.client.gui.HudEditScreen;
@@ -155,8 +156,23 @@ public class QTUtilsClient implements ClientModInitializer {
         LiteralArgumentBuilder<FabricClientCommandSource> debug = ClientCommands.literal("debug");
         debug.executes(this::toggleDebug);
 
+        //A debug command: it only exists while debug mode is on
+        RequiredArgumentBuilder<FabricClientCommandSource, String> dropItem =
+                ClientCommands.argument("item", StringArgumentType.word());
+        dropItem.suggests((context, builder) -> {
+            for (String id : RareDropTest.ids()) {
+                if (id.startsWith(builder.getRemainingLowerCase())) builder.suggest(id);
+            }
+            return builder.buildFuture();
+        });
+        dropItem.executes(this::testRareDrop);
+        LiteralArgumentBuilder<FabricClientCommandSource> rareDropTest = ClientCommands.literal("raredroptest");
+        rareDropTest.requires(source -> DebugMode.isEnabled());
+        rareDropTest.then(dropItem);
+
         LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal(name);
         root.executes(this::openConfigScreen);
+        root.then(rareDropTest);
         root.then(help);
         root.then(gui);
         root.then(debug);
@@ -179,12 +195,28 @@ public class QTUtilsClient implements ClientModInitializer {
         QtChat.commandHelp("/qt resetprompts", "Show the tips you chose not to see again");
         QtChat.commandHelp("/qt debug", "Turn debug mode " + (DebugMode.isEnabled() ? "off" : "on")
                 + " (extra commands and HUD lines)");
+        if (DebugMode.isEnabled()) {
+            QtChat.commandHelp("/qt raredroptest <item>", "Show the rare drop notice for an item without a kill");
+        }
         for (Feature feature : FEATURES.getFeatures()) {
             for (Map.Entry<String, String> entry : feature.getCommandHelp().entrySet()) {
                 QtChat.commandHelp(entry.getKey(), entry.getValue());
             }
         }
         return 1;
+    }
+
+    /**
+     * Shows the rare drop notice for an item. Debug mode only.
+     *
+     * @param context the command context, with the item
+     * @return {@code 1} if shown, {@code 0} for an unknown item
+     */
+    private int testRareDrop(CommandContext<FabricClientCommandSource> context) {
+        String item = StringArgumentType.getString(context, "item");
+        if (RareDropTest.show(item)) return 1;
+        QtChat.info("Unknown item. Try one of: " + String.join(", ", RareDropTest.ids()) + ".");
+        return 0;
     }
 
     /**

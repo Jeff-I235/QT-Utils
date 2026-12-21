@@ -159,6 +159,14 @@ public final class BossHealth {
     }
 
     /**
+     * Sets the health to zero, keeping the maximum, when the boss has died. Does nothing if no
+     * health was ever read, so a boss that was never seen does not get a bar.
+     */
+    public void markDead() {
+        if (known) current = 0;
+    }
+
+    /**
      * Forgets everything, for a new fight.
      */
     public void reset() {

@@ -25,6 +25,7 @@ public final class DragonTest {
         tally();
         warpGuard();
         bossBar();
+        colors();
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) System.exit(1);
     }
@@ -260,6 +261,16 @@ public final class DragonTest {
         boolean fresh = false;
         for (int tick = 0; tick < DragonBossBar.MIN_AGE_TICKS - 1; tick++) fresh |= cleared.tick(true, false);
         check(!fresh, "reset forgets what was seen");
+    }
+
+    private static void colors() {
+        check(DragonType.SUPERIOR.rgb() == 0xFFAA00, "Superior is Legendary orange");
+        check(DragonType.STRONG.rgb() == 0xFF5555 && DragonType.UNSTABLE.rgb() == 0xAA00AA, "Strong is red and Unstable purple");
+        check(DragonType.OLD.rgb() == 0xDCC9A0 && DragonType.PROTECTOR.rgb() == 0xAAAAAA, "Old is beige and Protector gray");
+        check(DragonType.WISE.rgb() == 0x55FFFF && DragonType.YOUNG.rgb() == 0xFFFFFF, "Wise is aqua and Young white");
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (DragonType type : DragonType.values()) seen.add(type.rgb());
+        check(seen.size() == DragonType.values().length, "every dragon has its own color");
     }
 
     private static void check(boolean condition, String what) {

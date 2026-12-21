@@ -6,6 +6,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,6 +22,7 @@ import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 
 /**
  * Adds two possible sources of kill information to a recording, so they can be studied before the
@@ -43,6 +46,22 @@ final class ZealotWorldRecorder {
     //Mobs already logged as dying, and the health tag last seen above each living mob
     private final Set<Integer> loggedDeaths = new HashSet<>();
     private final Map<Integer, String> tagAbove = new HashMap<>();
+    //Where and when each living mob was first seen, and how far it has moved since
+    private final Map<Integer, Track> tracks = new HashMap<>();
+
+    /**
+     * What is known of a mob's life as the client saw it.
+     *
+     * @param firstAt   when it was first seen, in milliseconds
+     * @param first     where it was first seen
+     * @param lastX     where it was last seen
+     * @param lastY     where it was last seen
+     * @param lastZ     where it was last seen
+     * @param travelled how far it has moved since it was first seen
+     */
+    private record Track(long firstAt, String first, double lastX, double lastY, double lastZ,
+                         double travelled) {
+    }
 
     /**
      * A health name tag as last seen.
@@ -65,6 +84,7 @@ final class ZealotWorldRecorder {
         tags.clear();
         loggedDeaths.clear();
         tagAbove.clear();
+        tracks.clear();
     }
 
     /**
@@ -102,6 +122,7 @@ final class ZealotWorldRecorder {
             if (!living.isDeadOrDying()) {
                 String tag = tagNear(level, entity);
                 if (tag != null) tagAbove.put(id, tag);
+                follow(entity, now);
                 continue;
             }
             if (!loggedDeaths.add(id)) continue;
@@ -111,9 +132,64 @@ final class ZealotWorldRecorder {
             String tag = tagAbove.getOrDefault(id, "");
             recorder.log(now, "DEATH", singleLine("id=" + id + " type=" + type + " dist=" + range
                     + " at=" + position + " tag=" + tag));
+            recorder.log(now, "DEATHINFO", singleLine("id=" + id + " " + describeBody(living, now)));
         }
         loggedDeaths.retainAll(present);
         tagAbove.keySet().retainAll(present);
+        tracks.keySet().retainAll(present);
+    }
+
+    //Notes where a living mob is, and adds the distance it moved since the last tick
+    private void follow(Entity entity, long now) {
+        Track track = tracks.get(entity.getId());
+        if (track == null) {
+            tracks.put(entity.getId(), new Track(now, position(entity.getX(), entity.getY(), entity.getZ()),
+                    entity.getX(), entity.getY(), entity.getZ(), 0));
+            return;
+        }
+        double dx = entity.getX() - track.lastX();
+        double dy = entity.getY() - track.lastY();
+        double dz = entity.getZ() - track.lastZ();
+        double moved = track.travelled() + Math.sqrt(dx * dx + dy * dy + dz * dz);
+        tracks.put(entity.getId(), new Track(track.firstAt(), track.first(),
+                entity.getX(), entity.getY(), entity.getZ(), moved));
+    }
+
+    /**
+     * Describes a dying mob's body, to find out whether zealots, Voidlings and plain Endermen can be
+     * told apart without their name tags: its size, health, equipment, every entity data value the
+     * server set away from the default (such as the carried block), and how long and how far it was
+     * seen alive.
+     *
+     * @param living the dying mob
+     * @param now    the current time
+     * @return the {@code DEATHINFO} fields
+     */
+    private String describeBody(LivingEntity living, long now) {
+        StringBuilder out = new StringBuilder();
+        out.append(String.format(Locale.ROOT, "w=%.2f h=%.2f scale=%.2f eye=%.2f hp=%.1f maxhp=%.1f speed=%.3f",
+                living.getBbWidth(), living.getBbHeight(), living.getScale(), living.getEyeHeight(),
+                living.getHealth(), living.getMaxHealth(), living.getSpeed()));
+        out.append(" baby=").append(living.isBaby()).append(" invisible=").append(living.isInvisible());
+        out.append(" pose=").append(living.getPose()).append(" age=").append(living.tickCount);
+        Track track = tracks.get(living.getId());
+        if (track != null) {
+            out.append(" seen=").append(now - track.firstAt()).append(" first=").append(track.first());
+            out.append(String.format(Locale.ROOT, " travelled=%.1f", track.travelled()));
+        }
+        StringJoiner equipment = new StringJoiner(",");
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack stack = living.getItemBySlot(slot);
+            if (stack.isEmpty()) continue;
+            equipment.add(slot.getName() + ":" + stack.getItem());
+        }
+        out.append(" equip=[").append(equipment).append("]");
+        StringJoiner data = new StringJoiner(",");
+        for (SynchedEntityData.DataValue<?> value : living.getEntityData().getNonDefaultValues()) {
+            data.add(value.id() + "=" + value.value());
+        }
+        out.append(" data=[").append(data).append("]");
+        return out.toString();
     }
 
     /**

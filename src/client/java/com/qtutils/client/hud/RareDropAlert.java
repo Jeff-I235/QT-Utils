@@ -20,7 +20,9 @@ import net.minecraft.world.item.ItemStack;
 public final class RareDropAlert {
 
     private static final long SHOW_MILLIS = 3_500L;
-    private static final float SCALE = 2.5f;
+    //The largest the text gets; long names shrink to stay within MAX_WIDTH of the screen
+    private static final float SCALE = 4.0f;
+    private static final float MAX_WIDTH = 0.92f;
     //Scrambled characters on each side; the game redraws them as random letters every frame
     private static final String SCRAMBLE = "iiii";
     //The totem's own particles, as many as the game makes when a totem pops
@@ -30,6 +32,7 @@ public final class RareDropAlert {
     private static int rgb;
     private static boolean chroma;
     private static long shownAt = Long.MIN_VALUE;
+    private static boolean slowTotem;
 
     private RareDropAlert() {
     }
@@ -62,9 +65,21 @@ public final class RareDropAlert {
         client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f));
         if (icon != null && client.player != null) {
             //The same two calls the game makes when a totem of undying pops
+            slowTotem = true;
             client.gameRenderer.displayItemActivation(icon);
+            slowTotem = false;
             client.particleEngine.createTrackingEmitter(client.player, ParticleTypes.TOTEM_OF_UNDYING, TOTEM_PARTICLES);
         }
+    }
+
+    /**
+     * Tells the totem animation mixin whether the call it is starting is this notice's. Read by the
+     * mixin that slows it.
+     *
+     * @return whether the animation being started should be slowed
+     */
+    public static boolean isSlowingTotem() {
+        return slowTotem;
     }
 
     /**
@@ -87,7 +102,8 @@ public final class RareDropAlert {
                 .append(part(SCRAMBLE).withStyle(ChatFormatting.OBFUSCATED));
         graphics.pose().pushMatrix();
         graphics.pose().translate(graphics.guiWidth() / 2f, graphics.guiHeight() * 0.32f);
-        graphics.pose().scale(SCALE, SCALE);
+        float scale = Math.min(SCALE, graphics.guiWidth() * MAX_WIDTH / Math.max(1, font.width(text)));
+        graphics.pose().scale(scale, scale);
         graphics.centeredText(font, text, 0, -font.lineHeight / 2, 0xFF000000 | rgb);
         graphics.pose().popMatrix();
     }

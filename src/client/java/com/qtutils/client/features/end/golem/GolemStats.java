@@ -2,24 +2,38 @@ package com.qtutils.client.features.end.golem;
 
 import com.qtutils.client.features.end.boss.FightClock;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
+import java.util.StringJoiner;
 
 /**
- * The totals the Golem Tracker keeps over every golem the player hit. A golem the player did no
+ * The totals the Golem Tracker keeps over the golems the player hit. A golem the player did no
  * damage to counts for nothing, and only a timed fight counts for the time and the damage per
- * second. The spawn wait is kept apart, since it is counted for every golem that reaches stage 5
- * while the player is in the lobby. No game code.
+ * second. The averages are over the last {@link #WINDOW} fights (or spawn waits) only, never over
+ * the kill count, which can be set to a very large number by hand. The spawn wait is kept apart,
+ * since it is counted for every golem that reaches stage 5 while the player is in the lobby. No
+ * game code.
  */
 public final class GolemStats {
 
+    /**
+     * How many of the latest fights, and of the latest spawn waits, the averages are taken over.
+     */
+    public static final int WINDOW = 50;
+    //A save from before the window had only totals; it is brought in as this many fights at most, so new fights soon move it
+    private static final int MIGRATED_FIGHTS = 5;
+    private static final String RECENT_DPS = "recent_dps";
+    private static final String RECENT_MILLIS = "recent_millis";
+    private static final String RECENT_SPAWNS = "recent_spawn_millis";
+
     private long kills;
-    private long timedKills;
-    private long totalMillis;
-    private double dpsSum;
     private double highestDps;
     private long highestDamage;
-    private long spawnCount;
-    private long spawnTotalMillis;
+    private final ArrayDeque<Double> recentDps = new ArrayDeque<>();
+    private final ArrayDeque<Long> recentMillis = new ArrayDeque<>();
+    private final ArrayDeque<Long> recentSpawns = new ArrayDeque<>();
 
     /**
      * Adds one golem kill.
@@ -33,10 +47,9 @@ public final class GolemStats {
         kills++;
         highestDamage = Math.max(highestDamage, damage);
         if (!timed || elapsedMillis <= 0) return;
-        timedKills++;
-        totalMillis += elapsedMillis;
         double dps = FightClock.dps(damage, elapsedMillis);
-        dpsSum += dps;
+        push(recentDps, dps);
+        push(recentMillis, elapsedMillis);
         highestDps = Math.max(highestDps, dps);
     }
 
@@ -48,17 +61,16 @@ public final class GolemStats {
      * @param millis the wait in milliseconds
      */
     public void recordSpawn(long millis) {
-        spawnCount++;
-        spawnTotalMillis += Math.max(0, millis);
+        push(recentSpawns, Math.max(0, millis));
     }
 
     /**
-     * Returns the average wait from stage 4 to stage 5.
+     * Returns the average wait from stage 4 to stage 5 over the last waits.
      *
      * @return the average in milliseconds, 0 if there is none
      */
     public long averageSpawnMillis() {
-        return spawnCount == 0 ? 0 : spawnTotalMillis / spawnCount;
+        return meanWhole(recentSpawns);
     }
 
     /**
@@ -67,18 +79,17 @@ public final class GolemStats {
      * @return {@code true} if one was
      */
     public boolean hasSpawns() {
-        return spawnCount > 0;
+        return !recentSpawns.isEmpty();
     }
 
     /**
-     * Sets the average wait from stage 4 to stage 5. It counts as the average of the waits so far,
-     * at least one.
+     * Sets the average wait from stage 4 to stage 5. It stands in for the last waits, so later waits
+     * move it by their share of the window.
      *
      * @param millis the average in milliseconds
      */
     public void setAverageSpawnMillis(long millis) {
-        spawnCount = Math.max(1, spawnCount);
-        spawnTotalMillis = Math.max(0, millis) * spawnCount;
+        fill(recentSpawns, Math.max(0, millis));
     }
 
     /**
@@ -91,21 +102,24 @@ public final class GolemStats {
     }
 
     /**
-     * Returns the average damage per second over the timed kills the player hit.
+     * Returns the average damage per second over the last timed kills the player hit.
      *
      * @return the average, 0 if there is none
      */
     public double averageDps() {
-        return timedKills == 0 ? 0 : dpsSum / timedKills;
+        if (recentDps.isEmpty()) return 0;
+        double sum = 0;
+        for (double dps : recentDps) sum += dps;
+        return sum / recentDps.size();
     }
 
     /**
-     * Returns the average fight time over the timed kills the player hit.
+     * Returns the average fight time over the last timed kills the player hit.
      *
      * @return the average in milliseconds, 0 if there is none
      */
     public long averageMillis() {
-        return timedKills == 0 ? 0 : totalMillis / timedKills;
+        return meanWhole(recentMillis);
     }
 
     /**
@@ -127,39 +141,33 @@ public final class GolemStats {
     }
 
     /**
-     * Sets the kill count. The averages stay as they are, and from then on count as the average of
-     * that many fights, so later fights move them by their share.
+     * Sets the kill count. Only the count and the drop rates are affected; the averages are over the
+     * last fights and do not depend on it.
      *
      * @param value the kills, 0 or more
      */
     public void setKills(long value) {
         kills = Math.max(0, value);
-        if (timedKills == 0) return;
-        double dps = averageDps();
-        long millis = averageMillis();
-        timedKills = Math.max(1, kills);
-        dpsSum = dps * timedKills;
-        totalMillis = millis * timedKills;
     }
 
     /**
-     * Sets the average damage per second. It counts as the average of the kills so far, at least one.
+     * Sets the average damage per second. It stands in for the last fights, so later fights move it
+     * by their share of the window.
      *
      * @param value the average
      */
     public void setAverageDps(double value) {
-        ensureTimed();
-        dpsSum = Math.max(0, value) * timedKills;
+        fill(recentDps, Math.max(0, value));
     }
 
     /**
-     * Sets the average fight time. It counts as the average of the kills so far, at least one.
+     * Sets the average fight time. It stands in for the last fights, so later fights move it by
+     * their share of the window.
      *
      * @param millis the average in milliseconds
      */
     public void setAverageMillis(long millis) {
-        ensureTimed();
-        totalMillis = Math.max(0, millis) * timedKills;
+        fill(recentMillis, Math.max(0, millis));
     }
 
     /**
@@ -180,9 +188,23 @@ public final class GolemStats {
         highestDamage = Math.max(0, value);
     }
 
-    //An average needs at least one fight behind it
-    private void ensureTimed() {
-        if (timedKills == 0) timedKills = Math.max(1, kills);
+    //Adds a value, dropping the oldest once there are more than the window
+    private static <T> void push(ArrayDeque<T> window, T value) {
+        window.addLast(value);
+        while (window.size() > WINDOW) window.removeFirst();
+    }
+
+    //Replaces the window with the same value all through it
+    private static <T> void fill(ArrayDeque<T> window, T value) {
+        window.clear();
+        for (int i = 0; i < WINDOW; i++) window.addLast(value);
+    }
+
+    private static long meanWhole(ArrayDeque<Long> window) {
+        if (window.isEmpty()) return 0;
+        long sum = 0;
+        for (long value : window) sum += value;
+        return sum / window.size();
     }
 
     /**
@@ -190,13 +212,11 @@ public final class GolemStats {
      */
     public void reset() {
         kills = 0;
-        timedKills = 0;
-        totalMillis = 0;
-        dpsSum = 0;
         highestDps = 0;
         highestDamage = 0;
-        spawnCount = 0;
-        spawnTotalMillis = 0;
+        recentDps.clear();
+        recentMillis.clear();
+        recentSpawns.clear();
     }
 
     /**
@@ -206,29 +226,69 @@ public final class GolemStats {
      */
     public void save(Properties properties) {
         properties.setProperty("kills", String.valueOf(kills));
-        properties.setProperty("timed_kills", String.valueOf(timedKills));
-        properties.setProperty("total_millis", String.valueOf(totalMillis));
-        properties.setProperty("dps_sum", String.valueOf(dpsSum));
         properties.setProperty("highest_dps", String.valueOf(highestDps));
         properties.setProperty("highest_damage", String.valueOf(highestDamage));
-        properties.setProperty("spawn_count", String.valueOf(spawnCount));
-        properties.setProperty("spawn_total_millis", String.valueOf(spawnTotalMillis));
+        properties.setProperty(RECENT_DPS, join(recentDps));
+        properties.setProperty(RECENT_MILLIS, join(recentMillis));
+        properties.setProperty(RECENT_SPAWNS, join(recentSpawns));
     }
 
     /**
-     * Reads the totals from properties; a missing or damaged value is zero.
+     * Reads the totals from properties; a missing or damaged value is zero. A save from before the
+     * averages were over the last fights, which holds only totals, is brought in as a few fights at
+     * its old average.
      *
      * @param properties where to read
      */
     public void load(Properties properties) {
         kills = whole(properties, "kills");
-        timedKills = whole(properties, "timed_kills");
-        totalMillis = whole(properties, "total_millis");
-        dpsSum = decimal(properties, "dps_sum");
         highestDps = decimal(properties, "highest_dps");
         highestDamage = whole(properties, "highest_damage");
-        spawnCount = whole(properties, "spawn_count");
-        spawnTotalMillis = whole(properties, "spawn_total_millis");
+        recentDps.clear();
+        recentMillis.clear();
+        recentSpawns.clear();
+        if (properties.containsKey(RECENT_DPS) || properties.containsKey(RECENT_MILLIS)
+                || properties.containsKey(RECENT_SPAWNS)) {
+            for (double value : decimals(properties.getProperty(RECENT_DPS, ""))) push(recentDps, value);
+            for (double value : decimals(properties.getProperty(RECENT_MILLIS, ""))) push(recentMillis, (long) value);
+            for (double value : decimals(properties.getProperty(RECENT_SPAWNS, ""))) push(recentSpawns, (long) value);
+            return;
+        }
+        long timed = whole(properties, "timed_kills");
+        if (timed > 0) {
+            int count = (int) Math.min(timed, MIGRATED_FIGHTS);
+            double dps = decimal(properties, "dps_sum") / timed;
+            long millis = whole(properties, "total_millis") / timed;
+            for (int i = 0; i < count; i++) {
+                push(recentDps, dps);
+                push(recentMillis, millis);
+            }
+        }
+        long spawns = whole(properties, "spawn_count");
+        if (spawns > 0) {
+            long wait = whole(properties, "spawn_total_millis") / spawns;
+            for (long i = 0; i < Math.min(spawns, MIGRATED_FIGHTS); i++) push(recentSpawns, wait);
+        }
+    }
+
+    private static String join(ArrayDeque<? extends Number> window) {
+        StringJoiner joined = new StringJoiner(",");
+        for (Number value : window) joined.add(String.valueOf(value));
+        return joined.toString();
+    }
+
+    //Reads a comma-separated list; anything that is not a finite number is left out
+    private static List<Double> decimals(String text) {
+        List<Double> values = new ArrayList<>();
+        for (String part : text.split(",")) {
+            try {
+                double value = Double.parseDouble(part.trim());
+                if (Double.isFinite(value) && value >= 0) values.add(value);
+            } catch (NumberFormatException exception) {
+                //Left out
+            }
+        }
+        return values;
     }
 
     private static long whole(Properties properties, String key) {

@@ -6,13 +6,13 @@ import java.util.Locale;
  * The kinds of Ender Dragon, each with its own fragment, armor and extra drops. No game code.
  */
 public enum DragonType {
-    PROTECTOR("Protector", 0x555555),
-    OLD("Old", 0xAAAAAA),
+    PROTECTOR("Protector", 0xAAAAAA),
+    OLD("Old", 0xDCC9A0),
     WISE("Wise", 0x55FFFF),
     UNSTABLE("Unstable", 0xAA00AA),
     YOUNG("Young", 0xFFFFFF),
     STRONG("Strong", 0xFF5555),
-    SUPERIOR("Superior", 0xFFFF55);
+    SUPERIOR("Superior", 0xFFAA00);
 
     private final String display;
     private final int rgb;
@@ -32,7 +32,9 @@ public enum DragonType {
     }
 
     /**
-     * Returns the color the dragon's name is shown in.
+     * Returns the color of the dragon: its name in chat and the tracker, and the health bar or
+     * highlight that match it. Superior is Legendary orange, Strong red, Unstable purple, Old beige,
+     * Protector gray, Wise aqua and Young white.
      *
      * @return the color as RGB
      */

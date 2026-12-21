@@ -29,6 +29,9 @@ import com.qtutils.client.hud.HudWidget;
 import com.qtutils.client.hud.RareDropAlert;
 import com.qtutils.client.hud.RareDropIcons;
 import com.qtutils.client.mixin.BossHealthOverlayAccessor;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -37,13 +40,15 @@ import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,6 +70,8 @@ public final class DragonFeature extends Feature implements WarpRule {
     //How long after a kill the loot labels are read, and how far from the player
     private static final int LOOT_WINDOW_TICKS = 300;
     private static final double LOOT_RADIUS = 30.0;
+    //How long the health bar stays up after a dragon died (10 seconds)
+    private static final int HEALTH_LINGER_TICKS = 200;
     //Gold, the color of a legendary dye
     private static final int DYE_RGB = 0xFFAA00;
 
@@ -73,6 +80,9 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final BooleanSetting showSpawn;
     private final BooleanSetting showHealthBar;
     private final ColorSetting healthBarColor;
+    private final BooleanSetting matchHealthBar;
+    private final BooleanSetting hideVanillaBar;
+    private final BooleanSetting matchHighlight;
     private final BooleanSetting cleanBossBar;
     private final BooleanSetting lootQuality;
     private final BooleanSetting fightStats;
@@ -85,6 +95,8 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final DragonTracker tracker = new DragonTracker();
     private final BossHealth health = new BossHealth();
     private final DragonBossBar barWatch = DragonBossBar.watch();
+    //Stuck bars left out of the drawing, with how each looked when it was hidden. They stay in the game's own list: the server keeps sending them updates, and the game crashes on one for a bar it does not have
+    private final Map<UUID, String> hiddenBars = new HashMap<>();
     private final BossLeaderboardReader deathReader = BossLeaderboardReader.forDragons();
     private final TickCountdown countdown = new TickCountdown(ServerClock.shared());
     private final FightClock fightClock = new FightClock();
@@ -98,6 +110,9 @@ public final class DragonFeature extends Feature implements WarpRule {
     private int lootTicks;
     //Ticks left to keep the health bar after the last sign of a living dragon
     private int healthTicks;
+    //Ticks left to keep the bar up, at zero, after a dragon died, and which dragon it was
+    private int healthLinger;
+    private DragonType lingerType;
     private int healthReads;
 
     /**
@@ -124,7 +139,15 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.showHealthBar = registerSetting(new BooleanSetting("Show Health Bar",
                 "Show the Dragon Health element: a bar read from the scoreboard, or from the boss bar when the scoreboard has no health.", true));
         this.healthBarColor = registerSetting(new ColorSetting("Health Bar Color",
-                "The color of the filled part of the health bar.", GuiTheme.current()::accent));
+                "The color of the filled part of the health bar. Used when Match Health Bar to Dragon is off, or the dragon's kind is not known.",
+                GuiTheme.current()::accent));
+        this.matchHealthBar = registerSetting(new BooleanSetting("Match Health Bar to Dragon",
+                "Color the health bar like the dragon: orange for Superior, red for Strong, purple for Unstable, beige for Old, gray for Protector, aqua for Wise and white for Young.",
+                false));
+        this.hideVanillaBar = registerSetting(new BooleanSetting("Hide Vanilla Boss Bar",
+                "Hide the game's own boss bar at the top of the screen while it shows a dragon. Other boss bars stay.",
+                false));
+        HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, this::withoutDragonBars);
 
         this.utilities = startPart("Utilities",
                 "Loot quality and fight results in chat, a highlight on the dragon, and rare drop notices.");
@@ -142,6 +165,9 @@ public final class DragonFeature extends Feature implements WarpRule {
         registerSetting(new HeadingSetting("Highlight"));
         this.highlight = new HighlightSettings("the dragon", GuiTheme.current()::accent, HighlightMode.OFF);
         for (Setting<?> setting : highlight.all()) registerSetting(setting);
+        this.matchHighlight = registerSetting(new BooleanSetting("Match Highlight to Dragon",
+                "Color the dragon's highlight like the dragon (see Match Health Bar to Dragon for the colors) instead of the Highlight Color. Does not change the end crystal highlight.",
+                false));
         registerSetting(new HeadingSetting("End Crystal Highlight"));
         this.crystalHighlight = new HighlightSettings("Crystal", "the end crystals", GuiTheme.current()::accent,
                 HighlightMode.OFF);
@@ -155,7 +181,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         registerHudWidget(new SpawnCard());
         registerHudWidget(new HealthBarWidget("dragon_health", "Dragon Health", 0.37, 0.07,
                 () -> isPartOn(helperGuis) && showHealthBar.getValue(),
-                this::healthDisplay, healthBarColor::getValue,
+                this::healthDisplay, this::healthBarRgb,
                 new HealthBarWidget.Display("Superior Dragon", 0.47, "4.2M / 9M (47%)")));
         WarpRules.register(this);
     }
@@ -188,7 +214,9 @@ public final class DragonFeature extends Feature implements WarpRule {
         lootTicks = 0;
         health.reset();
         barWatch.reset();
+        hiddenBars.clear();
         healthTicks = 0;
+        healthLinger = 0;
     }
 
     /**
@@ -207,6 +235,7 @@ public final class DragonFeature extends Feature implements WarpRule {
             } else if (event == DragonTracker.Event.SPAWNED) {
                 countdown.cancel();
                 health.reset();
+                healthLinger = 0;
                 fightClock.start(nowMillis(), ServerClock.shared().ticks(), true);
             }
             BossLeaderboardReader.Result died = deathReader.accept(line);
@@ -224,7 +253,10 @@ public final class DragonFeature extends Feature implements WarpRule {
         //Server ticks, so a lagging server does not lower the DPS
         long elapsed = fightClock.elapsed(nowMillis(), ServerClock.shared().ticks(), true);
         pendingReport = new Report(result, type, tracker.yours(), elapsed, timed);
-        health.reset();
+        //The bar stays up at zero for a while, so the kill can be seen
+        health.markDead();
+        healthLinger = health.isKnown() ? HEALTH_LINGER_TICKS : 0;
+        lingerType = type;
         healthTicks = 0;
         fightClock.reset();
         countdown.cancel();
@@ -268,7 +300,47 @@ public final class DragonFeature extends Feature implements WarpRule {
     }
 
     /**
-     * Looks at the dragons and the boss bars once a tick: removes a dragon boss bar that is left
+     * Wraps the game's boss bar drawing so a dragon's bar is left out of it when Hide Vanilla Boss Bar
+     * is on, and so is a stuck one. The bars are taken out of the overlay's own map only while it
+     * draws and put back in the same order right after, so nothing the game or the server sends is
+     * ever missed by it. A bar must never be removed from that map for good, as the server goes on
+     * updating it and the game crashes on an update for a bar it does not have.
+     *
+     * @param vanilla the game's boss bar element
+     * @return the element to draw instead
+     */
+    private HudElement withoutDragonBars(HudElement vanilla) {
+        return (graphics, tickCounter) -> {
+            Minecraft client = Minecraft.getInstance();
+            boolean hideAll = isEnabled() && isPartOn(helperGuis) && hideVanillaBar.getValue();
+            if (client.gui == null || !hideAll && (!isEnabled() || hiddenBars.isEmpty())) {
+                vanilla.extractRenderState(graphics, tickCounter);
+                return;
+            }
+            Map<UUID, LerpingBossEvent> events =
+                    ((BossHealthOverlayAccessor) client.gui.hud.getBossOverlay()).qtutils$getEvents();
+            Map<UUID, LerpingBossEvent> all = new LinkedHashMap<>(events);
+            boolean hidden = false;
+            for (Iterator<Map.Entry<UUID, LerpingBossEvent>> it = events.entrySet().iterator(); it.hasNext(); ) {
+                Map.Entry<UUID, LerpingBossEvent> entry = it.next();
+                String name = ChatFormatting.stripFormatting(entry.getValue().getName().getString());
+                if (!hiddenBars.containsKey(entry.getKey()) && !(hideAll && DragonBossBar.isDragonBar(name))) continue;
+                it.remove();
+                hidden = true;
+            }
+            try {
+                vanilla.extractRenderState(graphics, tickCounter);
+            } finally {
+                if (hidden) {
+                    events.clear();
+                    events.putAll(all);
+                }
+            }
+        };
+    }
+
+    /**
+     * Looks at the dragons and the boss bars once a tick: hides a dragon boss bar that is left
      * over when no dragon is alive, and reads the dragon's health for the health bar. It does not
      * depend on a death being seen, so it also clears a bar that was already stuck on joining.
      *
@@ -285,26 +357,46 @@ public final class DragonFeature extends Feature implements WarpRule {
         }
         BossHealthOverlay overlay = client.gui.hud.getBossOverlay();
         Map<UUID, LerpingBossEvent> events = ((BossHealthOverlayAccessor) overlay).qtutils$getEvents();
-        List<UUID> bars = new ArrayList<>();
+        List<LerpingBossEvent> bars = new ArrayList<>();
         float fill = -1f;
         for (LerpingBossEvent event : events.values()) {
             String name = ChatFormatting.stripFormatting(event.getName().getString());
             if (!DragonBossBar.isDragonBar(name)) continue;
-            bars.add(event.getId());
+            bars.add(event);
             fill = event.getProgress();
         }
+        hiddenBars.keySet().retainAll(events.keySet());
+        if (alive) hiddenBars.clear();
         if (isPartOn(utilities) && cleanBossBar.getValue()) {
+            //A hidden bar the server changes is a live one, so it is shown again
+            for (LerpingBossEvent event : bars) {
+                String before = hiddenBars.get(event.getId());
+                if (before != null && !before.equals(barLook(event))) {
+                    hiddenBars.remove(event.getId());
+                    barWatch.reset();
+                }
+            }
             if (barWatch.tick(!bars.isEmpty(), alive)) {
-                for (UUID id : bars) overlay.update(ClientboundBossEventPacket.createRemovePacket(id));
+                for (LerpingBossEvent event : bars) hiddenBars.putIfAbsent(event.getId(), barLook(event));
             }
         } else {
             barWatch.reset();
+            hiddenBars.clear();
         }
         readHealth(client, alive, fill);
     }
 
+    //A boss bar's name and fill, to tell whether the server has changed it
+    private static String barLook(LerpingBossEvent event) {
+        return event.getName().getString() + "|" + Math.round(event.getProgress() * 1000f);
+    }
+
     //Reads the health twice a second while a dragon is alive: the scoreboard first, the boss bar's fill if the scoreboard has none
     private void readHealth(Minecraft client, boolean alive, float bossBarFill) {
+        if (healthLinger > 0) {
+            if (--healthLinger == 0) health.reset();
+            return;
+        }
         if (alive) healthTicks = 10;
         else if (healthTicks > 0) healthTicks--;
         if (healthTicks <= 0) return;
@@ -316,8 +408,9 @@ public final class DragonFeature extends Feature implements WarpRule {
 
     //What the health bar shows, or nothing while no dragon is alive
     private HealthBarWidget.Display healthDisplay() {
-        if (healthTicks <= 0 || !health.isKnown()) return null;
-        String name = tracker.type() != null ? tracker.type().display() + " Dragon" : "Dragon";
+        if (!health.isKnown() || healthTicks <= 0 && healthLinger <= 0) return null;
+        DragonType shown = shownType();
+        String name = shown != null ? shown.display() + " Dragon" : "Dragon";
         String value = health.valueText() + (DebugMode.isEnabled() ? " [" + health.source() + "]" : "");
         return new HealthBarWidget.Display(name, health.fraction(), value);
     }
@@ -333,10 +426,30 @@ public final class DragonFeature extends Feature implements WarpRule {
         }
     }
 
+    //The dragon's highlight, in the dragon's own color when that is asked for and its kind is known
+    private HighlightStyle dragonHighlight() {
+        HighlightStyle style = highlight.style();
+        DragonType type = tracker.type();
+        if (!matchHighlight.getValue() || type == null) return style;
+        return new HighlightStyle(style.mode(), type.rgb(), style.throughWalls());
+    }
+
+    //The dragon the health bar is about: the one that just died while the bar lingers, else the one alive
+    private DragonType shownType() {
+        return healthLinger > 0 ? lingerType : tracker.type();
+    }
+
+    //The health bar's fill: the dragon's own color when that is asked for and its kind is known
+    private int healthBarRgb() {
+        DragonType type = shownType();
+        if (matchHealthBar.getValue() && type != null) return type.rgb() | 0xFF000000;
+        return healthBarColor.getValue();
+    }
+
     //Any Ender Dragon, which on Hypixel only fly in the Dragon's Nest, and the end crystals on the pillars
     private HighlightStyle highlightFor(Entity entity) {
         if (!isPartOn(utilities)) return null;
-        if (entity instanceof EnderDragon) return highlight.style();
+        if (entity instanceof EnderDragon) return dragonHighlight();
         if (entity instanceof EndCrystal) return crystalHighlight.style();
         return null;
     }

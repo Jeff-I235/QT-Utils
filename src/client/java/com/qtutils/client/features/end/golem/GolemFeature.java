@@ -80,6 +80,8 @@ public class GolemFeature extends Feature implements WarpRule {
     private static final String LOCATION_ID = "golem_location";
     private static final String SPAWN_ID = "golem_spawn";
     private static final String S4_ID = "golem_s4";
+    //How long the health bar stays up after the golem died (10 seconds)
+    private static final int HEALTH_LINGER_TICKS = 200;
 
     //Client ticks between full looks for the head, and checks that a found head is still there
     private static final int RESCAN_TICKS = 10;
@@ -142,6 +144,8 @@ public class GolemFeature extends Feature implements WarpRule {
     private final GolemTracker tracker = new GolemTracker(ServerClock.shared());
     private final BossHealth health = new BossHealth();
     private int healthReads;
+    //Ticks left to keep the bar up, at zero, after the golem died
+    private int healthLinger;
     private final BossLeaderboardReader deathReader = new BossLeaderboardReader();
     private final FightClock fightClock = new FightClock();
     //Times stage 4; started from 0 at the stage change, or when a lobby is joined during stage 4
@@ -322,6 +326,7 @@ public class GolemFeature extends Feature implements WarpRule {
     private void resetLobby(boolean freshList) {
         tracker.onWorldChanged(freshList);
         health.reset();
+        healthLinger = 0;
         lootTicks = 0;
         warpGuard.reset();
         deathReader.reset();
@@ -345,6 +350,8 @@ public class GolemFeature extends Feature implements WarpRule {
         String text = message.getString();
         tracker.onChat(text);
         Alert early = tracker.takeChatAlert();
+        //The tremor message at stage 3 puts the golem at stage 4 a couple of seconds before the tab list does
+        if (early == Alert.STAGE_4) s4Clock.start(nowMillis(), true);
         if (early == Alert.STAGE_5) stage5Reached();
         if (early != Alert.NONE) announce(Minecraft.getInstance(), early);
         for (String line : text.split("\n")) {
@@ -373,7 +380,9 @@ public class GolemFeature extends Feature implements WarpRule {
         lastGolemPos = null;
         fightClock.reset();
         tracker.onDeath();
-        health.reset();
+        //The bar stays up at zero for a while, so the kill can be seen
+        health.markDead();
+        healthLinger = health.isKnown() ? HEALTH_LINGER_TICKS : 0;
         golem = null;
         headPos = null;
     }
@@ -470,6 +479,10 @@ public class GolemFeature extends Feature implements WarpRule {
      * @param client the client
      */
     private void readHealth(Minecraft client) {
+        if (healthLinger > 0) {
+            if (--healthLinger == 0) health.reset();
+            return;
+        }
         if (!tracker.isSpawned() || tracker.isDead()) {
             health.reset();
             return;
@@ -494,7 +507,8 @@ public class GolemFeature extends Feature implements WarpRule {
 
     //What the health bar shows, or nothing while there is no reading
     private HealthBarWidget.Display healthDisplay() {
-        if (!tracker.isSpawned() || tracker.isDead() || !health.isKnown()) return null;
+        boolean live = tracker.isSpawned() && !tracker.isDead();
+        if (!health.isKnown() || !live && healthLinger <= 0) return null;
         String value = health.valueText() + (DebugMode.isEnabled() ? " [" + health.source() + "]" : "");
         return new HealthBarWidget.Display("End Stone Protector", health.fraction(), value);
     }
@@ -575,7 +589,7 @@ public class GolemFeature extends Feature implements WarpRule {
     }
 
     //The item the totem animation shows for a rare drop
-    private static ItemStack iconFor(GolemLootItem item) {
+    public static ItemStack iconFor(GolemLootItem item) {
         return switch (item) {
             case TIER_BOOST_CORE -> RareDropIcons.redDye();
             case PROTECTION_VII -> RareDropIcons.enchantedBook();
@@ -783,21 +797,32 @@ public class GolemFeature extends Feature implements WarpRule {
     }
 
     /**
-     * Registers {@code /qtgolem spots|mark|scan|reset}.
+     * Registers {@code /qtgolem spots|mark|scan|reset}, all of them debug commands.
      *
      * @param dispatcher the client command dispatcher
      */
     @Override
     public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        //All of these are debug commands: they only exist for players who turned on debug mode with /qt debug
         LiteralArgumentBuilder<FabricClientCommandSource> mark = ClientCommands.literal("mark");
         for (GolemSpot spot : GolemSpot.values()) {
             mark.then(ClientCommands.literal(spot.id()).executes(context -> executeMark(spot)));
         }
+        mark.requires(source -> DebugMode.isEnabled());
+        LiteralArgumentBuilder<FabricClientCommandSource> spotsCommand = ClientCommands.literal("spots");
+        spotsCommand.requires(source -> DebugMode.isEnabled());
+        spotsCommand.executes(this::executeSpots);
+        LiteralArgumentBuilder<FabricClientCommandSource> scan = ClientCommands.literal("scan");
+        scan.requires(source -> DebugMode.isEnabled());
+        scan.executes(this::executeScan);
+        LiteralArgumentBuilder<FabricClientCommandSource> reset = ClientCommands.literal("reset");
+        reset.requires(source -> DebugMode.isEnabled());
+        reset.executes(this::executeReset);
         LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal("qtgolem");
-        root.then(ClientCommands.literal("spots").executes(this::executeSpots));
+        root.then(spotsCommand);
         root.then(mark);
-        root.then(ClientCommands.literal("scan").executes(this::executeScan));
-        root.then(ClientCommands.literal("reset").executes(this::executeReset));
+        root.then(scan);
+        root.then(reset);
         dispatcher.register(root);
     }
 
@@ -809,6 +834,7 @@ public class GolemFeature extends Feature implements WarpRule {
     @Override
     public Map<String, String> getCommandHelp() {
         Map<String, String> help = new LinkedHashMap<>();
+        if (!DebugMode.isEnabled()) return help;
         help.put("/qtgolem spots", "List where each of the six golem spots is");
         help.put("/qtgolem mark <spot>", "Record a golem spot at the nearest placed head, or where you stand");
         help.put("/qtgolem scan", "List placed heads near you and what the tab list says");

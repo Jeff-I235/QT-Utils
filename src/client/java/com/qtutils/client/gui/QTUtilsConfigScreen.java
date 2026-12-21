@@ -75,7 +75,8 @@ public class QTUtilsConfigScreen extends Screen {
     private float scale = 1f;
     private TextField searchField;
     private Page selected;
-    private String selectedKey;
+    //The page that was open last, kept while the game runs so the window opens on it again; a restart opens About
+    private static String selectedKey;
     private String searchQuery = "";
     private List<Row> shownRows = List.of();
     private List<FormattedCharSequence> descriptionLines = List.of();

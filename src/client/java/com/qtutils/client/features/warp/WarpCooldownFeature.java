@@ -6,6 +6,7 @@ import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
@@ -23,7 +24,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * same server and always goes; the island is read from the tab list's Area line.
  * Hypixel answers such a command with "Couldn't warp you!" and restarts the wait, so it is not sent
  * at all. With Queue Warp on, the held-back command goes out by itself about 3.2 seconds after the
- * join instead, unless Golem Tools drops it because the golem reached stage 4 or 5 meanwhile. It
+ * join instead, unless Golem Tools drops it because the golem reached stage 4 or 5 meanwhile, or you open a menu (your inventory, a chest or a SkyBlock menu, not the pause menu or the chat) while it waits. It
  * catches every command the game is about to send, so chat macros and keybinds are
  * held back too. It only decides when the game's own command goes out: it adds no packet of its own.
  */
@@ -133,9 +134,16 @@ public final class WarpCooldownFeature extends Feature {
             gate.cancelQueue();
             QtChat.detail("Queued warp cancelled: " + cancelled + ".");
         }
+        //Opening an inventory or any container menu while the warp waits means the player is doing something else
+        if (gate.hasQueued() && client.gui.screen() instanceof AbstractContainerScreen<?>) {
+            gate.cancelQueue();
+            QtChat.detail("Queued warp cancelled: a menu was opened.");
+        }
         String due = gate.takeDue(nowMillis());
         //A queued warp is the player's own command, sent through the same door as a typed one
-        if (due != null && inSkyBlock) ServerChat.sendCommand(due);
+        if (due != null && inSkyBlock) {
+            ServerChat.sendCommand(due);
+        }
     }
 
     //Keeps the island the tab list names, once it comes from this lobby

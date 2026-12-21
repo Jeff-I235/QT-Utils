@@ -347,7 +347,8 @@ public final class GolemTrackerFeature extends Feature {
     private void reportLabel(Entity entity, String text, double distance, String outcome) {
         if (!DebugMode.isEnabled() || text == null || text.isBlank()) return;
         //Health tags and other mobs' names are not loot
-        if (text.contains("\u2764") || text.contains("[Lv") || !reported.add(entity.getId())) return;
+        if (text.contains("\u2764") || text.contains("[Lv") || LabelRules.isDamageNumber(text)
+                || !reported.add(entity.getId())) return;
         QtChat.detail(String.format(Locale.ROOT, "Golem loot label: %s (%d ticks old, %.1f blocks): %s",
                 text, entity.tickCount, distance, outcome));
     }

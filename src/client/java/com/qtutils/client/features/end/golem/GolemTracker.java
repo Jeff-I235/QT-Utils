@@ -28,8 +28,12 @@ public final class GolemTracker {
     public static final int LAG_READS = 200;
     //Reads (ticks) at stage 5 with no spawn countdown and no golem in sight before a rough countdown starts, so a golem that is already up is found first
     public static final int ROUGH_GRACE_READS = 20;
+    //Reads (ticks) after the tremor message during which a stage 3 in the tab list is taken as not updated yet (20 seconds)
+    public static final int S4_LAG_READS = 400;
 
     private static final Pattern PROTECTOR_NAME = Pattern.compile("(?i)end\\s?stone\\s+protector");
+    //Hypixel says this at every step the golem takes; at stage 3 it means stage 4
+    private static final Pattern TREMOR_MESSAGE = Pattern.compile("(?i)tremor\\s+from\\s+beneath\\s+the\\s+earth");
     private static final Pattern SPAWN_MESSAGE = Pattern.compile("(?i)protector\\s+rises\\s+from\\s+(?:below|beneath)");
 
     private final TickCountdown countdown;
@@ -43,6 +47,9 @@ public final class GolemTracker {
     private boolean dead;
     private boolean fromChat;
     private int chatReads;
+    //Whether the tremor message put the golem at stage 4 before the tab list did
+    private boolean s4FromChat;
+    private int s4ChatReads;
     //Whether the countdown was started by joining at stage 5 and not by the spawn message, so it is only a rough guide
     private boolean rough;
     private int roughReads;
@@ -101,6 +108,15 @@ public final class GolemTracker {
             if (reading == GolemStage.SUMMONED || chatReads > LAG_READS) {
                 fromChat = false;
             } else if (reading.index() < GolemStage.SUMMONED.index()) {
+                return Alert.NONE;
+            }
+        }
+        if (s4FromChat) {
+            //The tremor message came first; the tab list shows stage 4 a moment later
+            s4ChatReads++;
+            if (reading.index() >= GolemStage.AWAKENING.index() || s4ChatReads > S4_LAG_READS) {
+                s4FromChat = false;
+            } else {
                 return Alert.NONE;
             }
         }
@@ -219,6 +235,8 @@ public final class GolemTracker {
         dead = false;
         fromChat = false;
         chatReads = 0;
+        s4FromChat = false;
+        s4ChatReads = 0;
         roughReads = 0;
         rough = false;
         chatAlert = Alert.NONE;
@@ -233,9 +251,15 @@ public final class GolemTracker {
      * @return {@code true} if the countdown was started
      */
     public boolean onChat(String text) {
-        if (text == null || !SPAWN_MESSAGE.matcher(text).find()) return false;
+        if (text == null) return false;
+        if (TREMOR_MESSAGE.matcher(text).find()) {
+            onTremor();
+            return false;
+        }
+        if (!SPAWN_MESSAGE.matcher(text).find()) return false;
         countdown.start(SPAWN_TICKS);
         rough = false;
+        s4FromChat = false;
         //The message is the server saying the golem is at stage 5, before the tab list shows it
         if (!dead && stage != GolemStage.SUMMONED) {
             stage = GolemStage.SUMMONED;
@@ -246,6 +270,20 @@ public final class GolemTracker {
             chatAlert = Alert.STAGE_5;
         }
         return true;
+    }
+
+    //The tremor message comes at every stage; only from stage 3 does it mean the golem is awake, and then the
+    //stage is set at once, as the spawn message does for stage 5, because the tab list is a couple of seconds behind
+    private void onTremor() {
+        if (stage != GolemStage.DISTURBED) return;
+        stage = GolemStage.AWAKENING;
+        candidate = null;
+        candidateReads = 0;
+        spawned = false;
+        dead = false;
+        s4FromChat = true;
+        s4ChatReads = 0;
+        chatAlert = Alert.STAGE_4;
     }
 
     /**

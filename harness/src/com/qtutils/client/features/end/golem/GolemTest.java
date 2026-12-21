@@ -4,6 +4,7 @@ import com.qtutils.client.features.end.boss.BossHealth;
 import com.qtutils.client.features.end.boss.BossLeaderboardReader;
 import com.qtutils.client.features.end.boss.BossText;
 import com.qtutils.client.features.end.boss.FightClock;
+import com.qtutils.client.features.end.boss.LabelRules;
 import com.qtutils.client.features.end.golem.GolemTracker.Alert;
 import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.features.util.TickCountdown;
@@ -31,6 +32,8 @@ public final class GolemTest {
         roughCountdown();
         health();
         dpsText();
+        tremor();
+        labels();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -612,6 +615,74 @@ public final class GolemTest {
         check(BossText.dps(1000).equals("1.0k") && BossText.dps(12_345.6).equals("12.3k"), "one decimal always");
         check(BossText.dps(25_000_000).equals("25,000.0k"), "millions stay in thousands");
         check(BossText.dps(999.9).equals("999") && BossText.dps(0).equals("0") && BossText.dps(-5).equals("0") && BossText.dps(Double.NaN).equals("0"), "small and odd values");
+    }
+
+    private static final String TREMOR = "You feel a tremor from beneath the earth!";
+
+    private static void tremor() {
+        int lag = GolemTracker.S4_LAG_READS;
+        //At stage 3 the tremor message means stage 4, before the tab list says so
+        GolemTracker tracker = joinedAt(GolemStage.DISTURBED);
+        check(tracker.stage() == GolemStage.DISTURBED && tracker.takeChatAlert() == Alert.NONE, "at stage 3 with nothing said");
+        check(!tracker.onChat(TREMOR), "the tremor message starts no countdown");
+        check(tracker.stage() == GolemStage.AWAKENING && tracker.takeChatAlert() == Alert.STAGE_4, "stage 4 at once, with its alert");
+        check(tracker.takeChatAlert() == Alert.NONE, "the alert is given once");
+        //The tab list still says stage 3 for a while
+        boolean quiet = true;
+        for (int i = 0; i < 60; i++) quiet &= tracker.onTabRead(GolemStage.DISTURBED) == Alert.NONE;
+        check(quiet && tracker.stage() == GolemStage.AWAKENING, "a lagging tab list does not undo it");
+        quiet = true;
+        for (int i = 0; i < 5; i++) quiet &= tracker.onTabRead(GolemStage.AWAKENING) == Alert.NONE;
+        check(quiet && tracker.stage() == GolemStage.AWAKENING, "the tab list catching up gives no second alert");
+        for (int i = 0; i < lag + 5; i++) tracker.onTabRead(GolemStage.AWAKENING);
+        check(tracker.stage() == GolemStage.AWAKENING, "and stays at stage 4");
+
+        //Skipping straight on to stage 5 still works
+        GolemTracker skip = joinedAt(GolemStage.DISTURBED);
+        skip.onChat(TREMOR);
+        skip.takeChatAlert();
+        skip.onTabRead(GolemStage.SUMMONED);
+        check(skip.onTabRead(GolemStage.SUMMONED) == Alert.STAGE_5 && skip.stage() == GolemStage.SUMMONED, "stage 5 follows from the tab list");
+
+        //The message at other stages does nothing
+        for (GolemStage stage : new GolemStage[] {GolemStage.DORMANT, GolemStage.AGITATED, GolemStage.AWAKENING, GolemStage.SUMMONED}) {
+            GolemTracker other = joinedAt(stage);
+            other.takeChatAlert();
+            other.onChat(TREMOR);
+            check(other.stage() == stage && other.takeChatAlert() == Alert.NONE, "the tremor at " + stage.label() + " changes nothing");
+        }
+        GolemTracker unknown = new GolemTracker(new ServerClock());
+        unknown.onChat(TREMOR);
+        check(unknown.stage() == null && unknown.takeChatAlert() == Alert.NONE, "or when no stage is known");
+
+        //A tab list that never catches up wins after a long time
+        GolemTracker stuck = joinedAt(GolemStage.DISTURBED);
+        stuck.onChat(TREMOR);
+        for (int i = 0; i < lag + 10; i++) stuck.onTabRead(GolemStage.DISTURBED);
+        check(stuck.stage() == GolemStage.DISTURBED, "after a long wait the tab list is believed again");
+
+        //The spawn message after it
+        GolemTracker then = joinedAt(GolemStage.DISTURBED);
+        then.onChat(TREMOR);
+        then.takeChatAlert();
+        check(then.onChat("The ground begins to shake as an End Stone Protector rises from below!") && then.stage() == GolemStage.SUMMONED, "the spawn message still works after it");
+        check(then.takeChatAlert() == Alert.STAGE_5, "with its stage 5 alert");
+        check(!joinedAt(GolemStage.DISTURBED).onChat(null), "no text is fine");
+    }
+
+    private static void labels() {
+        check(LabelRules.isDamageNumber("\u00A7e\u2727\u00A76\u00A730,673\u2727") && LabelRules.isDamageNumber("\u272F24,206\u272F"), "damage numbers with symbols");
+        check(LabelRules.isDamageNumber("9,797") && LabelRules.isDamageNumber("1.5M") && LabelRules.isDamageNumber("  \u00A7c12k "), "plain, short and spaced numbers");
+        check(!LabelRules.isDamageNumber("Enchanted End Stone x21") && !LabelRules.isDamageNumber("Crystal Fragment x2"), "loot is not a damage number");
+        check(!LabelRules.isDamageNumber("BOSS") && !LabelRules.isDamageNumber("") && !LabelRules.isDamageNumber(null), "words, nothing and null");
+        check(!LabelRules.isDamageNumber("\u272F") && !LabelRules.isDamageNumber("Tier Boost Core"), "symbols alone and items");
+
+        BossHealth bar = new BossHealth();
+        bar.markDead();
+        check(!bar.isKnown(), "a boss never seen stays unseen");
+        bar.feed(new BossHealth.Reading(172_000, 5_000_000), "name tag");
+        bar.markDead();
+        check(bar.isKnown() && bar.fraction() == 0 && bar.valueText().equals("0 / 5M (0%)"), "a dead boss shows zero of its maximum");
     }
 
     private static void check(boolean condition, String what) {

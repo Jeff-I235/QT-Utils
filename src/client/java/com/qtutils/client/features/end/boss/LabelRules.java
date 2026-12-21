@@ -19,6 +19,20 @@ public final class LabelRules {
     }
 
     /**
+     * Tells whether a label is only a damage number, such as {@code ✧30,673✧} or {@code 9,797}: digits
+     * with commas or a K, M or B, and symbols around them but no words. A fight makes hundreds of
+     * these around the boss and none of them is loot.
+     *
+     * @param label the label, with or without color codes
+     * @return {@code true} if it is a damage number
+     */
+    public static boolean isDamageNumber(String label) {
+        if (label == null) return false;
+        String plain = label.replaceAll("\u00A7.", "").trim();
+        return plain.matches("[^\\p{L}\\p{N}]*\\d[\\d,.]*[kKmMbB]?[^\\p{L}\\p{N}]*");
+    }
+
+    /**
      * Tells whether a label appeared around or after the kill, from its age. Labels that were
      * lying there before, such as a dragon fight's loot in the same nest, are left out.
      *

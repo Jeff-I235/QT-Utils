@@ -174,7 +174,7 @@ public final class TrackerTest {
         check(GolemStatFields.set(stats, loot, "average_spawn_time", 300) == null && stats.averageSpawnMillis() == 300_000,
                 "set average spawn time in seconds");
         stats.record(1_000_000, 10_000, true);
-        check(Math.abs(stats.averageDps() - (80_000 * 12 + 100_000) / 13.0) < 0.01, "later fights join the set average");
+        check(Math.abs(stats.averageDps() - (80_000 * 49 + 100_000) / 50.0) < 0.01, "later fights join the set average by their share of the window");
         check(GolemStatFields.set(stats, loot, "tier_boost_core", 3) == null && loot.count(GolemLootItem.TIER_BOOST_CORE) == 3, "set a loot count");
         check(GolemStatFields.set(stats, loot, "Tier_Boost_Core_Count", 4) == null && loot.count(GolemLootItem.TIER_BOOST_CORE) == 4, "a _count ending and any case");
         check(GolemStatFields.set(stats, loot, "crystal_fragment_drops", 5) == null && loot.drops(GolemLootItem.CRYSTAL_FRAGMENT) == 5, "set the kills a drop came in");
@@ -190,7 +190,45 @@ public final class TrackerTest {
         GolemStatFields.set(fresh, loot, "kills", 9);
         check(fresh.kills() == 9 && Math.abs(fresh.averageDps() - 5000) < 0.001, "setting kills after an average keeps it");
         fresh.record(100_000, 10_000, true);
-        check(Math.abs(fresh.averageDps() - (5000 * 9 + 10_000) / 10.0) < 0.01, "the average then weighs the kills");
+        check(Math.abs(fresh.averageDps() - (5000 * 49 + 10_000) / 50.0) < 0.01, "the average weighs the window, not the kills");
+        GolemStats huge = new GolemStats();
+        huge.record(1_000_000, 10_000, true);
+        huge.setKills(26_000);
+        huge.record(2_000_000, 10_000, true);
+        check(huge.kills() == 26_001 && Math.abs(huge.averageDps() - 150_000) < 0.001,
+                "a huge kill count does not weigh down the average");
+        GolemStats rolling = new GolemStats();
+        for (int fight = 0; fight < GolemStats.WINDOW; fight++) rolling.record(1_000_000, 10_000, true);
+        for (int fight = 0; fight < GolemStats.WINDOW; fight++) rolling.record(2_000_000, 10_000, true);
+        check(rolling.kills() == 2L * GolemStats.WINDOW && Math.abs(rolling.averageDps() - 200_000) < 0.001,
+                "only the last fights are in the average");
+        check(Math.abs(rolling.highestDps() - 200_000) < 0.001, "the best fight is kept for good");
+        GolemStats waits = new GolemStats();
+        for (int wait = 0; wait < GolemStats.WINDOW; wait++) waits.recordSpawn(600_000);
+        for (int wait = 0; wait < GolemStats.WINDOW; wait++) waits.recordSpawn(300_000);
+        check(waits.averageSpawnMillis() == 300_000, "only the last spawn waits are in the average");
+        Properties kept = new Properties();
+        rolling.save(kept);
+        GolemStats back = new GolemStats();
+        back.load(kept);
+        check(back.kills() == rolling.kills() && Math.abs(back.averageDps() - 200_000) < 0.001 && back.averageMillis() == 10_000,
+                "the last fights survive a save");
+        back.record(4_000_000, 10_000, true);
+        check(Math.abs(back.averageDps() - (200_000 * 49 + 400_000) / 50.0) < 0.01, "the saved window keeps its size");
+        Properties old = new Properties();
+        old.setProperty("kills", "26000");
+        old.setProperty("timed_kills", "26000");
+        old.setProperty("dps_sum", String.valueOf(26_000 * 50_000.0));
+        old.setProperty("total_millis", String.valueOf(26_000L * 20_000L));
+        old.setProperty("spawn_count", "10");
+        old.setProperty("spawn_total_millis", "3000000");
+        GolemStats migrated = new GolemStats();
+        migrated.load(old);
+        check(migrated.kills() == 26_000 && Math.abs(migrated.averageDps() - 50_000) < 0.001
+                && migrated.averageMillis() == 20_000 && migrated.averageSpawnMillis() == 300_000, "an old save keeps its averages");
+        migrated.record(1_000_000, 10_000, true);
+        check(Math.abs(migrated.averageDps() - (50_000 * 5 + 100_000) / 6.0) < 0.01,
+                "an old save's average counts as a few fights, so new fights move it");
         GolemStats noAverages = new GolemStats();
         noAverages.setKills(4);
         check(noAverages.averageDps() == 0 && noAverages.averageMillis() == 0, "setting kills makes up no averages");
