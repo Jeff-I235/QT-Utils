@@ -15,6 +15,7 @@ import com.qtutils.client.features.end.boss.BossLeaderboardReader;
 import com.qtutils.client.features.end.boss.FightClock;
 import com.qtutils.client.features.end.boss.LeaderboardLinks;
 import com.qtutils.client.features.end.boss.LootLabels;
+import com.qtutils.client.features.end.boss.OtherArrows;
 import com.qtutils.client.features.highlight.HighlightMode;
 import com.qtutils.client.features.highlight.HighlightSettings;
 import com.qtutils.client.features.highlight.HighlightStyle;
@@ -102,6 +103,7 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final BooleanSetting cancelOnSpawn;
     private final BooleanSetting cancelOnEyes;
     private final BooleanSetting hideEggBlocks;
+    private final BooleanSetting hideArrows;
     //Ticks left of the window after the spawn message
     private int eggTicks;
     //What the tab list last said about the dragon, read twice a second and on joining
@@ -179,6 +181,8 @@ public final class DragonFeature extends Feature implements WarpRule {
         registerSetting(new HeadingSetting("Performance"));
         this.hideEggBlocks = registerSetting(new BooleanSetting("Hide Egg Explosion",
                 "Hide the flying blocks when the dragon egg explodes.", false));
+        this.hideArrows = registerSetting(new BooleanSetting("Hide Other Players' Arrows",
+                "Hide other players' arrows during the dragon fight.", false));
         registerSetting(new HeadingSetting("Chat"));
         this.lootQuality = registerSetting(new BooleanSetting("Loot Quality",
                 "Print your loot quality in chat when the dragon dies.", false));
@@ -317,6 +321,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         if (eggTicks > 0) eggTicks--;
         if (++tabTicks % TAB_READ_TICKS == 0) refreshTab(client);
         watchDragons(client);
+        if (inFight() && isPartOn(utilities) && hideArrows.getValue()) OtherArrows.logNew(nearby);
         if (lootTicks <= 0 || client.level == null || client.player == null) return;
         lootTicks--;
         if (!isPartOn(utilities) || !rareDropAlert.getValue()) return;
@@ -335,7 +340,7 @@ public final class DragonFeature extends Feature implements WarpRule {
     }
 
     /**
-     * Hides the flying blocks of the exploding egg, from the eighth eye until shortly after the spawn.
+     * Hides other players' arrows during the fight, and the flying blocks of the exploding egg, from the eighth eye until shortly after the spawn.
      * They are block displays around the altar.
      *
      * @param entity the entity about to be drawn
@@ -343,9 +348,15 @@ public final class DragonFeature extends Feature implements WarpRule {
      */
     @Override
     public boolean hidesEntity(Entity entity) {
+        if (isPartOn(utilities) && hideArrows.getValue() && inFight() && OtherArrows.is(entity)) return true;
         return entity instanceof Display.BlockDisplay && isPartOn(utilities)
                 && Math.abs(entity.getX() - EGG_X) <= EGG_RADIUS && Math.abs(entity.getZ() - EGG_Z) <= EGG_RADIUS && hideEggBlocks.getValue()
                 && (countdown.isRunning() || tabReading.spawning() || eggTicks > 0);
+    }
+
+    //From the eighth eye until the dragon dies
+    private boolean inFight() {
+        return countdown.isRunning() || tabReading.spawning() || currentType() != null;
     }
 
     /**

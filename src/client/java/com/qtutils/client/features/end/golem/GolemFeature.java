@@ -15,6 +15,7 @@ import com.qtutils.client.features.end.boss.FightClock;
 import com.qtutils.client.features.end.boss.LeaderboardLinks;
 import com.qtutils.client.features.end.boss.LabelRules;
 import com.qtutils.client.features.end.boss.LootLabels;
+import com.qtutils.client.features.end.boss.OtherArrows;
 import com.qtutils.client.features.end.golem.GolemTracker.Alert;
 import com.qtutils.client.features.highlight.HighlightMode;
 import com.qtutils.client.features.highlight.HighlightSettings;
@@ -123,6 +124,7 @@ public class GolemFeature extends Feature implements WarpRule {
     private final BooleanSetting rareDropAlert;
     private final BooleanSetting muteExplosions;
     private final BooleanSetting hideDamage;
+    private final BooleanSetting hideArrows;
     //Rare drops already shown for this kill
     private final Set<GolemLootItem> raresShown = EnumSet.noneOf(GolemLootItem.class);
     //Ticks left to read the last kill's loot labels, and where they lie
@@ -219,6 +221,8 @@ public class GolemFeature extends Feature implements WarpRule {
         registerSetting(new HeadingSetting("Performance"));
         this.hideDamage = registerSetting(new BooleanSetting("Hide Damage Numbers",
                 "Hide damage numbers from stage 5 until the golem is dead.", false));
+        this.hideArrows = registerSetting(new BooleanSetting("Hide Other Players' Arrows",
+                "Hide other players' arrows from stage 5 until the golem is dead.", false));
         registerSetting(new HeadingSetting("Chat"));
         this.lootWeight = registerSetting(new BooleanSetting("Loot Weight",
                 "Print your loot weight when the golem dies.",
@@ -285,6 +289,17 @@ public class GolemFeature extends Feature implements WarpRule {
     @Override
     public boolean blocksSound(Identifier soundId) {
         return isPartOn(utilities) && muteExplosions.getValue() && soundId.equals(EXPLOSION_SOUND) && inFightWindow();
+    }
+
+    /**
+     * Hides other players' arrows during the golem fight.
+     *
+     * @param entity the entity about to be drawn
+     * @return {@code true} to leave it out
+     */
+    @Override
+    public boolean hidesEntity(Entity entity) {
+        return isPartOn(utilities) && hideArrows.getValue() && inFightWindow() && OtherArrows.is(entity);
     }
 
     /**
@@ -460,6 +475,7 @@ public class GolemFeature extends Feature implements WarpRule {
         }
         if (bannerTicks > 0) bannerTicks--;
         tick++;
+        if (inFightWindow() && isPartOn(utilities) && hideArrows.getValue()) OtherArrows.logNew(nearby);
 
         GolemStage before = tracker.stage();
         Alert reached = tracker.onTabRead(readStage());

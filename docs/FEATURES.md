@@ -85,6 +85,7 @@ join a lobby where the golem is already there.
   At stage 5 it only shows while you are more than 10 blocks away. **Waypoint Color** sets its color.
 - **Mute Explosions:** mutes explosion sounds from stage 5 until the golem is dead.
 - **Hide Damage Numbers:** hides damage numbers from stage 5 until the golem is dead.
+- **Hide Other Players' Arrows:** hides their arrows from stage 5 until the golem is dead.
 - **Confirm Warp at S4**: while the golem is at stage 4, a warp out of the lobby is held
   back once and only goes if you send the same command again within 5 seconds. Warps to other places
   in The End, such as `/warp drag`, go at once.
@@ -156,6 +157,7 @@ Follows the Ender Dragon fights in the Dragon's Nest, with two pages under End, 
   is kept. The eyes and the dragon are read from the tab list as well as chat, so a lobby joined with a
   dragon already up is known too.
 - **Hide Egg Explosion:** hides the flying blocks when the dragon egg explodes.
+- **Hide Other Players' Arrows:** hides their arrows during the dragon fight.
 - **Loot Quality:** prints your loot quality when the dragon dies, with the drops it reaches and your
   chance of each. Hover over it to see how it adds up. Eyes are counted from chat, so eyes placed
   before you joined the lobby are not yours.
