@@ -96,6 +96,19 @@ public class FeatureManager {
         }
     }
 
+    /**
+     * Asks the enabled features whether an entity should not be drawn.
+     *
+     * @param entity the entity about to be drawn
+     * @return {@code true} if one of them hides it
+     */
+    public boolean hidesEntity(Entity entity) {
+        for (Feature feature : features) {
+            if (feature.isEnabled() && feature.hidesEntity(entity)) return true;
+        }
+        return false;
+    }
+
     //Whether an enabled feature wants an entity's floating name left out
     public boolean hidesNameTag(Entity entity) {
         for (Feature feature : features) {

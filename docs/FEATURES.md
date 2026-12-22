@@ -155,6 +155,7 @@ Follows the Ender Dragon fights in the Dragon's Nest, with two pages under End, 
   it waits, or when 5 or more eyes are in. A warp queued when the dragon was already spawning or up
   is kept. The eyes and the dragon are read from the tab list as well as chat, so a lobby joined with a
   dragon already up is known too.
+- **Hide Egg Explosion:** hides the flying blocks when the dragon egg explodes.
 - **Loot Quality:** prints your loot quality when the dragon dies, with the drops it reaches and your
   chance of each. Hover over it to see how it adds up. Eyes are counted from chat, so eyes placed
   before you joined the lobby are not yours.

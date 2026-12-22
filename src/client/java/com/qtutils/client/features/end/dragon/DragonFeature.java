@@ -44,6 +44,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -76,6 +77,8 @@ public final class DragonFeature extends Feature implements WarpRule {
     private static final double LOOT_RADIUS = 30.0;
     //How long the health bar stays up after a dragon died (10 seconds)
     private static final int HEALTH_LINGER_TICKS = 200;
+    //How long after the spawn message the egg's blocks may still be flying (10 seconds)
+    private static final int EGG_LINGER_TICKS = 200;
     //Gold, the color of a legendary dye
     private static final int DYE_RGB = 0xFFAA00;
 
@@ -94,6 +97,9 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final BooleanSetting rareDropAlert;
     private final BooleanSetting cancelOnSpawn;
     private final BooleanSetting cancelOnEyes;
+    private final BooleanSetting hideEggBlocks;
+    //Ticks left of the window after the spawn message
+    private int eggTicks;
     //What the tab list last said about the dragon, read twice a second and on joining
     private DragonTab.Reading tabReading = DragonTab.NONE;
     private int tabTicks;
@@ -166,6 +172,9 @@ public final class DragonFeature extends Feature implements WarpRule {
         registerSetting(new HeadingSetting("Boss Bar"));
         this.cleanBossBar = registerSetting(new BooleanSetting("Remove Stuck Boss Bar",
                 "Hide the dragon boss bar when it is stuck with no dragon alive.", false));
+        registerSetting(new HeadingSetting("Performance"));
+        this.hideEggBlocks = registerSetting(new BooleanSetting("Hide Egg Explosion",
+                "Hide the flying blocks when the dragon egg explodes.", false));
         registerSetting(new HeadingSetting("Chat"));
         this.lootQuality = registerSetting(new BooleanSetting("Loot Quality",
                 "Print your loot quality in chat when the dragon dies.", false));
@@ -232,6 +241,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         tabReading = DragonTab.NONE;
         tabTicks = 0;
         tabQuiet = 0;
+        eggTicks = 0;
     }
 
     /**
@@ -249,6 +259,7 @@ public final class DragonFeature extends Feature implements WarpRule {
                 countdown.start(DragonTracker.SPAWN_TICKS);
             } else if (event == DragonTracker.Event.SPAWNED) {
                 countdown.cancel();
+                eggTicks = EGG_LINGER_TICKS;
                 health.reset();
                 healthLinger = 0;
                 fightClock.start(nowMillis(), ServerClock.shared().ticks(), true);
@@ -299,6 +310,7 @@ public final class DragonFeature extends Feature implements WarpRule {
             resetLobby();
         }
         if (tabQuiet > 0) tabQuiet--;
+        if (eggTicks > 0) eggTicks--;
         if (++tabTicks % TAB_READ_TICKS == 0) refreshTab(client);
         watchDragons(client);
         if (lootTicks <= 0 || client.level == null || client.player == null) return;
@@ -316,6 +328,18 @@ public final class DragonFeature extends Feature implements WarpRule {
                         RareDropAlert.show(drop.item().display(), DYE_RGB, false, RareDropIcons.dye());
                     }
                 });
+    }
+
+    /**
+     * Hides the falling blocks of the exploding egg, from the eighth eye until shortly after the spawn.
+     *
+     * @param entity the entity about to be drawn
+     * @return {@code true} to leave it out
+     */
+    @Override
+    public boolean hidesEntity(Entity entity) {
+        return entity instanceof FallingBlockEntity && isPartOn(utilities) && hideEggBlocks.getValue()
+                && (countdown.isRunning() || tabReading.spawning() || eggTicks > 0);
     }
 
     /**

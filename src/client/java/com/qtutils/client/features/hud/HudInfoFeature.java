@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.util.List;
 import java.util.Locale;
@@ -29,20 +30,21 @@ public final class HudInfoFeature extends Feature {
 
     public HudInfoFeature() {
         super("HUD", "Show your FPS, coordinates, server TPS and server day.", Category.RENDER, false);
-        add("hud_fps", "FPS", "Show your frames per second.", 0.02,
-                () -> String.valueOf(Minecraft.getInstance().getFps()), "120");
-        add("hud_coords", "Coordinates", "Show the block you are standing in.", 0.09,
-                HudInfoFeature::coordinates, "-640, 9, -270");
-        add("hud_tps", "Server TPS", "Show how fast the server is ticking; 20 is full speed.", 0.16,
-                HudInfoFeature::serverTps, "20.0");
-        add("hud_day", "Server Day", "Show how many in-game days old the server is.", 0.23,
-                HudInfoFeature::serverDay, "12");
+        add("hud_fps", "FPS", "Show your frames per second.", 0.02, List.of("FPS"),
+                () -> List.of(String.valueOf(Minecraft.getInstance().getFps())), List.of("120"));
+        add("hud_coords", "Coordinates", "Show the block you are standing in.", 0.09, List.of("X", "Y", "Z"),
+                HudInfoFeature::coordinates, List.of("-640", "9", "-270"));
+        add("hud_tps", "Server TPS", "Show how fast the server is ticking; 20 is full speed.", 0.16, List.of("TPS"),
+                HudInfoFeature::serverTps, List.of("20.0"));
+        add("hud_day", "Server Day", "Show how many in-game days old the server is.", 0.23, List.of("Day"),
+                HudInfoFeature::serverDay, List.of("12"));
     }
 
-    //Registers one readout: its switch and its element
-    private void add(String id, String label, String description, double y, Supplier<String> value, String sample) {
+    //Registers one readout: its switch and its element. Each key is shown with the value at the same place
+    private void add(String id, String label, String description, double y, List<String> keys,
+                     Supplier<List<String>> values, List<String> sample) {
         BooleanSetting shown = registerSetting(new BooleanSetting(label, description, false));
-        registerHudWidget(new Readout(id, label, y, shown, value, sample));
+        registerHudWidget(new Readout(id, label, y, shown, keys, values, sample));
     }
 
     @Override
@@ -53,44 +55,45 @@ public final class HudInfoFeature extends Feature {
         }
     }
 
-    private static String coordinates() {
+    private static List<String> coordinates() {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return null;
         BlockPos pos = client.player.blockPosition();
-        return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
+        return List.of(String.valueOf(pos.getX()), String.valueOf(pos.getY()), String.valueOf(pos.getZ()));
     }
 
-    private static String serverTps() {
+    private static List<String> serverTps() {
         double tps = TpsMeter.shared().tps(System.nanoTime());
-        return tps < 0 ? "..." : String.format(Locale.ROOT, "%.1f", tps);
+        return List.of(tps < 0 ? "..." : String.format(Locale.ROOT, "%.1f", tps));
     }
 
-    private static String serverDay() {
+    private static List<String> serverDay() {
         ClientLevel level = Minecraft.getInstance().level;
-        return level == null ? null : String.format(Locale.ROOT, "%,d", level.getOverworldClockTime() / TICKS_PER_DAY);
+        return level == null ? null : List.of(String.format(Locale.ROOT, "%,d", level.getOverworldClockTime() / TICKS_PER_DAY));
     }
 
-    //One card with a label and a value
+    //One card with a single line of keys and values
     private final class Readout extends HudWidget {
 
-        private final String label;
         private final BooleanSetting shown;
-        private final Supplier<String> value;
-        private final String sample;
+        private final List<String> keys;
+        private final Supplier<List<String>> values;
+        private final List<String> sample;
         private List<Component> lines = List.of();
         private Size size = new Size(0, 0);
 
-        Readout(String id, String label, double y, BooleanSetting shown, Supplier<String> value, String sample) {
+        Readout(String id, String label, double y, BooleanSetting shown, List<String> keys,
+                Supplier<List<String>> values, List<String> sample) {
             super(id, label, 0.85, y);
-            this.label = label;
             this.shown = shown;
-            this.value = value;
+            this.keys = keys;
+            this.values = values;
             this.sample = sample;
         }
 
         @Override
         public boolean isShown() {
-            return isSwitchedOn() && value.get() != null;
+            return isSwitchedOn() && values.get() != null;
         }
 
         @Override
@@ -100,8 +103,14 @@ public final class HudInfoFeature extends Feature {
 
         @Override
         public Size measure(Font font) {
-            String now = value.get();
-            lines = List.of(HudText.keyValue(id(), label, Component.literal(now == null ? sample : now)));
+            List<String> now = values.get();
+            if (now == null) now = sample;
+            MutableComponent line = Component.empty();
+            for (int i = 0; i < keys.size(); i++) {
+                if (i > 0) line.append(" ");
+                line.append(HudText.keyValue(id(), keys.get(i), Component.literal(now.get(i))));
+            }
+            lines = List.of(line);
             size = measureCard(font, lines);
             return size;
         }

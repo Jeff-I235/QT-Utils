@@ -216,7 +216,7 @@ public class GolemFeature extends Feature implements WarpRule {
         registerSetting(new HeadingSetting("Sound"));
         this.muteExplosions = registerSetting(new BooleanSetting("Mute Explosions",
                 "Mute explosion sounds from stage 5 until the golem is dead.", false));
-        registerSetting(new HeadingSetting("Damage"));
+        registerSetting(new HeadingSetting("Performance"));
         this.hideDamage = registerSetting(new BooleanSetting("Hide Damage Numbers",
                 "Hide damage numbers from stage 5 until the golem is dead.", false));
         registerSetting(new HeadingSetting("Chat"));

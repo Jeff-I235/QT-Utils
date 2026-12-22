@@ -354,6 +354,16 @@ public abstract class Feature {
     }
 
     /**
+     * Asks whether an entity should not be drawn at all. It stays in the world as normal.
+     *
+     * @param entity the entity about to be drawn
+     * @return {@code true} to leave it out
+     */
+    public boolean hidesEntity(Entity entity) {
+        return false;
+    }
+
+    /**
      * Asks whether a sound the server sent should not be played. Features still hear the sound
      * through {@link #onSoundEvent}; only the game is kept from playing it.
      *
