@@ -41,10 +41,10 @@ import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
-import net.minecraft.world.entity.item.FallingBlockEntity;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -79,6 +79,10 @@ public final class DragonFeature extends Feature implements WarpRule {
     private static final int HEALTH_LINGER_TICKS = 200;
     //How long after the spawn message the egg's blocks may still be flying (10 seconds)
     private static final int EGG_LINGER_TICKS = 200;
+    //Where the egg stands, and how far from there its blocks start
+    private static final double EGG_X = -671.0;
+    private static final double EGG_Z = -276.0;
+    private static final double EGG_RADIUS = 20.0;
     //Gold, the color of a legendary dye
     private static final int DYE_RGB = 0xFFAA00;
 
@@ -331,14 +335,16 @@ public final class DragonFeature extends Feature implements WarpRule {
     }
 
     /**
-     * Hides the falling blocks of the exploding egg, from the eighth eye until shortly after the spawn.
+     * Hides the flying blocks of the exploding egg, from the eighth eye until shortly after the spawn.
+     * They are block displays around the altar.
      *
      * @param entity the entity about to be drawn
      * @return {@code true} to leave it out
      */
     @Override
     public boolean hidesEntity(Entity entity) {
-        return entity instanceof FallingBlockEntity && isPartOn(utilities) && hideEggBlocks.getValue()
+        return entity instanceof Display.BlockDisplay && isPartOn(utilities)
+                && Math.abs(entity.getX() - EGG_X) <= EGG_RADIUS && Math.abs(entity.getZ() - EGG_Z) <= EGG_RADIUS && hideEggBlocks.getValue()
                 && (countdown.isRunning() || tabReading.spawning() || eggTicks > 0);
     }
 
