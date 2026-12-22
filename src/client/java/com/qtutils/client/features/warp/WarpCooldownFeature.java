@@ -1,5 +1,8 @@
 package com.qtutils.client.features.warp;
 
+import com.qtutils.client.data.TabList;
+import com.qtutils.client.data.Sidebar;
+import com.qtutils.client.data.GameData;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.chat.ServerChat;
 import com.qtutils.client.featuremanager.core.Category;
@@ -7,11 +10,7 @@ import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.scores.DisplaySlot;
-import net.minecraft.world.scores.Objective;
 
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +32,6 @@ public final class WarpCooldownFeature extends Feature {
     private static final long NANOS_PER_MILLI = 1_000_000L;
     //A short gap between lobbies is not leaving SkyBlock; this long without a world is
     private static final int LEFT_TICKS = 200;
-    private static final String AREA_PREFIX = "Area:";
 
     private static WarpCooldownFeature instance;
 
@@ -58,6 +56,8 @@ public final class WarpCooldownFeature extends Feature {
         super("Warp Cooldown",
                 "Hold back a warp Hypixel would refuse right after joining a lobby.",
                 Category.CHAT, false);
+        observeSidebar(this::readSkyBlock);
+        observeTabList(this::readArea);
         this.queueWarp = registerSetting(new BooleanSetting("Queue Warp",
                 "Send a held-back warp by itself once the wait is over.", false));
         //It sends a command without a key press, which is automation
@@ -75,7 +75,7 @@ public final class WarpCooldownFeature extends Feature {
         if (feature == null) return;
         feature.gate.onJoin(nowMillis());
         feature.area = null;
-        feature.staleAreaEntry = areaEntry(Minecraft.getInstance().getConnection());
+        feature.staleAreaEntry = currentAreaEntry();
     }
 
     /**
@@ -122,13 +122,6 @@ public final class WarpCooldownFeature extends Feature {
             return;
         }
         noWorldTicks = 0;
-        Objective sidebar = client.level.getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR);
-        //No sidebar yet means the lobby is still loading, so the last answer stands
-        if (sidebar != null) {
-            Component title = sidebar.getDisplayName();
-            inSkyBlock = title != null && title.getString().toUpperCase(Locale.ROOT).contains("SKYBLOCK");
-        }
-        readArea(client.getConnection());
         String cancelled = gate.hasQueued() ? WarpRules.cancelReason(queuedWatches) : null;
         if (cancelled != null) {
             gate.cancelQueue();
@@ -145,27 +138,36 @@ public final class WarpCooldownFeature extends Feature {
         ServerChat.sendCommand(due);
     }
 
+    //Keeps whether the player is on SkyBlock; no sidebar yet means the lobby is still loading, so the last answer stands
+    private void readSkyBlock(Sidebar sidebar) {
+        if (!inWorld() || !sidebar.present()) return;
+        inSkyBlock = sidebar.title().toUpperCase(Locale.ROOT).contains("SKYBLOCK");
+    }
+
     //Keeps the island the tab list names, once it comes from this lobby
-    private void readArea(ClientPacketListener connection) {
-        PlayerInfo entry = areaEntry(connection);
-        if (entry == null) {
+    private void readArea(TabList tabList) {
+        if (!inWorld()) return;
+        TabList.Line line = tabList.areaLine();
+        if (line == null) {
             area = null;
             return;
         }
-        if (entry == staleAreaEntry) return;
+        if (line.entry() == staleAreaEntry) return;
         staleAreaEntry = null;
-        String text = entry.getTabListDisplayName().getString().trim();
-        area = text.substring(AREA_PREFIX.length()).trim();
+        area = TabList.areaName(line);
     }
 
-    //The tab entry whose text starts with "Area:", or null
-    private static PlayerInfo areaEntry(ClientPacketListener connection) {
-        if (connection == null) return null;
-        for (PlayerInfo entry : connection.getListedOnlinePlayers()) {
-            Component name = entry.getTabListDisplayName();
-            if (name != null && name.getString().trim().startsWith(AREA_PREFIX)) return entry;
-        }
-        return null;
+    private static boolean inWorld() {
+        Minecraft client = Minecraft.getInstance();
+        return client.level != null && client.player != null;
+    }
+
+    //The tab entry that names the area right now, or null
+    private static PlayerInfo currentAreaEntry() {
+        TabList tabList = GameData.shared().tabList();
+        tabList.expire();
+        TabList.Line line = tabList.areaLine();
+        return line == null ? null : line.entry();
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.qtutils.client.features.end.boss;
 
+import java.util.regex.Pattern;
+
 /**
  * What a floating loot label means before any game code reads it: which labels belong to a kill,
  * going by how old they are, and how a chat color is written as a legacy code. No game code.
@@ -14,6 +16,9 @@ public final class LabelRules {
             0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA,
             0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
     private static final String LEGACY_CODES = "0123456789abcdef";
+    //Built once, since damage numbers can be checked every frame
+    private static final Pattern FORMATTING = Pattern.compile("\u00A7.");
+    private static final Pattern DAMAGE = Pattern.compile("[^\\p{L}\\p{N}]*\\d[\\d,.]*[kKmMbB]?[^\\p{L}\\p{N}]*");
 
     private LabelRules() {
     }
@@ -28,8 +33,8 @@ public final class LabelRules {
      */
     public static boolean isDamageNumber(String label) {
         if (label == null) return false;
-        String plain = label.replaceAll("\u00A7.", "").trim();
-        return plain.matches("[^\\p{L}\\p{N}]*\\d[\\d,.]*[kKmMbB]?[^\\p{L}\\p{N}]*");
+        String plain = FORMATTING.matcher(label).replaceAll("").trim();
+        return DAMAGE.matcher(plain).matches();
     }
 
     /**

@@ -1,9 +1,11 @@
 package com.qtutils.client.featuremanager.core;
 
+import com.qtutils.client.data.GameData;
 import com.mojang.brigadier.CommandDispatcher;
 import com.qtutils.client.hud.HudRenderer;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -94,6 +96,14 @@ public class FeatureManager {
         }
     }
 
+    //Whether an enabled feature wants an entity's floating name left out
+    public boolean hidesNameTag(Entity entity) {
+        for (Feature feature : features) {
+            if (feature.isEnabled() && feature.hidesNameTag(entity)) return true;
+        }
+        return false;
+    }
+
     /**
      * Asks the enabled features whether a sound the server sent should not be played.
      *
@@ -132,8 +142,11 @@ public class FeatureManager {
      * @param client the active Minecraft client instance
      */
     public void dispatchClientTick(Minecraft client) {
+        GameData data = GameData.shared();
+        data.newTick();
         for (Feature feature : features) {
             if (feature.isEnabled() || feature.tracksWhileDisabled()) {
+                feature.deliver(data);
                 feature.onClientTick(client);
             }
         }

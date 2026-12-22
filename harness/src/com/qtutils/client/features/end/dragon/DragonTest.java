@@ -218,8 +218,8 @@ public final class DragonTest {
         check(DragonWarpGuard.eyeCancels(threeEyes, fourEyes), "one more eye drops it");
         check(!DragonWarpGuard.eyeCancels(threeEyes, threeEyes), "eyes already there when it was queued stay");
         check(!DragonWarpGuard.eyeCancels(fourEyes, fourEyes), "four eyes and waiting is left alone");
-        check(!DragonWarpGuard.eyeCancels(fiveEyes, fiveEyes), "five eyes are still left alone");
-        check(DragonWarpGuard.eyeCancels(sixEyes, sixEyes), "more than five eyes drop a warp even if they were there");
+        check(DragonWarpGuard.eyeCancels(fiveEyes, fiveEyes), "five eyes drop a warp even if they were there");
+        check(DragonWarpGuard.eyeCancels(sixEyes, sixEyes), "and so do six");
         check(!DragonWarpGuard.eyeCancels(up, up), "a warp queued with the dragon up stays whatever the eyes");
         check(DragonWarpGuard.eyePlaced(fourEyes, fiveEyes) && !DragonWarpGuard.eyePlaced(sixEyes, sixEyes), "an eye placed is told from eyes already in");
         check(!DragonWarpGuard.eyeCancels(fourEyes, quiet), "eyes going back to 0 after a death do not cancel");

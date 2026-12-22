@@ -84,6 +84,7 @@ join a lobby where the golem is already there.
 - **Waypoint:** a beacon beam above the golem through stage 4, so it is easy to find when you arrive.
   At stage 5 it only shows while you are more than 10 blocks away. **Waypoint Color** sets its color.
 - **Mute Explosions:** mutes explosion sounds from stage 5 until the golem is dead.
+- **Hide Damage Numbers:** hides damage numbers from stage 5 until the golem is dead.
 - **Confirm Warp at S4**: while the golem is at stage 4, a warp out of the lobby is held
   back once and only goes if you send the same command again within 5 seconds. Warps to other places
   in The End, such as `/warp drag`, go at once.
@@ -151,7 +152,7 @@ Follows the Ender Dragon fights in the Dragon's Nest, with two pages under End, 
   alive. A bar the server is still updating is shown again.
 - **Warps:** **Cancel Queued Warp on Dragon Spawn** drops a queued warp when the dragon starts to spawn
   (the eighth eye) or spawns. **Cancel Queued Warp on Eye Placed** drops it when an eye is placed while
-  it waits, or when more than 5 eyes are in. A warp queued when the dragon was already spawning or up
+  it waits, or when 5 or more eyes are in. A warp queued when the dragon was already spawning or up
   is kept. The eyes and the dragon are read from the tab list as well as chat, so a lobby joined with a
   dragon already up is known too.
 - **Loot Quality:** prints your loot quality when the dragon dies, with the drops it reaches and your

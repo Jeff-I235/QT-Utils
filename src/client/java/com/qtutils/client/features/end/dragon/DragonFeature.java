@@ -1,5 +1,8 @@
 package com.qtutils.client.features.end.dragon;
 
+import com.qtutils.client.data.TabList;
+import com.qtutils.client.data.Sidebar;
+import com.qtutils.client.data.GameData;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
@@ -17,7 +20,6 @@ import com.qtutils.client.features.highlight.HighlightSettings;
 import com.qtutils.client.features.highlight.HighlightStyle;
 import com.qtutils.client.features.highlight.Highlights;
 import com.qtutils.client.features.util.ServerClock;
-import com.qtutils.client.features.util.SidebarLines;
 import com.qtutils.client.features.util.TickCountdown;
 import com.qtutils.client.features.warp.WarpRule;
 import com.qtutils.client.features.warp.WarpRules;
@@ -95,6 +97,10 @@ public final class DragonFeature extends Feature implements WarpRule {
     //What the tab list last said about the dragon, read twice a second and on joining
     private DragonTab.Reading tabReading = DragonTab.NONE;
     private int tabTicks;
+    //The sidebar, tab list and entities handed over this tick
+    private Sidebar sidebar;
+    private TabList tabList;
+    private Iterable<Entity> nearby;
     //Client ticks after a death in which the tab list is not trusted, as it still shows the dead dragon
     private int tabQuiet;
 
@@ -180,12 +186,15 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.cancelOnSpawn = registerSetting(new BooleanSetting("Cancel Queued Warp on Dragon Spawn",
                 "Cancel a queued warp when the dragon starts to spawn.", false));
         this.cancelOnEyes = registerSetting(new BooleanSetting("Cancel Queued Warp on Eye Placed",
-                "Cancel a queued warp when an eye is placed or more than 5 are in.", false));
+                "Cancel a queued warp when an eye is placed or 5 or more are in.", false));
         registerHudWidget(new SpawnCard());
         registerHudWidget(new HealthBarWidget("dragon_health", "Dragon Health", 0.37, 0.07,
                 () -> isPartOn(helperGuis) && showHealthBar.getValue(),
                 this::healthDisplay, this::healthBarRgb,
                 new HealthBarWidget.Display("Superior Dragon", 0.47, "4.2M / 9M (47%)")));
+        observeSidebar(shown -> sidebar = shown);
+        observeTabList(shown -> tabList = shown);
+        observeEntities(entities -> nearby = entities);
         WarpRules.register(this);
     }
 
@@ -295,7 +304,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         if (lootTicks <= 0 || client.level == null || client.player == null) return;
         lootTicks--;
         if (!isPartOn(utilities) || !rareDropAlert.getValue()) return;
-        LootLabels.forEachNew(client.level, client.player.getX(), client.player.getY(), client.player.getZ(),
+        LootLabels.forEachNew(nearby, client.player.getX(), client.player.getY(), client.player.getZ(),
                 LOOT_RADIUS, LOOT_WINDOW_TICKS - lootTicks, (entity, label) -> {
                     DragonDrops.Drop drop = DragonDrops.parse(label);
                     if (drop == null) return;
@@ -359,7 +368,7 @@ public final class DragonFeature extends Feature implements WarpRule {
     private void watchDragons(Minecraft client) {
         if (client.level == null || client.player == null || !isPartOn(helperGuis) && !isPartOn(utilities)) return;
         boolean alive = false;
-        for (Entity entity : client.level.entitiesForRendering()) {
+        for (Entity entity : nearby) {
             if (entity instanceof EnderDragon dragon && dragon.isAlive() && !dragon.isDeadOrDying()) {
                 alive = true;
                 break;
@@ -411,7 +420,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         else if (healthTicks > 0) healthTicks--;
         if (healthTicks <= 0) return;
         if (++healthReads % 2 != 0) return;
-        BossHealth.Reading reading = BossHealth.fromLines(SidebarLines.read(client), SidebarLines.tab(client));
+        BossHealth.Reading reading = BossHealth.fromLines(sidebar.lines(), tabList.texts());
         if (reading != null) health.feed(reading, "scoreboard");
         else if (bossBarFill >= 0f) health.feedFraction(bossBarFill, "boss bar");
     }
@@ -457,7 +466,7 @@ public final class DragonFeature extends Feature implements WarpRule {
     //Reads the tab list's dragon lines, unless a dragon just died and the list has not caught up
     private void refreshTab(Minecraft client) {
         if (client.level == null) return;
-        tabReading = tabQuiet > 0 ? DragonTab.NONE : DragonTab.read(SidebarLines.tab(client));
+        tabReading = tabQuiet > 0 ? DragonTab.NONE : DragonTab.read(GameData.shared().tabList().texts());
     }
 
     //The health bar's name and fill: the dragon's own color when that is asked for and its kind is known, else 0
@@ -493,7 +502,7 @@ public final class DragonFeature extends Feature implements WarpRule {
             }
             if (cancelOnEyes.getValue() && DragonWarpGuard.eyeCancels(whenQueued, now)) {
                 return DragonWarpGuard.eyePlaced(whenQueued, now) ? "a Summoning Eye was placed"
-                        : "more than " + DragonWarpGuard.SAFE_EYES + " Summoning Eyes are placed";
+                        : DragonWarpGuard.CANCEL_EYES + " or more Summoning Eyes are placed";
             }
             return null;
         };

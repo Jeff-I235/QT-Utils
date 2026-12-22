@@ -1,5 +1,8 @@
 package com.qtutils.client.features.end.zealot;
 
+import net.minecraft.world.entity.Entity;
+import com.qtutils.client.data.TabList;
+import com.qtutils.client.data.Sidebar;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -14,7 +17,6 @@ import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
-import com.qtutils.client.features.util.SidebarLines;
 import com.qtutils.client.features.util.ChatDispatcher;
 import com.qtutils.client.features.util.HiddenChatHook;
 import com.qtutils.client.features.util.ItemReader;
@@ -30,8 +32,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -43,7 +43,6 @@ import net.minecraft.world.item.component.CustomData;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -112,6 +111,10 @@ public class ZealotTrackerFeature extends Feature {
     private final EventXpWatcher eventXp = new EventXpWatcher();
     //True while the Event XP question waits for an answer; /qt eventxp only exists then
     private boolean eventXpAsked;
+    //The sidebar, tab list and entities handed over this tick
+    private Sidebar sidebar;
+    private TabList tabList;
+    private Iterable<Entity> nearby;
     private final CoinStore coinStore = new CoinStore();
     private final SessionStore sessionStore = new SessionStore();
     private final ChatDispatcher chat = new ChatDispatcher();
@@ -154,6 +157,9 @@ public class ZealotTrackerFeature extends Feature {
         super("Zealot Tracker",
                 "Counts your Zealot kills in the End and shows them on screen.",
                 Category.END, false);
+        observeSidebar(shown -> sidebar = shown);
+        observeTabList(shown -> tabList = shown);
+        observeEntities(entities -> nearby = entities);
         //Pet bonuses are not settings: they are read from the Pets menu and the Kill Combo messages
         this.endOnly = registerSetting(new BooleanSetting(
                 "Only in End Areas",
@@ -354,22 +360,22 @@ public class ZealotTrackerFeature extends Feature {
             inAreaSinceMillis = NEVER;
         }
         long now = currentMillis();
-        List<String> sidebar = readSidebarLines(client);
-        updateArea(sidebar, now);
+        List<String> sidebarLines = sidebar.lines();
+        updateArea(sidebarLines, now);
         updateHeld(player, now);
-        updateTabWisdom(client, now);
+        updateTabWisdom(now);
         applyContext(now);
         if (effectiveArea(now) == ZealotKillEngine.Area.DRAGONS_NEST) {
-            NestTagScanner.scan(level, player, engine, now);
+            NestTagScanner.scan(nearby, player, engine, now);
         }
-        readPurse(sidebar, now);
+        readPurse(sidebarLines, now);
         engine.tick(now);
         readBestiary(client, now);
         menus.poll(client, now);
         readArmor(player, now);
         coinStore.tick(coinSources, now);
         sessionStore.tick(engine, now);
-        if (recorder.isRecording()) worldRecorder.capture(level, player, recorder, now);
+        if (recorder.isRecording()) worldRecorder.capture(nearby, level, player, recorder, now);
         promptForMissingValues(now);
         checkEventXp(now);
     }
@@ -833,23 +839,17 @@ public class ZealotTrackerFeature extends Feature {
     /**
      * Reads Combat Wisdom and the Area line from the tab list about once a second.
      *
-     * @param client the client
      * @param now    the current time
      */
-    private void updateTabWisdom(Minecraft client, long now) {
+    private void updateTabWisdom(long now) {
         if (now - lastTabReadMillis < TAB_READ_INTERVAL_MS) return;
         lastTabReadMillis = now;
-        ClientPacketListener connection = client.getConnection();
-        if (connection == null) return;
+        if (!tabList.connected()) return;
 
-        Collection<PlayerInfo> entries = connection.getListedOnlinePlayers();
         boolean wisdomFound = false;
         boolean pityFound = false;
         Boolean saysEnd = null;
-        for (PlayerInfo entry : entries) {
-            Component displayName = entry.getTabListDisplayName();
-            if (displayName == null) continue;
-            String text = plainText(displayName).trim();
+        for (String text : tabList.texts()) {
             //Widget lines have a colon; player names do not, so they are left out of recordings
             boolean widget = text.contains(":");
             if (recorder.isRecording() && widget && recordedTabLines.add(text)) {
@@ -970,17 +970,6 @@ public class ZealotTrackerFeature extends Feature {
         if (!matcher.find()) return -1;
         String digits = matcher.group(1).replace(",", "");
         return Integer.parseInt(digits);
-    }
-
-    /**
-     * Reads the sidebar rows as plain text. Only the team prefix and suffix are used where a team
-     * exists, which keeps filler characters in the entry name out of area names.
-     *
-     * @param client the active Minecraft client instance
-     * @return the sidebar rows, or an empty list
-     */
-    private static List<String> readSidebarLines(Minecraft client) {
-        return SidebarLines.read(client);
     }
 
     /**

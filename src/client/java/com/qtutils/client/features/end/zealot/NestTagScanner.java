@@ -1,7 +1,6 @@
 package com.qtutils.client.features.end.zealot;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
@@ -27,13 +26,13 @@ final class NestTagScanner {
      * Passes every health name tag in view, and every mob in its death animation, to the engine.
      * The server sends a mob's death even beyond the range where its tag still updates.
      *
-     * @param level  the world
+     * @param entities the entities to look through
      * @param player the player
      * @param engine the kill engine
      * @param now    the current time
      */
-    static void scan(ClientLevel level, LocalPlayer player, ZealotKillEngine engine, long now) {
-        for (Entity entity : level.entitiesForRendering()) {
+    static void scan(Iterable<Entity> entities, LocalPlayer player, ZealotKillEngine engine, long now) {
+        for (Entity entity : entities) {
             if (entity instanceof LivingEntity living && !(entity instanceof Player)
                     && !(entity instanceof ArmorStand) && living.isDeadOrDying()) {
                 String type = String.valueOf(EntityType.getKey(entity.getType()));

@@ -1,5 +1,6 @@
 package com.qtutils.client.features.end.dragon;
 
+import net.minecraft.world.entity.Entity;
 import com.mojang.brigadier.CommandDispatcher;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.featuremanager.core.Category;
@@ -18,8 +19,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -54,7 +53,6 @@ public final class DragonTrackerFeature extends Feature {
     private static final double LOOT_RADIUS = 30.0;
     private static final int SAVE_DELAY_TICKS = 100;
     private static final int DROP_RATE_COLOR = 0x555555;
-    private static final String AREA_PREFIX = "Area:";
     private static final String AREA_THE_END = "The End";
 
     private final DragonTally tally = new DragonTally();
@@ -70,6 +68,8 @@ public final class DragonTrackerFeature extends Feature {
     private BossLeaderboardReader.Result pendingKill;
     private int windowTicks;
     private boolean inTheEnd;
+    //The entities handed over this tick
+    private Iterable<Entity> nearby;
     private boolean dirty;
     private int dirtyTicks;
 
@@ -80,6 +80,8 @@ public final class DragonTrackerFeature extends Feature {
         super("Dragon Tracker",
                 "Tracks your dragon kills and drops.",
                 Category.END, false);
+        observeTabList(tab -> inTheEnd = AREA_THE_END.equals(tab.area()));
+        observeEntities(entities -> nearby = entities);
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",
                 "Show the element only while you are in The End.", false));
         registerSetting(new HeadingSetting("Stats"));
@@ -158,7 +160,6 @@ public final class DragonTrackerFeature extends Feature {
     @Override
     public void onClientTick(Minecraft client) {
         if (dirty && ++dirtyTicks >= SAVE_DELAY_TICKS) save();
-        inTheEnd = readInTheEnd(client);
         BossLeaderboardReader.Result kill = pendingKill;
         if (kill != null) {
             pendingKill = null;
@@ -170,7 +171,7 @@ public final class DragonTrackerFeature extends Feature {
             windowTicks = 0;
             return;
         }
-        LootLabels.forEachNew(client.level, client.player.getX(), client.player.getY(), client.player.getZ(),
+        LootLabels.forEachNew(nearby, client.player.getX(), client.player.getY(), client.player.getZ(),
                 LOOT_RADIUS, LOOT_WINDOW_TICKS - windowTicks, (entity, label) -> {
                     DragonDrops.Drop drop = DragonDrops.parse(label);
                     if (drop == null || !counted.add(drop.item().key())) return;
@@ -186,19 +187,6 @@ public final class DragonTrackerFeature extends Feature {
         counted.clear();
         windowTicks = LOOT_WINDOW_TICKS;
         markDirty();
-    }
-
-    //Tells whether the tab list's Area line says The End
-    private static boolean readInTheEnd(Minecraft client) {
-        ClientPacketListener connection = client.getConnection();
-        if (connection == null) return false;
-        for (PlayerInfo entry : connection.getListedOnlinePlayers()) {
-            Component name = entry.getTabListDisplayName();
-            if (name == null) continue;
-            String text = name.getString().trim();
-            if (text.startsWith(AREA_PREFIX)) return text.substring(AREA_PREFIX.length()).trim().equals(AREA_THE_END);
-        }
-        return false;
     }
 
     private void markDirty() {

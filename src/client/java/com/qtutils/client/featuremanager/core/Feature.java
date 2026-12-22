@@ -1,11 +1,16 @@
 package com.qtutils.client.featuremanager.core;
 
+import com.qtutils.client.data.TabListObserver;
+import com.qtutils.client.data.SidebarObserver;
+import com.qtutils.client.data.GameData;
+import com.qtutils.client.data.EntityObserver;
 import com.mojang.brigadier.CommandDispatcher;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -25,6 +30,9 @@ import java.util.Map;
  */
 public abstract class Feature {
 
+    private final List<TabListObserver> tabListObservers = new ArrayList<>();
+    private final List<SidebarObserver> sidebarObservers = new ArrayList<>();
+    private final List<EntityObserver> entityObservers = new ArrayList<>();
     private final String name;
     private final String description;
     private final Category category;
@@ -289,6 +297,28 @@ public abstract class Feature {
      */
     protected void onDisable() {}
 
+    //Subscribes to the tab list; it is handed over each tick this feature ticks, before onClientTick
+    protected final void observeTabList(TabListObserver observer) {
+        tabListObservers.add(observer);
+    }
+
+    //Subscribes to the sidebar, handed over like the tab list
+    protected final void observeSidebar(SidebarObserver observer) {
+        sidebarObservers.add(observer);
+    }
+
+    //Subscribes to the entities, handed over like the tab list
+    protected final void observeEntities(EntityObserver observer) {
+        entityObservers.add(observer);
+    }
+
+    //Hands this tick's game data to the subscribers
+    void deliver(GameData data) {
+        for (SidebarObserver observer : sidebarObservers) observer.onSidebar(data.sidebar());
+        for (TabListObserver observer : tabListObservers) observer.onTabList(data.tabList());
+        for (EntityObserver observer : entityObservers) observer.onEntities(data.entities());
+    }
+
     /**
      * Observer hook invoked for incoming non-overlay game chat messages when this feature is enabled.
      *
@@ -317,6 +347,11 @@ public abstract class Feature {
      * @param pitch   the sound pitch
      */
     public void onSoundEvent(Identifier soundId, double x, double y, double z, float volume, float pitch) {}
+
+    //Whether an entity's floating name is left out when it is drawn
+    public boolean hidesNameTag(Entity entity) {
+        return false;
+    }
 
     /**
      * Asks whether a sound the server sent should not be played. Features still hear the sound

@@ -2,16 +2,16 @@ package com.qtutils.client.features.end.dragon;
 
 /**
  * The dragon's two rules for a queued warp: drop it if the dragon started to spawn while it waited,
- * and drop it if a Summoning Eye was placed while it waited or more than 5 eyes are in. A warp
+ * and drop it if a Summoning Eye was placed while it waited or 5 or more eyes are in. A warp
  * queued when the dragon was already spawning or up was meant and stays. No game code.
  */
 public final class DragonWarpGuard {
 
     /**
-     * Eyes that may be in the altar without a queued warp being dropped for it. Many players put in
-     * four and wait for others, so only more than this many drop a warp.
+     * How many eyes in the altar drop a queued warp. Many players put in four and wait for others,
+     * so four or fewer leave it alone.
      */
-    public static final int SAFE_EYES = 5;
+    public static final int CANCEL_EYES = 5;
 
     /**
      * What the lobby's dragon looked like at one moment.
@@ -37,14 +37,14 @@ public final class DragonWarpGuard {
 
     /**
      * Tells whether a queued warp should be dropped because an eye was placed while it waited, or
-     * because more than {@link #SAFE_EYES} eyes are in.
+     * because {@link #CANCEL_EYES} or more eyes are in.
      *
      * @param whenQueued the state when the warp was queued
      * @param now        the state now
      * @return {@code true} to drop it
      */
     public static boolean eyeCancels(State whenQueued, State now) {
-        return eyePlaced(whenQueued, now) || !whenQueued.active() && now.eyes() >= SAFE_EYES;
+        return eyePlaced(whenQueued, now) || !whenQueued.active() && now.eyes() >= CANCEL_EYES;
     }
 
     /**

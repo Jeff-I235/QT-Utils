@@ -24,9 +24,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
@@ -80,7 +77,6 @@ public final class GolemTrackerFeature extends Feature {
     private static final long HANDOFF_MAX_AGE_MS = 5_000L;
     //The color of the drop rate after a loot count: Minecraft's dark gray
     private static final int DROP_RATE_COLOR = 0x555555;
-    private static final String AREA_PREFIX = "Area:";
     private static final String AREA_THE_END = "The End";
 
     /**
@@ -110,6 +106,8 @@ public final class GolemTrackerFeature extends Feature {
     private int crystalTicks;
     //Whether the tab list's Area line said The End at the last tick
     private boolean inTheEnd;
+    //The entities handed over this tick
+    private Iterable<Entity> nearby;
 
     //A leaderboard read this tick, counted on the next tick once Golem Tools has reported the fight
     private BossLeaderboardReader.Result pendingKill;
@@ -128,6 +126,8 @@ public final class GolemTrackerFeature extends Feature {
         super("Golem Tracker",
                 "Tracks your golem kills, DPS, times and loot.",
                 Category.END, false);
+        observeTabList(tab -> inTheEnd = AREA_THE_END.equals(tab.area()));
+        observeEntities(entities -> nearby = entities);
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",
                 "Show the element only while you are in The End.", false));
         registerSetting(new HeadingSetting("Stats"));
@@ -249,7 +249,6 @@ public final class GolemTrackerFeature extends Feature {
     @Override
     public void onClientTick(Minecraft client) {
         if (dirty && ++dirtyTicks >= SAVE_DELAY_TICKS) save();
-        inTheEnd = readInTheEnd(client);
         BossLeaderboardReader.Result kill = pendingKill;
         if (kill != null) {
             pendingKill = null;
@@ -271,7 +270,7 @@ public final class GolemTrackerFeature extends Feature {
             lootY = client.player.getY();
             lootZ = client.player.getZ();
         }
-        scanLabels(client.level);
+        scanLabels();
     }
 
     //Starts looking for the Crystal Fragments of an end crystal the player just broke
@@ -289,7 +288,7 @@ public final class GolemTrackerFeature extends Feature {
             return;
         }
         int ticksSinceBreak = CRYSTAL_WINDOW_TICKS - crystalTicks;
-        LootLabels.forEachNew(client.level, client.player.getX(), client.player.getY(), client.player.getZ(),
+        LootLabels.forEachNew(nearby, client.player.getX(), client.player.getY(), client.player.getZ(),
                 CRYSTAL_RADIUS, ticksSinceBreak, (entity, label) -> {
                     if (countedLabels.contains(entity.getId())) return;
                     GolemLootParser.Drop drop = GolemLootParser.parse(label);
@@ -311,23 +310,10 @@ public final class GolemTrackerFeature extends Feature {
                 });
     }
 
-    //Tells whether the tab list's Area line says The End
-    private static boolean readInTheEnd(Minecraft client) {
-        ClientPacketListener connection = client.getConnection();
-        if (connection == null) return false;
-        for (PlayerInfo entry : connection.getListedOnlinePlayers()) {
-            Component name = entry.getTabListDisplayName();
-            if (name == null) continue;
-            String text = name.getString().trim();
-            if (text.startsWith(AREA_PREFIX)) return text.substring(AREA_PREFIX.length()).trim().equals(AREA_THE_END);
-        }
-        return false;
-    }
-
     //Reads every named entity near the loot that appeared around the kill; each kind of drop counts once per kill
-    private void scanLabels(ClientLevel level) {
+    private void scanLabels() {
         int ticksSinceKill = LOOT_WINDOW_TICKS - windowTicks;
-        for (Entity entity : level.entitiesForRendering()) {
+        for (Entity entity : nearby) {
             if (entity instanceof Player) continue;
             Component name = entity.getCustomName();
             if (name == null) continue;

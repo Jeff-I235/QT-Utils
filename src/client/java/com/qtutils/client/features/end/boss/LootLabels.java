@@ -1,6 +1,5 @@
 package com.qtutils.client.features.end.boss;
 
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
@@ -22,7 +21,7 @@ public final class LootLabels {
      * Passes on each named entity near a place that appeared around or after a kill, with its
      * name written in legacy color codes.
      *
-     * @param level          the world
+     * @param entities       the entities to look through
      * @param x              the place's x
      * @param y              the place's y
      * @param z              the place's z
@@ -30,9 +29,9 @@ public final class LootLabels {
      * @param ticksSinceKill how many ticks ago the kill was
      * @param action         gets each entity and its label
      */
-    public static void forEachNew(ClientLevel level, double x, double y, double z, double radius,
+    public static void forEachNew(Iterable<Entity> entities, double x, double y, double z, double radius,
                                   int ticksSinceKill, BiConsumer<Entity, String> action) {
-        for (Entity entity : level.entitiesForRendering()) {
+        for (Entity entity : entities) {
             if (entity instanceof Player) continue;
             Component name = entity.getCustomName();
             if (name == null || entity.distanceToSqr(x, y, z) > radius * radius) continue;

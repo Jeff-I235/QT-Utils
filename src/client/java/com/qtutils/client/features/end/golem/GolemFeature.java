@@ -1,5 +1,6 @@
 package com.qtutils.client.features.end.golem;
 
+import com.qtutils.client.data.TabList;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Category;
@@ -12,6 +13,7 @@ import com.qtutils.client.features.end.boss.BossHealth;
 import com.qtutils.client.features.end.boss.BossLeaderboardReader;
 import com.qtutils.client.features.end.boss.FightClock;
 import com.qtutils.client.features.end.boss.LeaderboardLinks;
+import com.qtutils.client.features.end.boss.LabelRules;
 import com.qtutils.client.features.end.boss.LootLabels;
 import com.qtutils.client.features.end.golem.GolemTracker.Alert;
 import com.qtutils.client.features.highlight.HighlightMode;
@@ -36,7 +38,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.BlockPos;
@@ -48,6 +49,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.phys.AABB;
@@ -120,6 +122,7 @@ public class GolemFeature extends Feature implements WarpRule {
     private final BooleanSetting cancelQueuedWarp;
     private final BooleanSetting rareDropAlert;
     private final BooleanSetting muteExplosions;
+    private final BooleanSetting hideDamage;
     //Rare drops already shown for this kill
     private final Set<GolemLootItem> raresShown = EnumSet.noneOf(GolemLootItem.class);
     //Ticks left to read the last kill's loot labels, and where they lie
@@ -159,8 +162,11 @@ public class GolemFeature extends Feature implements WarpRule {
     //The stage 4 line, printed on the next tick so it comes after the message that ended it
     private Component pendingS4Line;
     private int tick;
-    //The client tick explosions stay muted until after the golem died
-    private int muteUntilTick;
+    //The tab list and entities handed over this tick
+    private TabList tabList;
+    private Iterable<Entity> nearby;
+    //The client tick the fight window stays open until after the golem died
+    private int lingerUntilTick;
     private Alert banner = Alert.NONE;
     private int bannerTicks;
     private String protectorLine = "";
@@ -210,6 +216,9 @@ public class GolemFeature extends Feature implements WarpRule {
         registerSetting(new HeadingSetting("Sound"));
         this.muteExplosions = registerSetting(new BooleanSetting("Mute Explosions",
                 "Mute explosion sounds from stage 5 until the golem is dead.", false));
+        registerSetting(new HeadingSetting("Damage"));
+        this.hideDamage = registerSetting(new BooleanSetting("Hide Damage Numbers",
+                "Hide damage numbers from stage 5 until the golem is dead.", false));
         registerSetting(new HeadingSetting("Chat"));
         this.lootWeight = registerSetting(new BooleanSetting("Loot Weight",
                 "Print your loot weight when the golem dies.",
@@ -235,6 +244,8 @@ public class GolemFeature extends Feature implements WarpRule {
                 "At stage 4, a warp out of the lobby must be sent twice.", false));
         this.cancelQueuedWarp = registerSetting(new BooleanSetting("Cancel Queued Warp at S4/S5",
                 "Cancel a queued warp when the golem reaches stage 4 or 5.", false));
+        observeTabList(tab -> tabList = tab);
+        observeEntities(entities -> nearby = entities);
         WorldGizmos.register(this::drawWaypoint);
         registerHudWidget(new StageCard());
         registerHudWidget(new LocationCard());
@@ -273,9 +284,25 @@ public class GolemFeature extends Feature implements WarpRule {
      */
     @Override
     public boolean blocksSound(Identifier soundId) {
-        return isPartOn(utilities) && muteExplosions.getValue() && soundId.equals(EXPLOSION_SOUND)
-                && ExplosionMute.active(tracker.stage(), tracker.isSpawned(), tracker.isDead(),
-                fightClock.isRunning(), tick, muteUntilTick);
+        return isPartOn(utilities) && muteExplosions.getValue() && soundId.equals(EXPLOSION_SOUND) && inFightWindow();
+    }
+
+    /**
+     * Hides damage numbers from stage 5 until 2 seconds after the golem dies.
+     *
+     * @param entity the entity whose floating name is about to be drawn
+     * @return {@code true} to leave the name out
+     */
+    @Override
+    public boolean hidesNameTag(Entity entity) {
+        if (!isPartOn(utilities) || !hideDamage.getValue() || !(entity instanceof ArmorStand)) return false;
+        Component name = entity.getCustomName();
+        return name != null && inFightWindow() && LabelRules.isDamageNumber(name.getString());
+    }
+
+    private boolean inFightWindow() {
+        return GolemFightWindow.active(tracker.stage(), tracker.isSpawned(), tracker.isDead(),
+                fightClock.isRunning(), tick, lingerUntilTick);
     }
 
     /**
@@ -343,7 +370,7 @@ public class GolemFeature extends Feature implements WarpRule {
         deathReader.reset();
         fightClock.reset();
         s4Clock.reset();
-        muteUntilTick = 0;
+        lingerUntilTick = 0;
         bannerTicks = 0;
         headPos = null;
         golem = null;
@@ -393,7 +420,7 @@ public class GolemFeature extends Feature implements WarpRule {
                 place == null ? Double.NaN : place.z, System.currentTimeMillis()));
         lastGolemPos = null;
         fightClock.reset();
-        muteUntilTick = tick + ExplosionMute.LINGER_TICKS;
+        lingerUntilTick = tick + GolemFightWindow.LINGER_TICKS;
         tracker.onDeath();
         //The bar stays up at zero for a while, so the kill can be seen
         health.markDead();
@@ -435,7 +462,7 @@ public class GolemFeature extends Feature implements WarpRule {
         tick++;
 
         GolemStage before = tracker.stage();
-        Alert reached = tracker.onTabRead(readStage(client));
+        Alert reached = tracker.onTabRead(readStage());
         //A lobby joined during stage 4 times from the join; one joined at stage 5 waited 0
         if (reached == Alert.STAGE_4) s4Clock.start(nowMillis(), before != null);
         if (reached == Alert.STAGE_5) stage5Reached();
@@ -467,7 +494,7 @@ public class GolemFeature extends Feature implements WarpRule {
                 || (stage == null && !protectorLine.isEmpty());
         if (!wanted) return;
         Entity tag = null;
-        for (Entity entity : client.level.entitiesForRendering()) {
+        for (Entity entity : nearby) {
             if (entity instanceof IronGolem) {
                 golem = entity;
                 break;
@@ -508,7 +535,7 @@ public class GolemFeature extends Feature implements WarpRule {
         if (++healthReads % 2 != 0) return;
         double best = Double.MAX_VALUE;
         BossHealth.Reading nearest = null;
-        for (Entity entity : client.level.entitiesForRendering()) {
+        for (Entity entity : nearby) {
             Component name = entity.getCustomName();
             if (name == null) continue;
             String text = name.getString();
@@ -609,7 +636,7 @@ public class GolemFeature extends Feature implements WarpRule {
         lootTicks--;
         if (!isPartOn(utilities) || !rareDropAlert.getValue()) return;
         Vec3 place = lootPlace != null ? lootPlace : client.player.position();
-        LootLabels.forEachNew(client.level, place.x, place.y, place.z, LOOT_RADIUS, LOOT_WINDOW_TICKS - lootTicks,
+        LootLabels.forEachNew(nearby, place.x, place.y, place.z, LOOT_RADIUS, LOOT_WINDOW_TICKS - lootTicks,
                 (entity, label) -> {
                     GolemLootParser.Drop drop = GolemLootParser.parse(label);
                     if (drop == null || !drop.item().isRare() || !raresShown.add(drop.item())) return;
@@ -728,18 +755,12 @@ public class GolemFeature extends Feature implements WarpRule {
     /**
      * Reads the stage from the tab list.
      *
-     * @param client the client
      * @return the stage, or {@code null} if the tab list has no golem line
      */
-    private GolemStage readStage(Minecraft client) {
-        ClientPacketListener connection = client.getConnection();
-        if (connection == null) return null;
+    private GolemStage readStage() {
         GolemStage found = null;
         String line = "";
-        for (PlayerInfo entry : connection.getListedOnlinePlayers()) {
-            Component name = entry.getTabListDisplayName();
-            if (name == null) continue;
-            String text = name.getString().trim();
+        for (String text : tabList.texts()) {
             if (!text.toLowerCase(Locale.ROOT).startsWith("protector")) continue;
             line = text;
             found = GolemStage.fromTabLine(text);
