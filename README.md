@@ -66,3 +66,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 ## License
 
 [MIT](LICENSE)
+
+QT Utils was made with the help of Claude AI, and as such will remain free and open source.
+That being said, we take no responsibility for any actions that happen as a consequence of using it. 
+Bug reports and suggestions can be forwarded to `jeffqt` on discord. 
