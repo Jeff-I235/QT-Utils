@@ -56,8 +56,8 @@ exits non-zero on a failure.
 | Script | Covers | Checks |
 | --- | --- | --- |
 | `harness/chat-test.sh` | Chat History log, codec, server keys, sent filter, server-switch carry-over | 53 |
-| `harness/dragon-test.sh` | Dragon eyes, spawns, leaderboard and essence, loot quality, drops for each dragon, loot labels, the tracker's totals, the queued-warp rules for a spawn and an eye, the stuck boss bar rule | 67 |
-| `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint, the rough spawn countdown, health reading from name tags and scoreboard lines, inferring the last spot | 311 |
+| `harness/dragon-test.sh` | Dragon eyes, spawns, leaderboard and essence, loot quality, drops for each dragon, loot labels, the tracker's totals, the queued-warp rules for a spawn and an eye, the stuck boss bar rule, the tab list reader | 84 |
+| `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint, the rough spawn countdown, health reading from name tags and scoreboard lines, inferring the last spot | 318 |
 | `harness/tracker-test.sh` | Golem Tracker stats and spawn waits, loot labels, once-per-kill counting, older labels left out, drop rates, `/qt golemstats set`, Warp Cooldown gate, queue and same-island warps, the golem's stage 4 warp confirmation and queued-warp cancel, the warp rule registry, the menu path to the Combat Wisdom and pity tab widgets, the missing-widget counter | 141 + 18 |
 | `harness/highlight-test.sh` | Highlight modes, rules, settings, theme-following colors | 48 |
 | `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 362 |

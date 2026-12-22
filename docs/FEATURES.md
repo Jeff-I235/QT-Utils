@@ -149,9 +149,11 @@ Follows the Ender Dragon fights in the Dragon's Nest, with two pages under End, 
   by dragon type. **End Crystal Highlight** does the same for the end crystals on the pillars.
 - **Remove Stuck Boss Bar:** hides the dragon's boss bar when it is left on screen with no dragon
   alive. A bar the server is still updating is shown again.
-- **Warps:** **Cancel Queued Warp on Dragon Spawn** and **Cancel Queued Warp on Eye Placed** drop a
-  warp the Warp Cooldown queued while it waits. A warp queued when the dragon was already up, or the
-  eyes already going, is kept.
+- **Warps:** **Cancel Queued Warp on Dragon Spawn** drops a queued warp when the dragon starts to spawn
+  (the eighth eye) or spawns. **Cancel Queued Warp on Eye Placed** drops it when an eye is placed while
+  it waits, or when more than 5 eyes are in. A warp queued when the dragon was already spawning or up
+  is kept. The eyes and the dragon are read from the tab list as well as chat, so a lobby joined with a
+  dragon already up is known too.
 - **Loot Quality:** prints your loot quality when the dragon dies, with the drops it reaches and your
   chance of each. Hover over it to see how it adds up. Eyes are counted from chat, so eyes placed
   before you joined the lobby are not yours.

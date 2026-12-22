@@ -24,6 +24,7 @@ public final class DragonTest {
         dropLabels();
         tally();
         warpGuard();
+        tabList();
         bossBar();
         colors();
         System.out.println(checks + " checks, " + failures + " failed");
@@ -182,18 +183,45 @@ public final class DragonTest {
                 "reset");
     }
 
+    private static void tabList() {
+        java.util.List<String> filling = java.util.List.of("Area: The End", "Server: mini112C", "Gems: 0", "Eyes placed: 4/8", "Protector: Dormant");
+        DragonTab.Reading eyes = DragonTab.read(filling);
+        check(eyes.eyes() == 4 && !eyes.spawning() && eyes.type() == null, "the eyes line is read");
+        check(DragonTab.read(java.util.List.of("  Eyes placed: 0/8 ")).eyes() == 0, "no eyes is 0, not unknown");
+        DragonTab.Reading spawning = DragonTab.read(java.util.List.of("Fairy Souls: 12/12", "Dragon spawned!", "Protector: Dormant"));
+        check(spawning.spawning() && spawning.eyes() == -1 && spawning.type() == null, "the spawn line is read");
+        check(DragonTab.read(java.util.List.of("Dragon spawned")).spawning(), "with or without the mark");
+        DragonTab.Reading up = DragonTab.read(java.util.List.of("Dragon: (Young)", "JeffQT: 2.7M"));
+        check(up.type() == DragonType.YOUNG && !up.spawning() && up.eyes() == -1, "the dragon's type is read");
+        check(DragonTab.read(java.util.List.of("Dragon: (Superior)")).type() == DragonType.SUPERIOR, "any type");
+        check(DragonTab.read(java.util.List.of("Dragon: (Banana)")).isEmpty(), "an unknown type is nothing");
+        check(DragonTab.read(java.util.List.of("Dragon 15: MAX", "Dragon_Emperor_: 148.2k", "Players (23)")).isEmpty(), "other lines with Dragon in them are nothing");
+        check(DragonTab.read(java.util.List.of()).isEmpty() && DragonTab.NONE.isEmpty(), "an empty list is nothing");
+        check(DragonTab.read(java.util.Arrays.asList(null, "", "Eyes placed: 9/8")).eyes() == 9, "an odd line cannot crash it");
+    }
+
     private static void warpGuard() {
         DragonWarpGuard.State quiet = new DragonWarpGuard.State(false, 0);
-        DragonWarpGuard.State alive = new DragonWarpGuard.State(true, 0);
+        DragonWarpGuard.State up = new DragonWarpGuard.State(true, 8);
         DragonWarpGuard.State threeEyes = new DragonWarpGuard.State(false, 3);
         DragonWarpGuard.State fourEyes = new DragonWarpGuard.State(false, 4);
-        check(DragonWarpGuard.spawnCancels(quiet, alive), "a dragon that spawned while the warp waited drops it");
-        check(!DragonWarpGuard.spawnCancels(alive, alive), "a warp queued while the dragon was up stays");
+        DragonWarpGuard.State fiveEyes = new DragonWarpGuard.State(false, 5);
+        DragonWarpGuard.State sixEyes = new DragonWarpGuard.State(false, 6);
+        DragonWarpGuard.State spawning = new DragonWarpGuard.State(true, 8);
+        check(DragonWarpGuard.spawnCancels(quiet, up), "a dragon that spawned while the warp waited drops it");
+        check(DragonWarpGuard.spawnCancels(sixEyes, spawning), "the eighth eye starts a spawn that drops it");
+        check(!DragonWarpGuard.spawnCancels(up, up), "a warp queued while the dragon was up stays");
+        check(!DragonWarpGuard.spawnCancels(spawning, up), "a warp queued while it was spawning stays when it is up");
         check(!DragonWarpGuard.spawnCancels(quiet, quiet), "no dragon, no cancel");
-        check(!DragonWarpGuard.spawnCancels(alive, quiet), "the dragon dying does not cancel");
+        check(!DragonWarpGuard.spawnCancels(up, quiet), "the dragon dying does not cancel");
         check(DragonWarpGuard.eyeCancels(quiet, threeEyes), "an eye placed while the warp waited drops it");
         check(DragonWarpGuard.eyeCancels(threeEyes, fourEyes), "one more eye drops it");
         check(!DragonWarpGuard.eyeCancels(threeEyes, threeEyes), "eyes already there when it was queued stay");
+        check(!DragonWarpGuard.eyeCancels(fourEyes, fourEyes), "four eyes and waiting is left alone");
+        check(!DragonWarpGuard.eyeCancels(fiveEyes, fiveEyes), "five eyes are still left alone");
+        check(DragonWarpGuard.eyeCancels(sixEyes, sixEyes), "more than five eyes drop a warp even if they were there");
+        check(!DragonWarpGuard.eyeCancels(up, up), "a warp queued with the dragon up stays whatever the eyes");
+        check(DragonWarpGuard.eyePlaced(fourEyes, fiveEyes) && !DragonWarpGuard.eyePlaced(sixEyes, sixEyes), "an eye placed is told from eyes already in");
         check(!DragonWarpGuard.eyeCancels(fourEyes, quiet), "eyes going back to 0 after a death do not cancel");
         check(DragonDrops.parse("\u00A76Pearlescent Dye") != null
                 && DragonDrops.parse("\u00A76Pearlescent Dye").item() == DragonDrops.PEARLESCENT_DYE,

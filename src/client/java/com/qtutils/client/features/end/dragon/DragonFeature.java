@@ -66,6 +66,9 @@ public final class DragonFeature extends Feature implements WarpRule {
 
     private static final String SPAWN_ID = "dragon_spawn";
     private static final long NANOS_PER_MILLI = 1_000_000L;
+    //How often the tab list is read (half a second), and how long after a death it is left alone (5 seconds)
+    private static final int TAB_READ_TICKS = 10;
+    private static final int TAB_QUIET_TICKS = 100;
     //How long after a kill the loot labels are read, and how far from the player
     private static final int LOOT_WINDOW_TICKS = 300;
     private static final double LOOT_RADIUS = 30.0;
@@ -89,6 +92,11 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final BooleanSetting rareDropAlert;
     private final BooleanSetting cancelOnSpawn;
     private final BooleanSetting cancelOnEyes;
+    //What the tab list last said about the dragon, read twice a second and on joining
+    private DragonTab.Reading tabReading = DragonTab.NONE;
+    private int tabTicks;
+    //Client ticks after a death in which the tab list is not trusted, as it still shows the dead dragon
+    private int tabQuiet;
 
     private final DragonTracker tracker = new DragonTracker();
     private final BossHealth health = new BossHealth();
@@ -170,9 +178,9 @@ public final class DragonFeature extends Feature implements WarpRule {
         Highlights.entities().register(this::highlightFor);
         registerSetting(new HeadingSetting("Warps"));
         this.cancelOnSpawn = registerSetting(new BooleanSetting("Cancel Queued Warp on Dragon Spawn",
-                "Cancel a queued warp when the dragon spawns.", false));
+                "Cancel a queued warp when the dragon starts to spawn.", false));
         this.cancelOnEyes = registerSetting(new BooleanSetting("Cancel Queued Warp on Eye Placed",
-                "Cancel a queued warp when a Summoning Eye is placed.", false));
+                "Cancel a queued warp when an eye is placed or more than 5 are in.", false));
         registerHudWidget(new SpawnCard());
         registerHudWidget(new HealthBarWidget("dragon_health", "Dragon Health", 0.37, 0.07,
                 () -> isPartOn(helperGuis) && showHealthBar.getValue(),
@@ -212,6 +220,9 @@ public final class DragonFeature extends Feature implements WarpRule {
         hiddenBars.clear();
         healthTicks = 0;
         healthLinger = 0;
+        tabReading = DragonTab.NONE;
+        tabTicks = 0;
+        tabQuiet = 0;
     }
 
     /**
@@ -243,7 +254,7 @@ public final class DragonFeature extends Feature implements WarpRule {
 
     //Keeps the result for the next tick and starts looking for a pet
     private void onDragonDied(BossLeaderboardReader.Result result) {
-        DragonType type = tracker.type() != null ? tracker.type() : DragonType.fromName(result.boss());
+        DragonType type = currentType() != null ? currentType() : DragonType.fromName(result.boss());
         boolean timed = fightClock.isRunning();
         //Server ticks, so a lagging server does not lower the DPS
         long elapsed = fightClock.elapsed(nowMillis(), ServerClock.shared().ticks(), true);
@@ -256,6 +267,8 @@ public final class DragonFeature extends Feature implements WarpRule {
         fightClock.reset();
         countdown.cancel();
         tracker.onDeath();
+        tabReading = DragonTab.NONE;
+        tabQuiet = TAB_QUIET_TICKS;
         if (result.damaged()) {
             lootTicks = LOOT_WINDOW_TICKS;
             petsShown.clear();
@@ -276,6 +289,8 @@ public final class DragonFeature extends Feature implements WarpRule {
             lastLevel = client.level;
             resetLobby();
         }
+        if (tabQuiet > 0) tabQuiet--;
+        if (++tabTicks % TAB_READ_TICKS == 0) refreshTab(client);
         watchDragons(client);
         if (lootTicks <= 0 || client.level == null || client.player == null) return;
         lootTicks--;
@@ -424,14 +439,25 @@ public final class DragonFeature extends Feature implements WarpRule {
     //The dragon's highlight, in the dragon's own color when that is asked for and its kind is known
     private HighlightStyle dragonHighlight() {
         HighlightStyle style = highlight.style();
-        DragonType type = tracker.type();
+        DragonType type = currentType();
         if (!matchHighlight.getValue() || type == null) return style;
         return new HighlightStyle(style.mode(), type.rgb(), style.throughWalls());
     }
 
     //The dragon the health bar is about: the one that just died while the bar lingers, else the one alive
     private DragonType shownType() {
-        return healthLinger > 0 ? lingerType : tracker.type();
+        return healthLinger > 0 ? lingerType : currentType();
+    }
+
+    //The lobby's dragon: from the spawn message, or from the tab list when the game was joined with it already up
+    private DragonType currentType() {
+        return tracker.type() != null ? tracker.type() : tabReading.type();
+    }
+
+    //Reads the tab list's dragon lines, unless a dragon just died and the list has not caught up
+    private void refreshTab(Minecraft client) {
+        if (client.level == null) return;
+        tabReading = tabQuiet > 0 ? DragonTab.NONE : DragonTab.read(SidebarLines.tab(client));
     }
 
     //The health bar's name and fill: the dragon's own color when that is asked for and its kind is known, else 0
@@ -457,19 +483,27 @@ public final class DragonFeature extends Feature implements WarpRule {
      */
     @Override
     public QueuedWatch watchQueued() {
+        refreshTab(Minecraft.getInstance());
         DragonWarpGuard.State whenQueued = warpState();
         return () -> {
             if (!isEnabled() || !isPartOn(utilities)) return null;
             DragonWarpGuard.State now = warpState();
-            if (cancelOnSpawn.getValue() && DragonWarpGuard.spawnCancels(whenQueued, now)) return "the dragon spawned";
-            if (cancelOnEyes.getValue() && DragonWarpGuard.eyeCancels(whenQueued, now)) return "a Summoning Eye was placed";
+            if (cancelOnSpawn.getValue() && DragonWarpGuard.spawnCancels(whenQueued, now)) {
+                return currentType() != null ? "the dragon spawned" : "the dragon is spawning";
+            }
+            if (cancelOnEyes.getValue() && DragonWarpGuard.eyeCancels(whenQueued, now)) {
+                return DragonWarpGuard.eyePlaced(whenQueued, now) ? "a Summoning Eye was placed"
+                        : "more than " + DragonWarpGuard.SAFE_EYES + " Summoning Eyes are placed";
+            }
             return null;
         };
     }
 
-    //The lobby's dragon: whether one has spawned and how many eyes are in the altar
+    //The lobby's dragon: whether one is spawning or up, and how many eyes are in the altar, from chat and the tab list
     private DragonWarpGuard.State warpState() {
-        return new DragonWarpGuard.State(tracker.type() != null, tracker.placed());
+        int eyes = Math.max(tracker.placed(), Math.max(tabReading.eyes(), tabReading.spawning() ? 8 : 0));
+        boolean active = currentType() != null || tabReading.spawning() || eyes >= 8;
+        return new DragonWarpGuard.State(active, eyes);
     }
 
     private static long nowMillis() {
