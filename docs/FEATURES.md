@@ -206,6 +206,13 @@ back in the up-arrow history.
 
 ## Render & World
 
+**HUD.** Small on-screen readouts, each with its own switch and movable in the GUI editor:
+
+- **FPS:** your frames per second.
+- **Coordinates:** the block you are standing in.
+- **Server TPS:** how fast the server is ticking. 20 is full speed.
+- **Server Day:** how many in-game days old the server is.
+
 **Custom Hand.** Changes how your hand and the item in it look in first person. It starts off, with
 every value at Minecraft's own, and only changes how things look.
 

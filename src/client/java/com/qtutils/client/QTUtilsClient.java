@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.qtutils.client.features.hud.HudInfoFeature;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.config.DebugMode;
@@ -68,6 +69,9 @@ public class QTUtilsClient implements ClientModInitializer {
 
         HudFpsLimiterFeature hudFpsLimiterFeature = new HudFpsLimiterFeature();
         FEATURES.register(hudFpsLimiterFeature);
+
+        HudInfoFeature hudInfoFeature = new HudInfoFeature();
+        FEATURES.register(hudInfoFeature);
 
         GolemFeature golemFeature = new GolemFeature();
         FEATURES.register(golemFeature);
