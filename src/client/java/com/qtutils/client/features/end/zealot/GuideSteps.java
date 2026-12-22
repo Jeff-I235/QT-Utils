@@ -88,9 +88,9 @@ final class GuideSteps {
     }
 
     /**
-     * The path to the Special Zealot pity widget: Tablist Widgets, Widgets in The End, then the
-     * widget itself. The widget's exact name is not confirmed, so any item mentioning Special
-     * Zealot or pity is outlined, and the next page is outlined while none is on the page.
+     * The path to the Special Zealots pity line on the tab list: Tablist Widgets, Widgets in The End,
+     * Pity Widget (right-click), Shown Pity, The End Pity Trackers, Special Zealots. The next page is
+     * outlined while the widget is not on the page.
      *
      * @param title the menu title
      * @param items the menu items
@@ -100,16 +100,21 @@ final class GuideSteps {
         if (title.equals("Tablist Widgets")) {
             addContaining(items, "Widgets in The End", slots);
         } else if (title.equals("Widgets in The End")) {
-            boolean found = false;
-            for (Item item : items) {
-                if (item.name().contains("Special Zealot") || item.name().contains("Pity")) {
-                    slots.add(item.slot());
-                    found = true;
-                }
+            if (hasContaining(items, "Pity Widget")) {
+                addContaining(items, "Pity Widget", slots);
+            } else {
+                addExact(items, NEXT_PAGE, slots);
             }
-            if (!found) addExact(items, NEXT_PAGE, slots);
         } else if (title.startsWith("Widgets in ")) {
             addExact(items, GO_BACK, slots);
+        } else if (title.startsWith("Pity Widget Settings")) {
+            addContaining(items, "Shown Pity", slots);
+        } else if (title.startsWith("Shown Pity Setting")) {
+            if (hasContaining(items, "Special Zealots")) {
+                addContaining(items, "Special Zealots", slots);
+            } else {
+                addContaining(items, "The End Pity Trackers", slots);
+            }
         }
     }
 

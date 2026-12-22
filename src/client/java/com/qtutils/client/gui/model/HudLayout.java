@@ -20,6 +20,8 @@ public final class HudLayout {
     public static final int SCALE_STEP = 5;
     //The scale of a new element, in percent
     public static final int DEFAULT_SCALE = 100;
+    //The largest width or height an element can be given, in its own pixels at 100%
+    public static final int MAX_SIZE = 2000;
 
     /**
      * One element's place and size.
@@ -39,6 +41,9 @@ public final class HudLayout {
     private final Map<String, HudAlign> aligns = new LinkedHashMap<>();
     private final Map<String, Boolean> backgrounds = new LinkedHashMap<>();
     private final Map<String, Boolean> chromas = new LinkedHashMap<>();
+    private final Map<String, Boolean> secondaryChromas = new LinkedHashMap<>();
+    //The width and height of the elements that can be resized on their own, 0 for the element's own size
+    private final Map<String, int[]> sizes = new LinkedHashMap<>();
 
     private HudLayout() {}
 
@@ -76,6 +81,7 @@ public final class HudLayout {
         aligns.put(id, HudAlign.LEFT);
         backgrounds.put(id, Boolean.FALSE);
         chromas.put(id, Boolean.FALSE);
+        secondaryChromas.put(id, Boolean.FALSE);
     }
 
     /**
@@ -118,6 +124,69 @@ public final class HudLayout {
     public void reset(String id) {
         Placement place = defaults.get(id);
         if (place != null) placements.put(id, place);
+        sizes.remove(id);
+    }
+
+    /**
+     * Returns the width an element was given, for the elements that can be widened or narrowed.
+     * It is in the element's own pixels at 100%, before the scale.
+     *
+     * @param id the element id
+     * @return the width, or 0 for the element's own width
+     */
+    public int width(String id) {
+        int[] size = sizes.get(id);
+        return size == null ? 0 : size[0];
+    }
+
+    /**
+     * Returns the height an element was given, for the elements that can be made taller or shorter.
+     * It is in the element's own pixels at 100%, before the scale.
+     *
+     * @param id the element id
+     * @return the height, or 0 for the element's own height
+     */
+    public int height(String id) {
+        int[] size = sizes.get(id);
+        return size == null ? 0 : size[1];
+    }
+
+    /**
+     * Gives a registered element a width and height of its own. Whether the element uses them is up
+     * to the element: only some can be resized. A value of 0 or less leaves that side at the
+     * element's own size.
+     *
+     * @param id     the element id
+     * @param width  the width in pixels at 100%, or 0
+     * @param height the height in pixels at 100%, or 0
+     */
+    public void setSize(String id, int width, int height) {
+        if (!defaults.containsKey(id)) return;
+        int safeWidth = Math.max(0, Math.min(MAX_SIZE, width));
+        int safeHeight = Math.max(0, Math.min(MAX_SIZE, height));
+        if (safeWidth == 0 && safeHeight == 0) sizes.remove(id);
+        else sizes.put(id, new int[] {safeWidth, safeHeight});
+    }
+
+    /**
+     * Tells whether an element has its own size on neither side.
+     *
+     * @param id the element id
+     * @return {@code true} if it has none
+     */
+    public boolean isSizeDefault(String id) {
+        return !sizes.containsKey(id);
+    }
+
+    /**
+     * Restores one saved size. An id nobody registered is ignored.
+     *
+     * @param id     the element id
+     * @param width  the saved width, or 0
+     * @param height the saved height, or 0
+     */
+    public void loadSize(String id, int width, int height) {
+        setSize(id, width, height);
     }
 
     /**
@@ -295,6 +364,27 @@ public final class HudLayout {
     }
 
     /**
+     * Tells whether an element's secondary-colored text, such as its values, is drawn in chroma.
+     *
+     * @param id the element id
+     * @return {@code true} for chroma
+     */
+    public boolean chromaSecondary(String id) {
+        Boolean on = secondaryChromas.get(id);
+        return on != null && on;
+    }
+
+    /**
+     * Turns chroma on or off for a registered element's secondary color.
+     *
+     * @param id the element id
+     * @param on {@code true} for chroma
+     */
+    public void setChromaSecondary(String id, boolean on) {
+        if (secondaryChromas.containsKey(id)) secondaryChromas.put(id, on);
+    }
+
+    /**
      * Tells whether an element has its built-in look: theme colors, alignment,
      * background and chroma.
      *
@@ -302,7 +392,8 @@ public final class HudLayout {
      * @return {@code true} if none was changed
      */
     public boolean isLookDefault(String id) {
-        return isAccentDefault(id) && isPrimaryDefault(id) && align(id) == HudAlign.LEFT && !background(id) && !chroma(id);
+        return isAccentDefault(id) && isPrimaryDefault(id) && align(id) == HudAlign.LEFT && !background(id) && !chroma(id)
+                && !chromaSecondary(id);
     }
 
     /**
@@ -316,6 +407,7 @@ public final class HudLayout {
         if (aligns.containsKey(id)) aligns.put(id, HudAlign.LEFT);
         if (backgrounds.containsKey(id)) backgrounds.put(id, Boolean.FALSE);
         if (chromas.containsKey(id)) chromas.put(id, Boolean.FALSE);
+        if (secondaryChromas.containsKey(id)) secondaryChromas.put(id, Boolean.FALSE);
     }
 
     /**
@@ -341,10 +433,25 @@ public final class HudLayout {
      * @param chroma     the saved chroma setting, or {@code null}
      */
     public void loadLook(String id, HudAlign align, Boolean background, Boolean chroma) {
+        loadLook(id, align, background, chroma, null);
+    }
+
+    /**
+     * Restores one saved look, including the chroma of the secondary color. An id nobody registered
+     * is ignored, and a part that was not saved (given as {@code null}) keeps its built-in value.
+     *
+     * @param id              the element id
+     * @param align           the saved alignment, or {@code null}
+     * @param background      the saved background setting, or {@code null}
+     * @param chroma          the saved chroma setting of the primary color, or {@code null}
+     * @param secondaryChroma the saved chroma setting of the secondary color, or {@code null}
+     */
+    public void loadLook(String id, HudAlign align, Boolean background, Boolean chroma, Boolean secondaryChroma) {
         if (!defaults.containsKey(id)) return;
         if (align != null) aligns.put(id, align);
         if (background != null) backgrounds.put(id, background);
         if (chroma != null) chromas.put(id, chroma);
+        if (secondaryChroma != null) secondaryChromas.put(id, secondaryChroma);
     }
 
     /**
@@ -352,6 +459,7 @@ public final class HudLayout {
      */
     public void resetAll() {
         placements.putAll(defaults);
+        sizes.clear();
         for (String id : defaults.keySet()) {
             resetLook(id);
         }
@@ -365,7 +473,7 @@ public final class HudLayout {
      */
     public boolean isDefault(String id) {
         Placement place = placements.get(id);
-        return place == null || place.equals(defaults.get(id));
+        return (place == null || place.equals(defaults.get(id))) && isSizeDefault(id);
     }
 
     /**
@@ -376,7 +484,7 @@ public final class HudLayout {
     public Map<String, Placement> saved() {
         Map<String, Placement> changed = new LinkedHashMap<>();
         for (Map.Entry<String, Placement> entry : placements.entrySet()) {
-            if (!entry.getValue().equals(defaults.get(entry.getKey()))) changed.put(entry.getKey(), entry.getValue());
+            if (!isDefault(entry.getKey())) changed.put(entry.getKey(), entry.getValue());
         }
         return changed;
     }

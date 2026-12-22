@@ -53,7 +53,7 @@ public final class HighlightSettings {
                 "The color of the hitbox and the glow.",
                 followColor);
         this.throughWalls = new BooleanSetting(lead + "Hitbox Through Walls",
-                "Show the hitbox through blocks.", true);
+                "Show the hitbox through blocks.", false);
     }
 
     /**

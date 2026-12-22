@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Theme page: the accent and secondary colors, how solid the backgrounds are, and the size of
- * the text.
+ * The Theme page: the accent and secondary colors, how solid the backgrounds are, the size of the
+ * text and the chroma speed.
  */
 final class ThemePage extends Page {
 
@@ -25,6 +25,7 @@ final class ThemePage extends Page {
                 theme::secondary, theme::setSecondary, GuiTheme.DEFAULT_SECONDARY));
         rows.add(new SliderRow(ui, theme.backgroundOpacity()));
         rows.add(new SliderRow(ui, theme.textSize(), ui::themeCommitted));
+        rows.add(new SliderRow(ui, theme.chromaSpeed()));
         rows.add(new ButtonRow(ui, "Reset appearance", () -> {
             //Finish a half-typed value first, so it cannot come back after the reset
             ui.clearFocus();

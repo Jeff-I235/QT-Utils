@@ -24,7 +24,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * same server and always goes; the island is read from the tab list's Area line.
  * Hypixel answers such a command with "Couldn't warp you!" and restarts the wait, so it is not sent
  * at all. With Queue Warp on, the held-back command goes out by itself about 3.2 seconds after the
- * join instead, unless Golem Tools drops it because the golem reached stage 4 or 5 meanwhile, or you open a menu (your inventory, a chest or a SkyBlock menu, not the pause menu or the chat) while it waits. It
+ * join instead, unless Golem Tools drops it because the golem reached stage 4 or 5 meanwhile, or a menu (your inventory, a chest or a SkyBlock menu, not the pause menu or the chat) is open at that moment. It
  * catches every command the game is about to send, so chat macros and keybinds are
  * held back too. It only decides when the game's own command goes out: it adds no packet of its own.
  */
@@ -56,14 +56,14 @@ public final class WarpCooldownFeature extends Feature {
      */
     public WarpCooldownFeature() {
         super("Warp Cooldown",
-                "Holds back a warp sent within 3 seconds of joining a lobby, so Hypixel does not refuse it and restart the wait.",
-                Category.CHAT, true);
+                "Hold back a warp Hypixel would refuse right after joining a lobby.",
+                Category.CHAT, false);
         this.queueWarp = registerSetting(new BooleanSetting("Queue Warp",
                 "Send a held-back warp by itself once the wait is over.", false));
         //It sends a command without a key press, which is automation
         queueWarp.markAyor();
         this.showMessage = registerSetting(new BooleanSetting("Show Message",
-                "Tell you when a warp is held back or queued.", true));
+                "Tell you when a warp is held back or queued.", false));
         instance = this;
     }
 
@@ -134,16 +134,15 @@ public final class WarpCooldownFeature extends Feature {
             gate.cancelQueue();
             QtChat.detail("Queued warp cancelled: " + cancelled + ".");
         }
-        //Opening an inventory or any container menu while the warp waits means the player is doing something else
-        if (gate.hasQueued() && client.gui.screen() instanceof AbstractContainerScreen<?>) {
-            gate.cancelQueue();
-            QtChat.detail("Queued warp cancelled: a menu was opened.");
-        }
         String due = gate.takeDue(nowMillis());
-        //A queued warp is the player's own command, sent through the same door as a typed one
-        if (due != null && inSkyBlock) {
-            ServerChat.sendCommand(due);
+        if (due == null || !inSkyBlock) return;
+        //A menu open at the moment the warp is due means the player is doing something else
+        if (client.gui.screen() instanceof AbstractContainerScreen<?>) {
+            QtChat.detail("Queued warp cancelled: a menu was open.");
+            return;
         }
+        //A queued warp is the player's own command, sent through the same door as a typed one
+        ServerChat.sendCommand(due);
     }
 
     //Keeps the island the tab list names, once it comes from this lobby

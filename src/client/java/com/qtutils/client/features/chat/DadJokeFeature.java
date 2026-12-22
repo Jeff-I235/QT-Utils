@@ -1,32 +1,30 @@
 package com.qtutils.client.features.chat;
 
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import com.mojang.brigadier.context.CommandContext;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.chat.ServerChat;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.IntSetting;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.PlainTextContents;
 
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class DadJokeFeature extends Feature {
 
-    private static final Set<String> ALLOWED_CHANNELS = Set.of("ac", "pc", "gc");
+    //How long a highlighted reply stays valid, and how many are kept
+    private static final long OFFER_MS = 60_000L;
+    private static final int MAX_OFFERS = 20;
+
     private static final List<String> IGNORED_PREFIXES = List.of(
             "[NPC]", "[BOSS]", "[Bazaar]", "[Auction]",
             "From ", "To ", "Co-op > ", "Officer > "
@@ -40,6 +38,8 @@ public class DadJokeFeature extends Feature {
     );
 
     private final IntSetting replyDelaySetting;
+    //The greetings the highlighted replies send, by command, and when each was offered
+    private final Map<String, Long> offers = new LinkedHashMap<>();
 
     private String pendingChannel = null;
     private String pendingFollowUp = null;
@@ -89,56 +89,30 @@ public class DadJokeFeature extends Feature {
         pendingChannel = null;
         pendingFollowUp = null;
         ticksRemaining = 0;
+        offers.clear();
     }
 
     /**
-     * Registers the internal client-side {@code /qtdadjoke <channel> <target>} command.
+     * Watches for the greeting a highlighted reply sends. When the game sends it, the {@code I'm <username>}
+     * follow-up is queued. The click itself runs the ordinary chat command, so nothing is registered.
      *
-     * @param dispatcher the client Brigadier command dispatcher
+     * @param command the command without its slash
      */
     @Override
-    public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        RequiredArgumentBuilder<FabricClientCommandSource, String> targetArg =
-                ClientCommands.argument("target", StringArgumentType.greedyString());
-        targetArg.executes(this::executeCommand);
+    public void onCommandSent(String command) {
+        String key = command.startsWith("/") ? command.substring(1).trim() : command.trim();
+        Long offeredAt = offers.remove(key.toLowerCase(Locale.ROOT));
+        if (offeredAt == null || nowMillis() - offeredAt > OFFER_MS) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) return;
 
-        RequiredArgumentBuilder<FabricClientCommandSource, String> channelArg =
-                ClientCommands.argument("channel", StringArgumentType.word());
-        channelArg.then(targetArg);
-
-        LiteralArgumentBuilder<FabricClientCommandSource> rootCommand =
-                ClientCommands.literal("qtdadjoke");
-        rootCommand.then(channelArg);
-
-        dispatcher.register(rootCommand);
+        pendingChannel = key.substring(0, key.indexOf(' ')).toLowerCase(Locale.ROOT);
+        pendingFollowUp = "I'm " + client.player.getName().getString();
+        ticksRemaining = replyDelaySetting.getValue();
     }
 
-    /**
-     * Sends the initial {@code Hi <target>} greeting immediately and schedules the delayed {@code I'm <username>} follow-up.
-     *
-     * @param context the active command execution context
-     * @return {@code 1} if the command executed successfully, or {@code 0} if aborted
-     */
-    private int executeCommand(CommandContext<FabricClientCommandSource> context) {
-        if (!isEnabled()) return 0;
-
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null || !ServerChat.isConnected()) return 0;
-
-        String rawChannel = StringArgumentType.getString(context, "channel");
-        String channel = rawChannel.toLowerCase(Locale.ROOT);
-        if (!ALLOWED_CHANNELS.contains(channel)) return 0;
-
-        String target = StringArgumentType.getString(context, "target");
-        String selfName = client.player.getName().getString();
-        String firstCommand = channel + " Hi " + target;
-
-        ServerChat.sendCommand(firstCommand);
-
-        pendingChannel = channel;
-        pendingFollowUp = "I'm " + selfName;
-        ticksRemaining = replyDelaySetting.getValue();
-        return 1;
+    private static long nowMillis() {
+        return System.nanoTime() / 1_000_000L;
     }
 
     /**
@@ -193,11 +167,23 @@ public class DadJokeFeature extends Feature {
 
         String preview = "Hi " + targetWord + " ... I'm " + selfName;
         String hoverLabel = "Click to say (/" + channel + "): " + preview;
-        String clickCommand = "/qtdadjoke " + channel + " " + targetWord;
+        String greeting = channel + " Hi " + targetWord;
+        String clickCommand = "/" + greeting;
+        offer(greeting);
 
         MutableComponent result = stripTrailingChars(original, matchedPhrase.length());
         result.append(QtChat.clickable(matchedPhrase, clickCommand, hoverLabel));
         return result;
+    }
+
+    //Remembers a greeting a link was just made for, dropping the old ones
+    private void offer(String greeting) {
+        long now = nowMillis();
+        offers.put(greeting.toLowerCase(Locale.ROOT), now);
+        Iterator<Long> times = offers.values().iterator();
+        while (times.hasNext()) {
+            if (now - times.next() > OFFER_MS || offers.size() > MAX_OFFERS) times.remove();
+        }
     }
 
     /**

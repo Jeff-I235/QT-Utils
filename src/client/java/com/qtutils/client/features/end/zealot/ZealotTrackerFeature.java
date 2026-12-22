@@ -44,6 +44,7 @@ import net.minecraft.world.item.component.CustomData;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -94,6 +95,8 @@ public class ZealotTrackerFeature extends Feature {
     private static final long PROMPT_SETTLE_MS = 10_000L;
     //Least time between two tips, so they never arrive as a wall of text
     private static final long PROMPT_SPACING_MS = 8_000L;
+    //Time between two reminders about a tab list widget the tracker needs and cannot find
+    private static final long REMIND_MS = 60_000L;
 
     private final BooleanSetting endOnly;
     private final IntSetting eventPercent;
@@ -107,6 +110,8 @@ public class ZealotTrackerFeature extends Feature {
     private final ZealotWorldRecorder worldRecorder = new ZealotWorldRecorder();
     private final CoinSources coinSources = new CoinSources();
     private final EventXpWatcher eventXp = new EventXpWatcher();
+    //True while the Event XP question waits for an answer; /qt eventxp only exists then
+    private boolean eventXpAsked;
     private final CoinStore coinStore = new CoinStore();
     private final SessionStore sessionStore = new SessionStore();
     private final ChatDispatcher chat = new ChatDispatcher();
@@ -129,8 +134,6 @@ public class ZealotTrackerFeature extends Feature {
     private String recordedMenu = "";
     private final Set<String> recordedTabLines = new HashSet<>();
     private final PityCheck pityCheck = new PityCheck();
-    //Set once the Special Zealot pity widget has been seen on the tab list this session
-    private boolean pitySeen;
     private int specialsAtPity;
     private int specialKillsAtPity;
     private int weaponCoins;
@@ -142,20 +145,23 @@ public class ZealotTrackerFeature extends Feature {
     private long inAreaSinceMillis = NEVER;
     private long lastPromptMillis = NEVER;
     private final Set<String> promptedThisSession = new HashSet<>();
+    private final Map<String, Long> lastRemindMillis = new HashMap<>();
+    private final MissingWidget wisdomWidget = new MissingWidget();
+    private final MissingWidget pityWidget = new MissingWidget();
 
     //Initializes the feature and its settings
     public ZealotTrackerFeature() {
         super("Zealot Tracker",
                 "Counts your Zealot kills in the End and shows them on screen.",
-                Category.END, true);
+                Category.END, false);
         //Pet bonuses are not settings: they are read from the Pets menu and the Kill Combo messages
         this.endOnly = registerSetting(new BooleanSetting(
                 "Only in End Areas",
                 "Show the HUD only in the Dragon's Nest and Zealot Bruiser Hideout.",
-                true));
+                false));
         registerSetting(new HeadingSetting("Lines"));
         this.showLobbyKills = registerSetting(new BooleanSetting(
-                "Show Lobby Kills", "Add a line with the kills since you joined this lobby.", true));
+                "Show Lobby Kills", "Add a line with the kills since you joined this lobby.", false));
         this.showZealotsPerEye = registerSetting(new BooleanSetting(
                 "Show Zealots per Eye", "Add a line with kills per Summoning Eye.",
                 false));
@@ -164,8 +170,8 @@ public class ZealotTrackerFeature extends Feature {
         registerSetting(new HeadingSetting("Counting"));
         this.pityCorrect = registerSetting(new BooleanSetting(
                 "Correct with Pity Widget",
-                "Use the Special Zealot pity widget in the tab list to correct missed kills.",
-                true));
+                "Use the pity widget to correct missed kills.",
+                false));
         registerHudWidget(new ZealotHud());
         this.eventPercent = registerSetting(new IntSetting(
                 "Event XP Bonus",
@@ -196,45 +202,46 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Registers {@code /qtzealot reset|debug|record}, all debug commands, and {@code eventxp}, which is only
-     * the target of the Event XP question's buttons and is not listed anywhere.
+     * Adds {@code /qt record}, a debug command, and {@code /qt eventxp}, which only exists while the Event XP
+     * question is waiting for an answer and is not listed anywhere.
      *
      * @param dispatcher the client command dispatcher
      */
     @Override
     public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        //Debug commands only exist for players who turned on debug mode with /qt debug
-        LiteralArgumentBuilder<FabricClientCommandSource> reset = ClientCommands.literal("reset");
-        reset.requires(source -> DebugMode.isEnabled());
-        reset.executes(this::executeReset);
-        LiteralArgumentBuilder<FabricClientCommandSource> debug = ClientCommands.literal("debug");
-        debug.requires(source -> DebugMode.isEnabled());
-        debug.executes(this::executeDebug);
-        LiteralArgumentBuilder<FabricClientCommandSource> record = ClientCommands.literal("record");
-        record.requires(source -> DebugMode.isEnabled() || recorder.isRecording());
-        record.executes(this::executeRecord);
+        for (String root : new String[]{"qt", "qtutils"}) {
+            //A debug command: it only exists for players who turned on debug mode with /qt debug
+            LiteralArgumentBuilder<FabricClientCommandSource> record = ClientCommands.literal("record");
+            record.requires(source -> DebugMode.isEnabled() || recorder.isRecording());
+            record.executes(this::executeRecord);
 
-        RequiredArgumentBuilder<FabricClientCommandSource, Integer> percent =
-                ClientCommands.argument("percent", IntegerArgumentType.integer(0, 200));
-        percent.executes(this::executeEventXp);
-        LiteralArgumentBuilder<FabricClientCommandSource> eventXpCommand = ClientCommands.literal("eventxp");
-        eventXpCommand.then(percent);
+            RequiredArgumentBuilder<FabricClientCommandSource, Integer> percent =
+                    ClientCommands.argument("percent", IntegerArgumentType.integer(0, 200));
+            percent.executes(this::executeEventXp);
+            LiteralArgumentBuilder<FabricClientCommandSource> eventXpCommand = ClientCommands.literal("eventxp");
+            eventXpCommand.requires(source -> eventXpAsked);
+            eventXpCommand.then(percent);
 
-        LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal("qtzealot");
-        root.then(eventXpCommand);
-        root.then(reset);
-        root.then(debug);
-        root.then(record);
-        dispatcher.register(root);
+            dispatcher.register(ClientCommands.literal(root).then(record).then(eventXpCommand));
+        }
     }
 
     /**
-     * Resets the session.
+     * Gives the page its reset button.
      *
-     * @param context the command context
-     * @return {@code 1}
+     * @return the button
      */
-    private int executeReset(CommandContext<FabricClientCommandSource> context) {
+    @Override
+    public Map<String, Runnable> getPageActions() {
+        Map<String, Runnable> actions = new LinkedHashMap<>();
+        actions.put("Reset Zealot Session", this::resetSession);
+        return actions;
+    }
+
+    /**
+     * Starts a new session at 0 kills.
+     */
+    private void resetSession() {
         engine.reset();
         pityCheck.reset();
         specialsAtPity = engine.specials();
@@ -248,26 +255,6 @@ public class ZealotTrackerFeature extends Feature {
             QtChat.action("The start Bestiary checkpoint was cleared.", "Open /be", "/be",
                     "Open the Bestiary to set a new start checkpoint");
         }
-        return 1;
-    }
-
-    /**
-     * Prints each source's state.
-     *
-     * @param context the command context
-     * @return {@code 1}
-     */
-    private int executeDebug(CommandContext<FabricClientCommandSource> context) {
-        QtChat.info("Zealot Tracker debug:");
-        QtChat.detail("Scavenger " + scavengerLevel + ", Champion " + championLevel
-                + ", XP enchant level " + xpEnchantLevel);
-        for (String line : engine.describe()) {
-            QtChat.detail(line);
-        }
-        for (String line : coinSources.describe()) {
-            QtChat.detail(line);
-        }
-        return 1;
     }
 
     /**
@@ -361,6 +348,9 @@ public class ZealotTrackerFeature extends Feature {
             tabSaysEnd = null;
             //Tips for values still missing come back once in each new lobby until seen or dismissed
             promptedThisSession.clear();
+            lastRemindMillis.clear();
+            wisdomWidget.reset();
+            pityWidget.reset();
             inAreaSinceMillis = NEVER;
         }
         long now = currentMillis();
@@ -395,8 +385,9 @@ public class ZealotTrackerFeature extends Feature {
         if (announced == EventXpWatcher.PENDING) return;
         int current = eventPercent.getValue();
         if (announced == current) return;
-        String keep = "/qtzealot eventxp " + current;
-        String set = "/qtzealot eventxp " + announced;
+        eventXpAsked = true;
+        String keep = "/qt eventxp " + current;
+        String set = "/qt eventxp " + announced;
         if (announced > 0) {
             String source = eventXp.eventName().isEmpty() ? "" : " (" + eventXp.eventName() + ")";
             QtChat.question("Hypixel is giving " + announced + "% more skill XP" + source + ". Change the Zealot Tracker's"
@@ -419,6 +410,7 @@ public class ZealotTrackerFeature extends Feature {
      */
     private int executeEventXp(CommandContext<FabricClientCommandSource> context) {
         int percent = IntegerArgumentType.getInteger(context, "percent");
+        eventXpAsked = false;
         boolean changed = percent != eventPercent.getValue();
         eventPercent.setValue(percent);
         ConfigManager.save(QTUtilsClient.FEATURES);
@@ -443,6 +435,16 @@ public class ZealotTrackerFeature extends Feature {
         if (now - inAreaSinceMillis < PROMPT_SETTLE_MS) return;
         if (now - lastPromptMillis < PROMPT_SPACING_MS) return;
         for (MissingValue missing : missingValues()) {
+            if (isTabWidget(missing.id())) {
+                //Reminded over and over, with no way to switch it off, until the widget shows
+                if (now - lastRemindMillis.getOrDefault(missing.id(), NEVER) < REMIND_MS) continue;
+                if (QtChat.action(missing.message(), missing.label(), missing.command(), missing.hover())) {
+                    lastRemindMillis.put(missing.id(), now);
+                    lastPromptMillis = now;
+                    return;
+                }
+                continue;
+            }
             if (!promptedThisSession.add(missing.id())) continue;
             boolean shown = QtChat.prompt(missing.id(), missing.message(), missing.label(),
                     missing.command(), missing.hover());
@@ -451,6 +453,11 @@ public class ZealotTrackerFeature extends Feature {
                 return;
             }
         }
+    }
+
+    //Tells whether a missing value is a tab list widget the player has to turn on
+    private static boolean isTabWidget(String id) {
+        return id.equals(GuideSteps.COMBAT_WISDOM) || id.equals(GuideSteps.PITY_WIDGET);
     }
 
     /**
@@ -464,10 +471,10 @@ public class ZealotTrackerFeature extends Feature {
         if (!isEnabled()) return targets;
         long now = currentMillis();
         for (MissingValue missing : missingValues()) {
-            if (QtChat.dismissedPrompts().contains(missing.id())) continue;
-            boolean endOnly = missing.id().equals(GuideSteps.COMBAT_WISDOM)
-                    || missing.id().equals(GuideSteps.PITY_WIDGET);
-            if (endOnly && !inTheEnd(now)) continue;
+            boolean tabWidget = isTabWidget(missing.id());
+            if (!tabWidget && QtChat.dismissedPrompts().contains(missing.id())) continue;
+            //The widgets only show on the tab list in The End
+            if (tabWidget && !inTheEnd(now)) continue;
             //While recording, the checkpoint's own Bestiary outlines take over
             if (missing.id().equals(GuideSteps.BESTIARY) && recorder.isRecording()) continue;
             targets.add(missing.id());
@@ -482,11 +489,11 @@ public class ZealotTrackerFeature extends Feature {
      */
     private List<MissingValue> missingValues() {
         List<MissingValue> missing = new ArrayList<>();
-        if (tabWisdom < 0) {
+        if (wisdomWidget.isMissing()) {
             missing.add(new MissingValue(GuideSteps.COMBAT_WISDOM,
-                    "Combat Wisdom isn't on your tab list; the Zealot Tracker needs it to tell mobs apart."
-                            + " In /tablist open Widgets in The End (use the back arrow if you are elsewhere),"
-                            + " right-click Stats Widget, open Shown Stats and turn on Combat Wisdom.",
+                    "Combat Wisdom isn't on your tab list, and the Zealot Tracker needs it. In /tablist open"
+                            + " Widgets in The End, turn on Stats Widget, right-click it, open Shown Stats and"
+                            + " turn on Combat Wisdom.",
                     "Open /tablist", "/tablist", "Open the tab list widget settings"));
         }
         if (!coinSources.knowsBestiary()) {
@@ -509,10 +516,11 @@ public class ZealotTrackerFeature extends Feature {
                     "If you have the Midas Touch attribute, open your Attribute Menu once.",
                     "Open /attributes", "/attributes", "Open the Attribute Menu"));
         }
-        if (pityCorrect.getValue() && !pitySeen) {
+        if (pityCorrect.getValue() && pityWidget.isMissing()) {
             missing.add(new MissingValue(GuideSteps.PITY_WIDGET,
-                    "Optional: turn on the Special Zealot pity widget and the Zealot Tracker can fix missed kills"
-                            + " by itself. In /tablist open Widgets in The End and turn on the Special Zealot widget.",
+                    "Special Zealots pity isn't on your tab list, and Correct with Pity Widget needs it. In /tablist"
+                            + " open Widgets in The End, turn on Pity Widget, right-click it, open Shown Pity, then"
+                            + " The End Pity Trackers and turn on Special Zealots.",
                     "Open /tablist", "/tablist", "Open the tab list widget settings"));
         }
         return missing;
@@ -536,9 +544,7 @@ public class ZealotTrackerFeature extends Feature {
     public Map<String, String> getCommandHelp() {
         Map<String, String> help = new LinkedHashMap<>();
         if (DebugMode.isEnabled()) {
-            help.put("/qtzealot reset", "Start a new Zealot Tracker session at 0 kills");
-            help.put("/qtzealot record", "Start or stop a recording for bug reports");
-            help.put("/qtzealot debug", "Show what the Zealot Tracker has read so far");
+            help.put("/qt record", "Start or stop a recording for bug reports");
         }
         return help;
     }
@@ -710,10 +716,17 @@ public class ZealotTrackerFeature extends Feature {
                 addStat(lines, "Pity Drift", String.format(Locale.ROOT, "%+d", pityCheck.drift()));
             }
         }
+        if (wisdomWidget.isMissing()) lines.add(warning("Turn on Combat Wisdom (/tablist)"));
+        if (pityCorrect.getValue() && pityWidget.isMissing()) lines.add(warning("Turn on Pity Widget (/tablist)"));
         long seconds = engine.activeMillis() / 1_000L;
         addStat(lines, "Active Time", String.format(Locale.ROOT, "%d:%02d:%02d",
                 seconds / 3600, (seconds / 60) % 60, seconds % 60));
         return lines;
+    }
+
+    //A red overlay row for something the player has to turn on
+    private static Component warning(String text) {
+        return Component.literal(text).withStyle(ChatFormatting.RED);
     }
 
     /**
@@ -831,6 +844,7 @@ public class ZealotTrackerFeature extends Feature {
 
         Collection<PlayerInfo> entries = connection.getListedOnlinePlayers();
         boolean wisdomFound = false;
+        boolean pityFound = false;
         Boolean saysEnd = null;
         for (PlayerInfo entry : entries) {
             Component displayName = entry.getTabListDisplayName();
@@ -843,7 +857,7 @@ public class ZealotTrackerFeature extends Feature {
             }
             int pity = PityCheck.parse(text);
             if (pity >= 0) {
-                pitySeen = true;
+                pityFound = true;
                 if (engine.specials() != specialsAtPity) {
                     specialsAtPity = engine.specials();
                     pityCheck.onSpecialSpawned();
@@ -884,6 +898,9 @@ public class ZealotTrackerFeature extends Feature {
             }
         }
         tabSaysEnd = saysEnd;
+        boolean inEnd = inTheEnd(now);
+        wisdomWidget.read(wisdomFound, inEnd);
+        pityWidget.read(pityFound, inEnd);
     }
 
     /**

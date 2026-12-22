@@ -24,7 +24,9 @@ import java.util.List;
  * The GUI editor: the whole screen is dimmed and every on-screen element is shown, on or off.
  * Drag an element to move it, scroll over it to resize it, Ctrl and right-click it to put its place
  * and size back, and click the small color square beside it to change its look: primary and secondary
- * color, alignment, background and chroma. The name and scale of an element show only while the mouse is over it.
+ * color, alignment, background and chroma. Elements that can be widened or made taller, such as the
+ * boss health bars, have a small square at each end of the sides that can change; dragging one pulls
+ * that side in or out. The name and scale of an element show only while the mouse is over it.
  * Places and looks are saved when the editor closes.
  */
 public class HudEditScreen extends Screen {
@@ -37,6 +39,9 @@ public class HudEditScreen extends Screen {
     private static final int HINT_PADDING = 6;
     private static final int SWATCH_SIZE = 10;
     private static final int SWATCH_GAP = 4;
+    //The size of a resize handle, and how far around it still counts as on it
+    private static final int HANDLE_SIZE = 5;
+    private static final int HANDLE_HIT = 9;
     private static final int LEFT_BUTTON = 0;
     private static final int RIGHT_BUTTON = 1;
 
@@ -52,6 +57,16 @@ public class HudEditScreen extends Screen {
     private Entry dragging;
     private int grabX;
     private int grabY;
+    private Grab resizing;
+    //Where the side opposite the handle being dragged is on the screen, which stays put
+    private int resizeFixed;
+
+    private enum Side { LEFT, RIGHT, TOP, BOTTOM }
+
+    /**
+     * A resize handle that was picked up: the element and which side it is on.
+     */
+    private record Grab(Entry entry, Side side) {}
 
     /**
      * One element in the editor: the widget, its feature, and where it is on screen this frame.
@@ -94,6 +109,7 @@ public class HudEditScreen extends Screen {
             }
         }
         dragging = null;
+        resizing = null;
         HudRenderer.setEditing(true);
     }
 
@@ -123,6 +139,76 @@ public class HudEditScreen extends Screen {
             if (entry.bounds.contains((int) Math.floor(x), (int) Math.floor(y))) return entry;
         }
         return null;
+    }
+
+    //Where the part of an element that can be resized is on the screen, empty if there is none
+    private Rect resizePart(Entry entry) {
+        Rect box = entry.widget.resizeBox();
+        if (box.w() <= 0 || box.h() <= 0) return Rect.EMPTY;
+        float scale = HudLayout.current().get(entry.widget.id()).scale() / 100f;
+        return new Rect(entry.bounds.x() + Math.round(box.x() * scale), entry.bounds.y() + Math.round(box.y() * scale),
+                Math.round(box.w() * scale), Math.round(box.h() * scale));
+    }
+
+    //The sides of an element that have a handle
+    private static List<Side> sidesOf(Entry entry) {
+        List<Side> sides = new ArrayList<>();
+        if (entry.widget.resizableWidth()) {
+            sides.add(Side.LEFT);
+            sides.add(Side.RIGHT);
+        }
+        if (entry.widget.resizableHeight()) {
+            sides.add(Side.TOP);
+            sides.add(Side.BOTTOM);
+        }
+        return sides;
+    }
+
+    //A square centered on the middle of one side of an element's resizable part
+    private Rect handleOf(Entry entry, Side side, int size) {
+        Rect part = resizePart(entry);
+        if (part == Rect.EMPTY) return Rect.EMPTY;
+        int centerX = part.x() + part.w() / 2;
+        int centerY = part.y() + part.h() / 2;
+        switch (side) {
+            case LEFT -> centerX = part.x();
+            case RIGHT -> centerX = part.right();
+            case TOP -> centerY = part.y();
+            case BOTTOM -> centerY = part.bottom();
+        }
+        return new Rect(centerX - size / 2, centerY - size / 2, size, size);
+    }
+
+    private Grab handleAt(double x, double y) {
+        for (int index = entries.size() - 1; index >= 0; index--) {
+            Entry entry = entries.get(index);
+            for (Side side : sidesOf(entry)) {
+                if (handleOf(entry, side, HANDLE_HIT).contains(x, y)) return new Grab(entry, side);
+            }
+        }
+        return null;
+    }
+
+    //The screen position of the side opposite the one being dragged
+    private int oppositeEdge(Grab grab) {
+        Rect part = resizePart(grab.entry());
+        return switch (grab.side()) {
+            case RIGHT -> part.x();
+            case LEFT -> part.right();
+            case BOTTOM -> part.y();
+            case TOP -> part.bottom();
+        };
+    }
+
+    private void drawHandles(GuiGraphicsExtractor graphics, Entry entry, int mouseX, int mouseY, boolean canHover) {
+        for (Side side : sidesOf(entry)) {
+            Rect handle = handleOf(entry, side, HANDLE_SIZE);
+            if (handle == Rect.EMPTY) continue;
+            boolean held = resizing != null && resizing.entry() == entry && resizing.side() == side;
+            boolean hover = resizing == null && canHover && handleOf(entry, side, HANDLE_HIT).contains(mouseX, mouseY);
+            int fill = held || hover ? ui.color(ThemeColor.ACCENT) : ui.color(ThemeColor.TEXT);
+            ui.box(graphics, handle, fill, ui.color(ThemeColor.BORDER));
+        }
     }
 
     private Rect swatchOf(Entry entry) {
@@ -181,7 +267,8 @@ public class HudEditScreen extends Screen {
         refresh();
 
         boolean popupHovered = popup.isOpen() && popup.panel().contains(mouseX, mouseY);
-        Entry hovered = dragging != null ? dragging : popupHovered ? null : entryAt(mouseX, mouseY);
+        Entry hovered = dragging != null ? dragging : resizing != null ? resizing.entry()
+                : popupHovered ? null : entryAt(mouseX, mouseY);
         for (Entry entry : entries) {
             HudRenderer.draw(graphics, this.font, entry.widget, entry.bounds);
             boolean active = entry == hovered;
@@ -190,6 +277,9 @@ public class HudEditScreen extends Screen {
             if (active) drawLabel(graphics, entry);
         }
 
+        for (Entry entry : entries) {
+            drawHandles(graphics, entry, mouseX, mouseY, !popupHovered);
+        }
         for (Entry entry : entries) {
             drawSwatch(graphics, entry, mouseX, mouseY, !popupHovered);
         }
@@ -212,6 +302,9 @@ public class HudEditScreen extends Screen {
     private void drawLabel(GuiGraphicsExtractor graphics, Entry entry) {
         StringBuilder label = new StringBuilder(entry.widget.title());
         label.append("  ").append(HudLayout.current().get(entry.widget.id()).scale()).append('%');
+        Rect part = entry.widget.resizeBox();
+        if (entry.widget.resizableWidth()) label.append("  W ").append(part.w());
+        if (entry.widget.resizableHeight()) label.append("  H ").append(part.h());
         if (!entry.feature.isEnabled() || !entry.widget.isSwitchedOn()) label.append("  (off)");
         int textY = entry.bounds.y() - this.font.lineHeight - 3;
         //Not enough room above the element, so the name goes below it
@@ -222,10 +315,11 @@ public class HudEditScreen extends Screen {
     private void drawHint(GuiGraphicsExtractor graphics) {
         String first = "Drag an element to move it. Scroll over it to resize it.";
         String second = "Click the small square beside it to change its colors, alignment, background and chroma.";
-        String third = "Ctrl and right-click an element to put its place and size back. Esc or Done saves.";
-        int width = Math.max(this.font.width(first), Math.max(this.font.width(second), this.font.width(third)))
-                + HINT_PADDING * 2;
-        int height = this.font.lineHeight * 3 + 6 + HINT_PADDING * 2;
+        String third = "Drag the squares on the sides of a bar to make it wider or narrower.";
+        String fourth = "Ctrl and right-click an element to put its place and size back. Esc or Done saves.";
+        int width = Math.max(Math.max(this.font.width(first), this.font.width(second)),
+                Math.max(this.font.width(third), this.font.width(fourth))) + HINT_PADDING * 2;
+        int height = this.font.lineHeight * 4 + 9 + HINT_PADDING * 2;
         Rect panel = new Rect((this.width - width) / 2, HINT_TOP, width, height);
         ui.box(graphics, panel, ui.color(ThemeColor.FIELD), ui.color(ThemeColor.BORDER));
         int textX = this.width / 2;
@@ -233,6 +327,8 @@ public class HudEditScreen extends Screen {
         graphics.centeredText(this.font, second, textX, panel.y() + HINT_PADDING + this.font.lineHeight + 3,
                 ui.color(ThemeColor.TEXT));
         graphics.centeredText(this.font, third, textX, panel.y() + HINT_PADDING + (this.font.lineHeight + 3) * 2,
+                ui.color(ThemeColor.TEXT));
+        graphics.centeredText(this.font, fourth, textX, panel.y() + HINT_PADDING + (this.font.lineHeight + 3) * 3,
                 ui.color(ThemeColor.TEXT_DIM));
     }
 
@@ -274,6 +370,17 @@ public class HudEditScreen extends Screen {
                 return true;
             }
         }
+        if (event.button() == LEFT_BUTTON) {
+            Grab grab = handleAt(event.x(), event.y());
+            if (grab != null) {
+                resizing = grab;
+                resizeFixed = oppositeEdge(grab);
+                //Drawn last so it stays on top while it is resized
+                entries.remove(grab.entry());
+                entries.add(grab.entry());
+                return true;
+            }
+        }
         Entry hit = entryAt(event.x(), event.y());
         if (hit == null) return super.mouseClicked(event, doubleClick);
         if (event.button() == LEFT_BUTTON) {
@@ -307,6 +414,10 @@ public class HudEditScreen extends Screen {
             popup.mouseDragged(event);
             return true;
         }
+        if (resizing != null) {
+            resize(event.x(), event.y());
+            return true;
+        }
         if (dragging == null) return super.mouseDragged(event, dx, dy);
         int left = (int) Math.floor(event.x()) - grabX;
         int top = (int) Math.floor(event.y()) - grabY;
@@ -314,6 +425,48 @@ public class HudEditScreen extends Screen {
                 left, top, this.width, this.height, dragging.boxW, dragging.boxH);
         HudLayout.current().set(dragging.widget.id(), moved);
         return true;
+    }
+
+    /**
+     * Moves the side being dragged to the cursor. The element is measured again at its new size and
+     * moved so that the opposite side stays where it was.
+     *
+     * @param mouseX the cursor x
+     * @param mouseY the cursor y
+     */
+    private void resize(double mouseX, double mouseY) {
+        Entry entry = resizing.entry();
+        HudWidget widget = entry.widget;
+        String id = widget.id();
+        HudLayout layout = HudLayout.current();
+        HudLayout.Placement place = layout.get(id);
+        float scale = place.scale() / 100f;
+        Side side = resizing.side();
+        int width = layout.width(id);
+        int height = layout.height(id);
+        switch (side) {
+            case RIGHT -> width = Math.round((float) (mouseX - resizeFixed) / scale);
+            case LEFT -> width = Math.round((float) (resizeFixed - mouseX) / scale);
+            case BOTTOM -> height = Math.round((float) (mouseY - resizeFixed) / scale);
+            case TOP -> height = Math.round((float) (resizeFixed - mouseY) / scale);
+        }
+        if (side == Side.LEFT || side == Side.RIGHT) width = Math.max(widget.minWidth(), Math.min(widget.maxWidth(), width));
+        else height = Math.max(widget.minHeight(), Math.min(widget.maxHeight(), height));
+        layout.setSize(id, width, height);
+
+        HudWidget.Size size = widget.measure(this.font);
+        entry.boxW = size.w();
+        entry.boxH = size.h();
+        Rect box = widget.resizeBox();
+        int left = entry.bounds.x();
+        int top = entry.bounds.y();
+        switch (side) {
+            case RIGHT -> left = resizeFixed - Math.round(box.x() * scale);
+            case LEFT -> left = resizeFixed - Math.round((box.x() + box.w()) * scale);
+            case BOTTOM -> top = resizeFixed - Math.round(box.y() * scale);
+            case TOP -> top = resizeFixed - Math.round((box.y() + box.h()) * scale);
+        }
+        layout.set(id, HudLayout.placeAt(place, left, top, this.width, this.height, entry.boxW, entry.boxH));
     }
 
     /**
@@ -326,6 +479,10 @@ public class HudEditScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent event) {
         if (popup.isDragging()) {
             popup.mouseReleased();
+            return true;
+        }
+        if (resizing != null) {
+            resizing = null;
             return true;
         }
         if (dragging == null) return super.mouseReleased(event);
@@ -348,7 +505,7 @@ public class HudEditScreen extends Screen {
         if (popup.isOpen() && popup.panel().contains(mouseX, mouseY)) return true;
         refresh();
         Entry hit = dragging != null ? dragging : entryAt(mouseX, mouseY);
-        if (hit == null || scrollY == 0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        if (resizing != null || hit == null || scrollY == 0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         HudLayout.Placement place = HudLayout.current().get(hit.widget.id());
         int newScale = HudLayout.stepScale(place.scale(), scrollY > 0 ? 1 : -1);
         HudLayout.current().set(hit.widget.id(),

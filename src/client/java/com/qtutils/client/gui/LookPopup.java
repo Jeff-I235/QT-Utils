@@ -14,7 +14,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 /**
  * The small panel the GUI editor opens beside an element to change how it looks: a square to pick
  * saturation and brightness, a bar to pick the hue, a box to type the color in, and buttons for the
- * text alignment, the background and chroma. Every change is applied to the element at once.
+ * text alignment, the background and chroma, which is set for whichever of the two colors is selected.
+ * Every change is applied to the element at once.
  */
 final class LookPopup {
 
@@ -232,7 +233,9 @@ final class LookPopup {
 
         drawOption(graphics, "Align", alignButton, layout.align(id).label(), mouseX, mouseY);
         drawOption(graphics, "Background", backgroundButton, layout.background(id) ? "On" : "Off", mouseX, mouseY);
-        drawOption(graphics, "Chroma", chromaButton, layout.chroma(id) ? "On" : "Off", mouseX, mouseY);
+        //The button follows the color the picker is changing
+        boolean chromaOn = primary ? layout.chromaSecondary(id) : layout.chroma(id);
+        drawOption(graphics, "Chroma", chromaButton, chromaOn ? "On" : "Off", mouseX, mouseY);
     }
 
     private void drawOption(GuiGraphicsExtractor graphics, String label, Rect button, String text, int mouseX, int mouseY) {
@@ -272,7 +275,8 @@ final class LookPopup {
         } else if (backgroundButton.contains(x, y)) {
             layout.setBackground(id, !layout.background(id));
         } else if (chromaButton.contains(x, y)) {
-            layout.setChroma(id, !layout.chroma(id));
+            if (primary) layout.setChromaSecondary(id, !layout.chromaSecondary(id));
+            else layout.setChroma(id, !layout.chroma(id));
         } else if (square.contains(x, y)) {
             drag = Drag.SQUARE;
             pick(x, y);

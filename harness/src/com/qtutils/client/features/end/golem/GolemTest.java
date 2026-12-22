@@ -20,6 +20,8 @@ public final class GolemTest {
     public static void main(String[] args) {
         stages();
         spots();
+        spotSearch();
+        explosionMute();
         clock();
         countdown();
         tracker();
@@ -52,6 +54,39 @@ public final class GolemTest {
         check(GolemStage.values().length == 6, "six stages");
     }
 
+    private static void explosionMute() {
+        GolemStage s5 = GolemStage.SUMMONED;
+        check(!ExplosionMute.active(GolemStage.AWAKENING, false, false, false, 100, 0), "not muted before stage 5");
+        check(!ExplosionMute.active(null, false, false, false, 100, 0), "not muted with no stage");
+        check(ExplosionMute.active(s5, false, false, false, 100, 0), "muted from stage 5, before the spawn");
+        check(ExplosionMute.active(s5, true, false, true, 100, 0), "muted through the spawn and the fight");
+        check(ExplosionMute.active(null, true, false, false, 100, 0), "muted while the golem is up even if the stage is lost");
+        check(ExplosionMute.active(null, false, false, true, 100, 0), "muted while the fight clock runs");
+        check(ExplosionMute.active(s5, false, true, false, 100, 140), "still muted just after it died");
+        check(ExplosionMute.active(s5, false, true, false, 139, 140), "muted on the last tick of the 2 seconds");
+        check(!ExplosionMute.active(s5, false, true, false, 140, 140), "not muted 2 seconds after it died");
+        check(!ExplosionMute.active(s5, false, true, false, 500, 0), "a dead golem's stage does not mute");
+        check(ExplosionMute.LINGER_TICKS == 40, "2 seconds is 40 ticks");
+    }
+
+    private static void spotSearch() {
+        SpotSearch search = new SpotSearch();
+        GolemSpot[] all = GolemSpot.values();
+        check(search.lastLeft() == null, "no spot is inferred before any was searched");
+        for (int i = 0; i < 4; i++) search.foundEmpty(all[i]);
+        check(search.lastLeft() == null, "two spots still unknown means no guess");
+        search.foundEmpty(all[4]);
+        check(search.lastLeft() == all[5], "five empty spots leave the sixth");
+        search.foundEmpty(all[4]);
+        check(search.lastLeft() == all[5], "seeing a spot empty twice changes nothing");
+        search.foundEmpty(all[5]);
+        check(search.lastLeft() == null, "all six empty gives no guess");
+        search.reset();
+        check(search.lastLeft() == null, "a reset forgets what was seen");
+        for (int i = 1; i < all.length; i++) search.foundEmpty(all[i]);
+        check(search.lastLeft() == all[0], "any spot can be the one left");
+    }
+
     private static void spots() {
         GolemSpots spots = GolemSpots.withStart();
         check(spots.classify(-643, 9, -269) == GolemSpot.MIDDLE_FRONT, "the middle front start coordinate");
@@ -62,17 +97,10 @@ public final class GolemTest {
         check(spots.classify(-648, 6, -219) == GolemSpot.LEFT && spots.classify(-688, 9, -272) == GolemSpot.MIDDLE && spots.classify(-638, 8, -328) == GolemSpot.RIGHT_FRONT, "the other start coordinates");
         check(spots.classify(-678, 7, -332) == GolemSpot.RIGHT_BACK, "the right back start coordinate");
         check(new GolemSpots().position(GolemSpot.LEFT) == null, "an empty table has no position");
-        check(!spots.isMarked(GolemSpot.MIDDLE_FRONT), "a start coordinate is not a mark");
 
-        spots.mark(GolemSpot.LEFT, -666, 5, -240);
-        spots.mark(GolemSpot.RIGHT_BACK, -690, 5, -300);
-        check(spots.classify(-666, 5, -241) == GolemSpot.LEFT, "a marked spot is found");
-        check(spots.classify(-690, 5, -299) == GolemSpot.RIGHT_BACK, "another marked spot is found");
-        check(spots.isMarked(GolemSpot.LEFT), "a mark is marked");
-        spots.mark(GolemSpot.MIDDLE_FRONT, -600, 5, -269);
-        check(spots.classify(-643, 9, -269) == null && spots.classify(-600, 5, -269) == GolemSpot.MIDDLE_FRONT, "a mark replaces the start coordinate");
-        spots.clearMarks();
-        check(spots.classify(-643, 9, -269) == GolemSpot.MIDDLE_FRONT && spots.classify(-666, 5, -241) == null, "clearing marks brings the start back");
+        spots.put(GolemSpot.LEFT, -666, 5, -240);
+        check(spots.classify(-666, 5, -241) == GolemSpot.LEFT && spots.classify(-648, 6, -219) == null, "a spot can be set to another place");
+        check(GolemSpots.withStart().classify(-648, 6, -219) == GolemSpot.LEFT, "a new table starts with the known coordinates");
 
         int[] box = spots.searchBox(GolemSpot.MIDDLE_FRONT);
         check(box[0] == -643 - GolemSpots.HEAD_RADIUS && box[1] == -643 + GolemSpots.HEAD_RADIUS, "the search box is centred on the spot's block in x");
@@ -91,8 +119,8 @@ public final class GolemTest {
         }
 
         GolemSpots close = new GolemSpots();
-        close.mark(GolemSpot.LEFT, 0, 0, 0);
-        close.mark(GolemSpot.MIDDLE, 8, 0, 0);
+        close.put(GolemSpot.LEFT, 0, 0, 0);
+        close.put(GolemSpot.MIDDLE, 8, 0, 0);
         check(close.classify(5, 0, 0) == GolemSpot.MIDDLE, "the nearer of two spots wins");
         check(close.classify(2, 0, 0) == GolemSpot.LEFT, "and the other way");
 

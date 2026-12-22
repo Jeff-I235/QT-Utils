@@ -7,7 +7,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The theme: the accent color, the secondary color, the background opacity and the text size.
+ * The theme: the accent color, the secondary color, the background opacity, the text size and the
+ * chroma speed.
  * Every color of the settings window follows from these, and nothing else in the window holds a
  * color value, so a new theme option or a background image only has to change this. On-screen
  * elements and feature colors such as the golem highlight follow the accent and secondary colors
@@ -25,6 +26,7 @@ public final class GuiTheme {
     private static final String SECONDARY_KEY = "secondary";
     private static final String OPACITY_KEY = "background_opacity";
     private static final String TEXT_SIZE_KEY = "text_size";
+    private static final String CHROMA_SPEED_KEY = "chroma_speed";
 
     private static final GuiTheme CURRENT = new GuiTheme();
 
@@ -102,6 +104,10 @@ public final class GuiTheme {
         return secondary == DEFAULT_SECONDARY;
     }
 
+    private final IntSetting chromaSpeed = new IntSetting("Chroma Speed",
+            "How fast chroma colors move.",
+            100, 25, 400, 25, "%");
+
     /**
      * Returns the background opacity setting, a slider from 0 to 100 percent.
      *
@@ -118,6 +124,15 @@ public final class GuiTheme {
      */
     public IntSetting textSize() {
         return textSize;
+    }
+
+    /**
+     * Returns the chroma speed setting, a slider in percent. 100 is the normal speed.
+     *
+     * @return the setting
+     */
+    public IntSetting chromaSpeed() {
+        return chromaSpeed;
     }
 
     /**
@@ -153,6 +168,7 @@ public final class GuiTheme {
         secondary = DEFAULT_SECONDARY;
         backgroundOpacity.reset();
         textSize.reset();
+        chromaSpeed.reset();
     }
 
     /**
@@ -169,6 +185,9 @@ public final class GuiTheme {
         }
         if (textSize.getValue() != textSize.getDefaultValue()) {
             saved.put(TEXT_SIZE_KEY, String.valueOf(textSize.getValue()));
+        }
+        if (chromaSpeed.getValue() != chromaSpeed.getDefaultValue()) {
+            saved.put(CHROMA_SPEED_KEY, String.valueOf(chromaSpeed.getValue()));
         }
         return saved;
     }
@@ -189,6 +208,8 @@ public final class GuiTheme {
         if (opacity != null) backgroundOpacity.setValue(opacity);
         Integer size = SliderMath.parse(saved.get(TEXT_SIZE_KEY));
         if (size != null) textSize.setValue(size);
+        Integer chroma = SliderMath.parse(saved.get(CHROMA_SPEED_KEY));
+        if (chroma != null) chromaSpeed.setValue(chroma);
     }
 
     /**

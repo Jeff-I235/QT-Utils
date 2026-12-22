@@ -112,20 +112,20 @@ public class ChatHistoryFeature extends Feature {
      */
     public ChatHistoryFeature() {
         super("Chat History",
-                "Keeps more chat than Minecraft's 100 lines and restores it when you rejoin a server.",
+                "Keeps more chat lines and restores them when you rejoin a server.",
                 Category.CHAT,
-                true);
+                false);
         this.historyLines = registerSetting(new IntSetting(
                 "History Lines", "How many chat lines are kept to scroll back through.",
                 5000, 100, 20000, 100, " lines"));
         this.saveHidden = registerSetting(new BooleanSetting(
                 "Save Hidden Messages",
                 "Also save messages other mods removed from your chat.",
-                true));
+                false));
         this.restoreSent = registerSetting(new BooleanSetting(
                 "Restore Sent Messages",
                 "Restore the messages and commands you sent to the up-arrow history.",
-                true));
+                false));
         ChatHistoryHooks.bind(this);
         ClientReceiveMessageEvents.GAME_CANCELED.register(this::onHidden);
     }
@@ -218,26 +218,26 @@ public class ChatHistoryFeature extends Feature {
     }
 
     /**
-     * Registers {@code /qtchat clear}, which deletes the saved history after asking.
+     * Adds {@code /qt clearchat}, which deletes the saved history after asking.
      *
      * @param dispatcher the client command dispatcher
      */
     @Override
     public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        LiteralArgumentBuilder<FabricClientCommandSource> confirm = ClientCommands.literal("confirm");
-        confirm.executes(this::executeClearConfirmed);
-        LiteralArgumentBuilder<FabricClientCommandSource> keep = ClientCommands.literal("keep");
-        keep.executes(context -> {
-            QtChat.info("Your chat history was kept.");
-            return 1;
-        });
-        LiteralArgumentBuilder<FabricClientCommandSource> clear = ClientCommands.literal("clear");
-        clear.executes(this::executeClear);
-        clear.then(confirm);
-        clear.then(keep);
-        LiteralArgumentBuilder<FabricClientCommandSource> command = ClientCommands.literal("qtchat");
-        command.then(clear);
-        dispatcher.register(command);
+        for (String root : new String[]{"qt", "qtutils"}) {
+            LiteralArgumentBuilder<FabricClientCommandSource> confirm = ClientCommands.literal("confirm");
+            confirm.executes(this::executeClearConfirmed);
+            LiteralArgumentBuilder<FabricClientCommandSource> keep = ClientCommands.literal("keep");
+            keep.executes(context -> {
+                QtChat.info("Your chat history was kept.");
+                return 1;
+            });
+            LiteralArgumentBuilder<FabricClientCommandSource> clear = ClientCommands.literal("clearchat");
+            clear.executes(this::executeClear);
+            clear.then(confirm);
+            clear.then(keep);
+            dispatcher.register(ClientCommands.literal(root).then(clear));
+        }
     }
 
     /**
@@ -247,7 +247,7 @@ public class ChatHistoryFeature extends Feature {
      */
     @Override
     public Map<String, String> getCommandHelp() {
-        return Map.of("/qtchat clear", "Delete the saved chat history of every server");
+        return Map.of("/qt clearchat", "Delete the saved chat history of every server");
     }
 
     /**
@@ -361,7 +361,7 @@ public class ChatHistoryFeature extends Feature {
         }
         restoreSentLines(chat.getRecentChat(), ready.sent());
         if (QtChat.tipOnce(TIP_ID,
-                "QTUtils now keeps your chat history between sessions. It is saved on this computer only; delete it any time with /qtchat clear.",
+                "QTUtils now keeps your chat history between sessions. It is saved on this computer only; delete it any time with /qt clearchat.",
                 "Open /qt", "/qt", "Open the QTUtils settings")) {
             ConfigManager.save(QTUtilsClient.FEATURES);
         }
@@ -461,8 +461,8 @@ public class ChatHistoryFeature extends Feature {
      */
     private int executeClear(CommandContext<FabricClientCommandSource> context) {
         QtChat.question("Delete the saved chat history of every server? Chat now on screen is not touched.",
-                "/qtchat clear confirm", "Delete the saved history for good",
-                "/qtchat clear keep", "Keep it");
+                "/qt clearchat confirm", "Delete the saved history for good",
+                "/qt clearchat keep", "Keep it");
         return 1;
     }
 

@@ -435,6 +435,46 @@ public final class GuiModelTest {
         layout.loadLook("ghost", HudAlign.RIGHT, false, true);
         check(layout.changedLooks().size() == 2, "a saved look for an unknown id is ignored");
 
+        layout.resetAll();
+        check(!layout.chromaSecondary("a") && !layout.chromaSecondary("ghost"), "secondary chroma starts off");
+        layout.setChromaSecondary("a", true);
+        check(layout.chromaSecondary("a") && !layout.chroma("a") && !layout.isLookDefault("a"), "secondary chroma is its own switch and counts as a look change");
+        layout.setChromaSecondary("ghost", true);
+        check(!layout.chromaSecondary("ghost") && layout.changedLooks().size() == 1, "an unknown id has no secondary chroma");
+        layout.resetLook("a");
+        check(!layout.chromaSecondary("a") && layout.isLookDefault("a"), "reset look turns secondary chroma off");
+        layout.loadLook("a", null, null, null, true);
+        check(layout.chromaSecondary("a") && !layout.chroma("a"), "load restores secondary chroma on its own");
+        layout.loadLook("a", null, null, true, null);
+        check(layout.chromaSecondary("a") && layout.chroma("a"), "a part that was not saved keeps secondary chroma");
+        layout.resetAll();
+        check(!layout.chromaSecondary("a"), "reset all turns secondary chroma off");
+
+        check(layout.width("a") == 0 && layout.height("a") == 0 && layout.isSizeDefault("a"), "a new element has no size of its own");
+        layout.setSize("a", 180, 0);
+        check(layout.width("a") == 180 && layout.height("a") == 0 && !layout.isSizeDefault("a"), "a width is stored on its own");
+        check(!layout.isDefault("a") && layout.saved().containsKey("a"), "a size change is saved even with the place unchanged");
+        layout.setSize("a", 180, 14);
+        check(layout.height("a") == 14 && layout.width("a") == 180, "a height is stored beside the width");
+        layout.setSize("a", -5, 99999);
+        check(layout.width("a") == 0 && layout.height("a") == HudLayout.MAX_SIZE, "sizes are kept in range");
+        layout.setSize("a", 0, 0);
+        check(layout.isSizeDefault("a") && layout.isDefault("a") && layout.saved().isEmpty(), "no size on either side is the plain size");
+        layout.setSize("ghost", 100, 100);
+        check(layout.width("ghost") == 0 && layout.saved().isEmpty(), "an unknown id has no size");
+        layout.setSize("a", 150, 0);
+        layout.reset("a");
+        check(layout.width("a") == 0 && layout.isDefault("a"), "putting the place back also puts the size back");
+        layout.setSize("b", 0, 20);
+        layout.set("b", new HudLayout.Placement(0.5, 0.5, 150));
+        layout.resetAll();
+        check(layout.height("b") == 0 && layout.isDefault("b"), "reset all puts every size back");
+        layout.loadSize("a", 200, 12);
+        check(layout.width("a") == 200 && layout.height("a") == 12, "load restores a saved size");
+        layout.loadSize("ghost", 200, 12);
+        check(layout.saved().size() == 1, "a saved size for an unknown id is ignored");
+        layout.resetAll();
+
         //Primary color
         HudLayout colors = HudLayout.create();
         colors.register("p", 0.1, 0.1);
@@ -472,6 +512,47 @@ public final class GuiModelTest {
         check(ChromaMath.color(1000, 3) == ChromaMath.color(1000 - (long) (ChromaMath.PERIOD_MS * 3 * ChromaMath.STEP), 0), "later characters are the same wave, behind");
         check((ChromaMath.color(123456789L, 42) >>> 24) == 0xFF, "chroma is opaque");
         check(ChromaMath.color(-500, 2) == ChromaMath.color(ChromaMath.PERIOD_MS - 500, 2), "negative time wraps");
+
+        GuiTheme theme = GuiTheme.current();
+        check(theme.chromaSpeed().getValue() == 100, "chroma speed starts at normal");
+        theme.chromaSpeed().setValue(200);
+        long start = 10_000L;
+        int atStart = ChromaMath.color(start, 0);
+        check(atStart == ChromaMath.color(start, 0), "the same moment gives the same color");
+        long later = start + 500L;
+        long expected = start + 1000L;
+        check(ChromaMath.color(later, 0) == new Hsv((expected % ChromaMath.PERIOD_MS) / (float) ChromaMath.PERIOD_MS, ChromaMath.SATURATION, 1f).toRgb(), "double speed moves twice as far");
+        int before = ChromaMath.color(20_000L, 3);
+        theme.chromaSpeed().setValue(50);
+        check(ChromaMath.color(20_000L, 3) == before, "changing the speed does not make the colors jump");
+        long half = 20_000L + 1000L;
+        //The rainbow clock stood at 30000 when the speed changed, and now runs at half speed
+        long scaled = 30_000L + 500L;
+        check(ChromaMath.color(half, 0) == new Hsv((scaled % ChromaMath.PERIOD_MS) / (float) ChromaMath.PERIOD_MS, ChromaMath.SATURATION, 1f).toRgb(), "half speed runs the clock slower");
+        theme.chromaSpeed().setValue(100);
+        ChromaMath.color(30_000L, 0);
+        Map<String, String> chromaSaved = new LinkedHashMap<>();
+        theme.chromaSpeed().setValue(150);
+        chromaSaved.putAll(theme.toMap());
+        check("150".equals(chromaSaved.get("chroma_speed")), "chroma speed is saved");
+        GuiTheme chromaLoaded = GuiTheme.current();
+        chromaLoaded.load(chromaSaved);
+        check(chromaLoaded.chromaSpeed().getValue() == 150, "chroma speed loads back");
+        theme.chromaSpeed().setValue(5);
+        check(theme.chromaSpeed().getValue() == 25, "chroma speed has a slowest value");
+        theme.chromaSpeed().setValue(900);
+        check(theme.chromaSpeed().getValue() == 400, "chroma speed has a fastest value");
+        theme.resetAll();
+        check(theme.chromaSpeed().getValue() == 100 && theme.toMap().isEmpty(), "reset all restores the chroma speed");
+        ChromaMath.color(40_000L, 0);
+        check(ChromaMath.color(50_000L, 0) == ChromaMath.color(50_000L + ChromaMath.PERIOD_MS, 0), "back at normal speed the rainbow repeats every period");
+
+        check(TextContrast.onColor(0xFFFFFFFF) == 0xFF000000, "white text would vanish on white, so black");
+        check(TextContrast.onColor(0xFFFFFF55) == 0xFF000000 && TextContrast.onColor(0xFFFFAA00) == 0xFF000000, "yellow and orange get black text");
+        check(TextContrast.onColor(0xFF4048CF) == 0xFFFFFFFF && TextContrast.onColor(0xFFAA0000) == 0xFFFFFFFF, "the default blue and a dark red get white text");
+        check(TextContrast.onColor(0xFF000000) == 0xFFFFFFFF && TextContrast.onColor(0xFFFF0000) == 0xFFFFFFFF, "black and pure red get white text");
+        check(TextContrast.onColor(0x00FFFFFF) == 0xFF000000, "the alpha is ignored");
+        check(TextContrast.brightness(0xFFFFFFFF) == 255 && TextContrast.brightness(0xFF000000) == 0, "brightness runs from 0 to 255");
     }
 
     private static void editorGeometry() {

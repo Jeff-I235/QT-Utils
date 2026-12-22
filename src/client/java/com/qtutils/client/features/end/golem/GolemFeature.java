@@ -1,8 +1,5 @@
 package com.qtutils.client.features.end.golem;
 
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.context.CommandContext;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Category;
@@ -33,8 +30,6 @@ import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
 import com.qtutils.client.hud.RareDropAlert;
 import com.qtutils.client.hud.RareDropIcons;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -43,6 +38,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
@@ -57,7 +53,6 @@ import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -80,6 +75,8 @@ public class GolemFeature extends Feature implements WarpRule {
     private static final String LOCATION_ID = "golem_location";
     private static final String SPAWN_ID = "golem_spawn";
     private static final String S4_ID = "golem_s4";
+    private static final Identifier EXPLOSION_SOUND =
+            Identifier.fromNamespaceAndPath("minecraft", "entity.generic.explode");
     //How long the health bar stays up after the golem died (10 seconds)
     private static final int HEALTH_LINGER_TICKS = 200;
 
@@ -105,11 +102,6 @@ public class GolemFeature extends Feature implements WarpRule {
 
     //The heading Golem Tools and the Golem Tracker sit under in the settings window
     static final String GOLEM_SUBGROUP = "Golem";
-    //How far from the player a body is looked for by /qtgolem scan and /qtgolem mark
-    private static final int SCAN_RANGE = 40;
-    private static final int MARK_RANGE = 24;
-    //How far above and below the player (blocks) placed heads are looked for by the commands
-    private static final int HEAD_SCAN_HEIGHT = 10;
     private static final int BANNER_SCALE = 4;
     private static final int BANNER_COLOR = 0xFFFFFFFF;
 
@@ -122,12 +114,12 @@ public class GolemFeature extends Feature implements WarpRule {
     private final BooleanSetting showLocation;
     private final BooleanSetting showSpawn;
     private final BooleanSetting showHealthBar;
-    private final ColorSetting healthBarColor;
     private final BooleanSetting showS4Timer;
     private final BooleanSetting s4Message;
     private final BooleanSetting confirmWarp;
     private final BooleanSetting cancelQueuedWarp;
     private final BooleanSetting rareDropAlert;
+    private final BooleanSetting muteExplosions;
     //Rare drops already shown for this kill
     private final Set<GolemLootItem> raresShown = EnumSet.noneOf(GolemLootItem.class);
     //Ticks left to read the last kill's loot labels, and where they lie
@@ -152,6 +144,10 @@ public class GolemFeature extends Feature implements WarpRule {
     private final FightClock s4Clock = new FightClock();
     //Whether each spot's chunks were loaded at the last look, so a spot is searched the tick they arrive
     private final boolean[] spotLoaded = new boolean[GolemSpot.values().length];
+    //Which spots were searched and held no head
+    private final SpotSearch spotSearch = new SpotSearch();
+    //Whether the spot shown was worked out from the others being empty, so seeing the golem can correct it
+    private boolean spotInferred;
 
     private ClientLevel lastLevel;
     private ClientPacketListener lastConnection;
@@ -163,6 +159,8 @@ public class GolemFeature extends Feature implements WarpRule {
     //The stage 4 line, printed on the next tick so it comes after the message that ended it
     private Component pendingS4Line;
     private int tick;
+    //The client tick explosions stay muted until after the golem died
+    private int muteUntilTick;
     private Alert banner = Alert.NONE;
     private int bannerTicks;
     private String protectorLine = "";
@@ -182,60 +180,61 @@ public class GolemFeature extends Feature implements WarpRule {
      */
     public GolemFeature() {
         super("Golem Tools",
-                "Shows the End Stone Protector's stage, location and spawn, with alerts, a highlight, a waypoint and fight results.",
-                Category.END, true);
+                "Golem stage, location, spawn timer, highlight, waypoint and fight results.",
+                Category.END, false);
         this.helperGuis = startPart("Helper GUIs",
-                "The on-screen elements: the golem's stage, location, spawn timer and time since stage 4.");
+                "The on-screen elements: stage, location, timers and health bar.");
         this.showStage = registerSetting(new BooleanSetting("Show Stage",
-                "Show the Golem Stage element.", true));
+                "Show the Golem Stage element.", false));
         this.showLocation = registerSetting(new BooleanSetting("Show Location",
-                "Show the Golem Loc element.", true));
+                "Show the Golem Loc element.", false));
         this.showSpawn = registerSetting(new BooleanSetting("Show Spawn Timer",
-                "Show the Golem Spawn element.", true));
+                "Show the Golem Spawn element.", false));
         this.showS4Timer = registerSetting(new BooleanSetting("Show S4 Timer",
-                "Show how long the golem has been at stage 4.", true));
+                "Show how long the golem has been at stage 4.", false));
         this.showHealthBar = registerSetting(new BooleanSetting("Show Health Bar",
-                "Show the Golem Health element: a bar read from the name tag above the golem, so it needs you close enough to see the tag.", true));
-        this.healthBarColor = registerSetting(new ColorSetting("Health Bar Color",
-                "The color of the filled part of the health bar.", GuiTheme.current()::accent));
+                "Show a bar with the golem's health. You need to be close enough to see its name tag.", false));
 
         this.utilities = startPart("Utilities",
-                "Stage alerts, a highlight and a waypoint on the golem, and fight results in chat.");
+                "Alerts, a highlight, a waypoint, chat results and warp protection.");
         registerSetting(new HeadingSetting("Alerts"));
         this.alert = registerSetting(new BooleanSetting("S4 / S5 Alert",
                 "Alert when the golem reaches stage 4 or 5.",
-                true));
+                false));
         this.alertSound = registerSetting(new BooleanSetting("Alert Sound",
-                "Play a sound with the alert.", true));
+                "Play a sound with the alert.", false));
         this.alertBanner = registerSetting(new BooleanSetting("Alert Banner",
-                "Show a banner with the alert.", true));
+                "Show a banner with the alert.", false));
         this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
-                "Show a notice with the totem of undying animation and play a sound when a Tier Boost Core, Protection VII or a dye drops for you.", true));
+                "Show a notice and play a sound when a rare item drops.", false));
+        registerSetting(new HeadingSetting("Sound"));
+        this.muteExplosions = registerSetting(new BooleanSetting("Mute Explosions",
+                "Mute explosion sounds from stage 5 until the golem is dead.", false));
         registerSetting(new HeadingSetting("Chat"));
         this.lootWeight = registerSetting(new BooleanSetting("Loot Weight",
                 "Print your loot weight when the golem dies.",
-                true));
+                false));
         this.fightStats = registerSetting(new BooleanSetting("Fight Time & DPS",
                 "Print the fight time and your DPS when the golem dies.",
-                true));
+                false));
         this.s4Message = registerSetting(new BooleanSetting("S4 Time in Chat",
-                "Print how long stage 4 took when stage 5 is reached.", true));
+                "Print how long stage 4 took when stage 5 is reached.", false));
         registerSetting(new HeadingSetting("Highlight & Waypoint"));
         this.highlight = new HighlightSettings("the spawned golem", GuiTheme.current()::accent, HighlightMode.OFF)
                 .legacyColor(0xFFFF5555);
         for (Setting<?> setting : highlight.all()) registerSetting(setting);
         Highlights.entities().register(this::highlightFor);
         this.waypoint = registerSetting(new BooleanSetting("Waypoint",
-                "Show a beacon beam over the golem. At stage 5 it hides within 10 blocks.",
-                true));
+                "Show a beacon beam over the golem.",
+                false));
         this.waypointColor = registerSetting(new ColorSetting("Waypoint Color",
                 "The color of the beacon beam.",
                 GuiTheme.current()::accent).legacyDefault(0xFFFFAA00));
         registerSetting(new HeadingSetting("Warps"));
         this.confirmWarp = registerSetting(new BooleanSetting("Confirm Warp at S4",
-                "At stage 4, hold back a warp out of the lobby until you send it again within 5 seconds.", true));
+                "At stage 4, a warp out of the lobby must be sent twice.", false));
         this.cancelQueuedWarp = registerSetting(new BooleanSetting("Cancel Queued Warp at S4/S5",
-                "Drop a warp queued by Warp Cooldown if the golem reaches stage 4 or 5 while it waits.", true));
+                "Cancel a queued warp when the golem reaches stage 4 or 5.", false));
         WorldGizmos.register(this::drawWaypoint);
         registerHudWidget(new StageCard());
         registerHudWidget(new LocationCard());
@@ -243,9 +242,8 @@ public class GolemFeature extends Feature implements WarpRule {
         registerHudWidget(new S4Card());
         registerHudWidget(new HealthBarWidget("golem_health", "Golem Health", 0.37, 0.14,
                 () -> isPartOn(helperGuis) && showHealthBar.getValue(),
-                this::healthDisplay, healthBarColor::getValue,
+                this::healthDisplay, () -> 0,
                 new HealthBarWidget.Display("End Stone Protector", 0.62, "3.1M / 5M (62%)")));
-        GolemSpotStore.load(spots);
         WarpRules.register(this);
     }
 
@@ -265,6 +263,19 @@ public class GolemFeature extends Feature implements WarpRule {
         QtChat.detail(String.format(Locale.ROOT, "The golem is at stage 4. Send /%s again within %ds to leave.",
                 bare, GolemWarpGuard.CONFIRM_MILLIS / 1000));
         return true;
+    }
+
+    /**
+     * Mutes explosion sounds from stage 5 until 2 seconds after the golem dies.
+     *
+     * @param soundId the sound event identifier
+     * @return {@code true} to mute it
+     */
+    @Override
+    public boolean blocksSound(Identifier soundId) {
+        return isPartOn(utilities) && muteExplosions.getValue() && soundId.equals(EXPLOSION_SOUND)
+                && ExplosionMute.active(tracker.stage(), tracker.isSpawned(), tracker.isDead(),
+                fightClock.isRunning(), tick, muteUntilTick);
     }
 
     /**
@@ -332,11 +343,14 @@ public class GolemFeature extends Feature implements WarpRule {
         deathReader.reset();
         fightClock.reset();
         s4Clock.reset();
+        muteUntilTick = 0;
         bannerTicks = 0;
         headPos = null;
         golem = null;
         lastGolemPos = null;
         Arrays.fill(spotLoaded, false);
+        spotSearch.reset();
+        spotInferred = false;
     }
 
     /**
@@ -379,6 +393,7 @@ public class GolemFeature extends Feature implements WarpRule {
                 place == null ? Double.NaN : place.z, System.currentTimeMillis()));
         lastGolemPos = null;
         fightClock.reset();
+        muteUntilTick = tick + ExplosionMute.LINGER_TICKS;
         tracker.onDeath();
         //The bar stays up at zero for a while, so the kill can be seen
         health.markDead();
@@ -466,9 +481,12 @@ public class GolemFeature extends Feature implements WarpRule {
             boolean sawSpawn = tracker.spawnCountdown().isRunning() || tracker.spawnCountdown().isFinished();
             fightClock.start(nowMillis(), ServerClock.shared().ticks(), sawSpawn);
         }
-        if (tracker.needsSpot()) {
+        if (tracker.needsSpot() || spotInferred) {
             GolemSpot spot = spots.nearest(golem.getX(), golem.getY(), golem.getZ(), SPAWNED_REACH);
-            if (spot != null) tracker.setSpot(spot);
+            if (spot != null) {
+                tracker.setSpot(spot);
+                spotInferred = false;
+            }
         }
     }
 
@@ -528,6 +546,11 @@ public class GolemFeature extends Feature implements WarpRule {
             headPos = null;
         }
         GolemStage stage = tracker.stage();
+        if (tracker.isDead() || stage == null || !stage.hasBody()) {
+            //The next golem starts a new search
+            spotSearch.reset();
+            spotInferred = false;
+        }
         if (headPos != null || tracker.isSpawned() || tracker.isDead() || stage == null || !stage.hasBody()) return;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (GolemSpot spot : GolemSpot.values()) {
@@ -541,8 +564,16 @@ public class GolemFeature extends Feature implements WarpRule {
             if (head != null) {
                 headPos = head;
                 tracker.setSpot(spot);
+                spotInferred = false;
                 return;
             }
+            spotSearch.foundEmpty(spot);
+        }
+        //Five spots seen empty: the golem is at the sixth, whose blocks may not be loaded yet
+        GolemSpot left = spotSearch.lastLeft();
+        if (left != null && tracker.spot() == null) {
+            tracker.setSpot(left);
+            spotInferred = true;
         }
     }
 
@@ -643,7 +674,7 @@ public class GolemFeature extends Feature implements WarpRule {
     }
 
     /**
-     * Finds the middle of the golem: the risen golem, else its head, else its recorded spot.
+     * Finds the middle of the golem: the risen golem, else its head, else its known spot.
      *
      * @param partialTick the fraction of a tick since the last one
      * @return the point, or {@code null} if the golem has not been found
@@ -736,175 +767,6 @@ public class GolemFeature extends Feature implements WarpRule {
         if (entity instanceof IronGolem) return true;
         Component name = entity.getCustomName();
         return name != null && GolemTracker.isProtectorName(name.getString());
-    }
-
-    /**
-     * Finds the spawned golem's Iron Golem or name tag nearest to the player.
-     *
-     * @param client the client
-     * @param range  how far (blocks) to look
-     * @return the entity, or {@code null} if there is none in reach
-     */
-    private Entity nearestSpawnedGolem(Minecraft client, int range) {
-        if (client.level == null || client.player == null) return null;
-        Entity best = null;
-        double bestDistance = (double) range * range;
-        for (Entity entity : client.level.entitiesForRendering()) {
-            if (!isSpawnedGolem(entity)) continue;
-            double distance = entity.distanceToSqr(client.player);
-            if (distance <= bestDistance) {
-                bestDistance = distance;
-                best = entity;
-            }
-        }
-        return best;
-    }
-
-    /**
-     * Finds the placed head nearest to the player.
-     *
-     * @param client the client
-     * @param range  how far across (blocks) to look
-     * @return the block, or {@code null} if there is none in reach
-     */
-    private BlockPos nearestHead(Minecraft client, int range) {
-        List<BlockPos> found = headsNear(client, range);
-        return found.isEmpty() ? null : found.get(0);
-    }
-
-    /**
-     * Lists the placed heads near the player, nearest first.
-     *
-     * @param client the client
-     * @param range  how far across (blocks) to look
-     * @return the blocks
-     */
-    private List<BlockPos> headsNear(Minecraft client, int range) {
-        List<BlockPos> found = new ArrayList<>();
-        ClientLevel level = client.level;
-        if (level == null || client.player == null) return found;
-        BlockPos center = client.player.blockPosition();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int x = center.getX() - range; x <= center.getX() + range; x++) {
-            for (int z = center.getZ() - range; z <= center.getZ() + range; z++) {
-                for (int y = center.getY() - HEAD_SCAN_HEIGHT; y <= center.getY() + HEAD_SCAN_HEIGHT; y++) {
-                    if (isHead(level, pos, x, y, z)) found.add(pos.immutable());
-                }
-            }
-        }
-        found.sort((a, b) -> Double.compare(a.distSqr(center), b.distSqr(center)));
-        return found;
-    }
-
-    /**
-     * Registers {@code /qtgolem spots|mark|scan|reset}, all of them debug commands.
-     *
-     * @param dispatcher the client command dispatcher
-     */
-    @Override
-    public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        //All of these are debug commands: they only exist for players who turned on debug mode with /qt debug
-        LiteralArgumentBuilder<FabricClientCommandSource> mark = ClientCommands.literal("mark");
-        for (GolemSpot spot : GolemSpot.values()) {
-            mark.then(ClientCommands.literal(spot.id()).executes(context -> executeMark(spot)));
-        }
-        mark.requires(source -> DebugMode.isEnabled());
-        LiteralArgumentBuilder<FabricClientCommandSource> spotsCommand = ClientCommands.literal("spots");
-        spotsCommand.requires(source -> DebugMode.isEnabled());
-        spotsCommand.executes(this::executeSpots);
-        LiteralArgumentBuilder<FabricClientCommandSource> scan = ClientCommands.literal("scan");
-        scan.requires(source -> DebugMode.isEnabled());
-        scan.executes(this::executeScan);
-        LiteralArgumentBuilder<FabricClientCommandSource> reset = ClientCommands.literal("reset");
-        reset.requires(source -> DebugMode.isEnabled());
-        reset.executes(this::executeReset);
-        LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal("qtgolem");
-        root.then(spotsCommand);
-        root.then(mark);
-        root.then(scan);
-        root.then(reset);
-        dispatcher.register(root);
-    }
-
-    /**
-     * Lists the commands for the help screen.
-     *
-     * @return command and description
-     */
-    @Override
-    public Map<String, String> getCommandHelp() {
-        Map<String, String> help = new LinkedHashMap<>();
-        if (!DebugMode.isEnabled()) return help;
-        help.put("/qtgolem spots", "List where each of the six golem spots is");
-        help.put("/qtgolem mark <spot>", "Record a golem spot at the nearest placed head, or where you stand");
-        help.put("/qtgolem scan", "List placed heads near you and what the tab list says");
-        help.put("/qtgolem reset", "Forget the spots you recorded");
-        return help;
-    }
-
-    private int executeSpots(CommandContext<FabricClientCommandSource> context) {
-        QtChat.info("Golem spots (left, right and front as seen from the Dragon's Gate facing the egg):");
-        for (GolemSpot spot : GolemSpot.values()) {
-            double[] at = spots.position(spot);
-            String where = at == null ? "not recorded yet, use /qtgolem mark " + spot.id()
-                    : String.format(Locale.ROOT, "%.0f, %.0f, %.0f (%s)", at[0], at[1], at[2],
-                            spots.isMarked(spot) ? "recorded" : "built in");
-            QtChat.detail(spot.label() + ": " + where);
-        }
-        return 1;
-    }
-
-    private int executeMark(GolemSpot spot) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null) return 0;
-        BlockPos head = nearestHead(client, MARK_RANGE);
-        //After the golem spawned there is no head any more, so its own position is used
-        Entity golem = head == null ? nearestSpawnedGolem(client, MARK_RANGE) : null;
-        double x = head != null ? head.getX() + 0.5 : golem != null ? golem.getX() : client.player.getX();
-        double y = head != null ? head.getY() : golem != null ? golem.getY() : client.player.getY();
-        double z = head != null ? head.getZ() + 0.5 : golem != null ? golem.getZ() : client.player.getZ();
-        spots.mark(spot, x, y, z);
-        GolemSpotStore.save(spots);
-        if (head != null || golem != null) tracker.setSpot(spot);
-        QtChat.info(String.format(Locale.ROOT, "Recorded %s at %.1f, %.0f, %.1f from %s.", spot.label(), x, y, z,
-                head != null ? "the nearest placed head"
-                        : golem != null ? "the spawned golem"
-                        : "where you stand (no placed head or golem within 24 blocks)"));
-        return 1;
-    }
-
-    private int executeScan(CommandContext<FabricClientCommandSource> context) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.level == null || client.player == null) return 0;
-        QtChat.info("Golem scan:");
-        QtChat.detail("Tab line: " + (protectorLine.isEmpty() ? "none" : protectorLine));
-        GolemStage stage = tracker.stage();
-        GolemSpot spot = tracker.spot();
-        QtChat.detail("Stage: " + (stage == null ? "none" : stage.index() + " " + stage.label())
-                + ", spot: " + (spot == null ? "none" : spot.label()));
-        List<BlockPos> heads = headsNear(client, SCAN_RANGE);
-        if (heads.isEmpty()) QtChat.detail("No placed head within " + SCAN_RANGE + " blocks.");
-        for (int index = 0; index < Math.min(heads.size(), 10); index++) {
-            BlockPos head = heads.get(index);
-            GolemSpot near = spots.classify(head.getX() + 0.5, head.getY(), head.getZ() + 0.5);
-            QtChat.detail(String.format(Locale.ROOT, "Placed head at %d, %d, %d (%s)", head.getX(), head.getY(),
-                    head.getZ(), near == null ? "no spot" : near.label()));
-        }
-        for (Entity entity : client.level.entitiesForRendering()) {
-            if (isSpawnedGolem(entity) && entity.distanceToSqr(client.player) <= (double) SCAN_RANGE * SCAN_RANGE) {
-                QtChat.detail(String.format(Locale.ROOT, "%s at %.1f, %.1f, %.1f", entity instanceof IronGolem
-                        ? "Iron Golem" : "Golem name tag (" + entity.getCustomName().getString() + ")",
-                        entity.getX(), entity.getY(), entity.getZ()));
-            }
-        }
-        return 1;
-    }
-
-    private int executeReset(CommandContext<FabricClientCommandSource> context) {
-        spots.clearMarks();
-        GolemSpotStore.save(spots);
-        QtChat.info("Forgot the golem spots you recorded.");
-        return 1;
     }
 
     //The card all three HUD elements share: a label and a value in the accent color

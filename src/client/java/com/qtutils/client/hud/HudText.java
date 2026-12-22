@@ -4,6 +4,9 @@ import com.qtutils.client.gui.model.ChromaMath;
 import com.qtutils.client.gui.model.HudLayout;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+
+import java.util.Optional;
 
 /**
  * Builds the text of an element that is drawn in its primary color (its title and keys): one color,
@@ -43,6 +46,34 @@ public final class HudText {
      */
     public static MutableComponent keyValue(String id, String key, Component value) {
         return Component.empty().append(primary(id, key + ": ", false)).append(value);
+    }
+
+    /**
+     * Puts a moving rainbow on the parts of a line that have no color of their own, which are the
+     * parts drawn in an element's secondary color. Parts with a color, such as the keys, stay as
+     * they are.
+     *
+     * @param line the line
+     * @return the line with its uncolored text in chroma
+     */
+    public static Component secondaryChroma(Component line) {
+        long now = System.currentTimeMillis();
+        MutableComponent root = Component.empty();
+        int[] index = {0};
+        line.visit((Style style, String text) -> {
+            if (style.getColor() != null) {
+                root.append(Component.literal(text).withStyle(style));
+                return Optional.<Object>empty();
+            }
+            for (int offset = 0; offset < text.length(); ) {
+                int codePoint = text.codePointAt(offset);
+                offset += Character.charCount(codePoint);
+                int color = ChromaMath.color(now, index[0]++) & 0xFFFFFF;
+                root.append(Component.literal(new String(Character.toChars(codePoint))).withStyle(style.withColor(color)));
+            }
+            return Optional.<Object>empty();
+        }, Style.EMPTY);
+        return root;
     }
 
     /**

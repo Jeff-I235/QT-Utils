@@ -37,7 +37,7 @@ public class CustomHandFeature extends Feature {
      */
     public CustomHandFeature() {
         super("Custom Hand",
-                "Moves, turns and resizes your first-person hand and item, changes how fast it swings and adds the 1.7 block pose. Visual only.",
+                "Move, turn and resize your first-person hand and item. Visual only.",
                 Category.RENDER, false);
         registerSetting(new HeadingSetting("Position"));
         this.positionX = registerSetting(new IntSetting("Position X",
@@ -72,9 +72,9 @@ public class CustomHandFeature extends Feature {
                 false));
         this.affectOffHand = registerSetting(new BooleanSetting("Include Off Hand",
                 "Also apply to the off hand, mirrored.",
-                true));
+                false));
         this.blockHit = registerSetting(new BooleanSetting("1.7 Block Hit",
-                "Show the old sword blocking pose while holding right-click. Animation only.",
+                "Show the old sword blocking pose. Animation only.",
                 false));
         instance = this;
     }

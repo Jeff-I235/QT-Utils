@@ -13,7 +13,7 @@ import java.util.Properties;
 /**
  * Keeps the Zealot Tracker's counts in the config folder, so a session carries on after the game is
  * closed and reopened. It writes a few seconds after the counts change and once more when the game
- * closes. {@code /qtzealot reset} starts a new session and clears the saved counts.
+ * closes. the Reset Zealot Session button starts a new session and clears the saved counts.
  */
 final class SessionStore {
 

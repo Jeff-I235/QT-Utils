@@ -126,10 +126,10 @@ public final class GolemTrackerFeature extends Feature {
      */
     public GolemTrackerFeature() {
         super("Golem Tracker",
-                "Shows your golem kills, DPS, fight and spawn times and loot, kept over every session.",
-                Category.END, true);
+                "Tracks your golem kills, DPS, times and loot.",
+                Category.END, false);
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",
-                "Show the element only while you are in The End.", true));
+                "Show the element only while you are in The End.", false));
         registerSetting(new HeadingSetting("Stats"));
         stat("Golem Kills", () -> number(stats.kills()));
         stat("Average DPS", () -> dps(stats.averageDps()));
@@ -141,10 +141,10 @@ public final class GolemTrackerFeature extends Feature {
         this.showDropRate = registerSetting(new BooleanSetting("Show Droprate",
                 "Show the share of your kills each rare drop came from.", false));
         this.countCrystals = registerSetting(new BooleanSetting("Count Dragon Crystals",
-                "Add the Crystal Fragments you get from breaking end crystals in a dragon fight to the Crystal Fragment total.",
-                true));
+                "Count Crystal Fragments from end crystals in dragon fights.",
+                false));
         for (GolemLootItem item : GolemLootItem.values()) {
-            lootShown.put(item, registerSetting(new BooleanSetting(item.display(), "", item.shownByDefault())));
+            lootShown.put(item, registerSetting(new BooleanSetting(item.display(), "", false)));
         }
         registerHudWidget(new TrackerCard());
         load();
@@ -152,7 +152,7 @@ public final class GolemTrackerFeature extends Feature {
 
     //Adds a stat line and its switch
     private void stat(String label, Supplier<String> value) {
-        BooleanSetting shown = registerSetting(new BooleanSetting(label, "", true));
+        BooleanSetting shown = registerSetting(new BooleanSetting(label, "", false));
         statLines.add(new StatLine(shown, label, value));
     }
 
@@ -174,6 +174,17 @@ public final class GolemTrackerFeature extends Feature {
     @Override
     public String getPageTitle() {
         return "Stats Tracker";
+    }
+
+    /**
+     * Keeps counting kills and drops while the tracker is switched off, so the totals are complete
+     * when it is turned on.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean tracksWhileDisabled() {
+        return true;
     }
 
     /**

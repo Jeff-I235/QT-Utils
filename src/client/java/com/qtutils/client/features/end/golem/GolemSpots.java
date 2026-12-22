@@ -6,8 +6,7 @@ import java.util.Map;
 /**
  * Where each of the six spots is, and which one a position belongs to.
  * <p>
- * All six spots start with coordinates recorded in game; any that turn out to be off are
- * recorded again with {@code /qtgolem mark}. A player's own marks replace the starting ones.
+ * The six spots are fixed places in The End, with coordinates recorded in game.
  */
 public final class GolemSpots {
 
@@ -21,43 +20,35 @@ public final class GolemSpots {
     public static final int HEAD_MIN_Y = 4;
     public static final int HEAD_MAX_Y = 11;
 
-    private final Map<GolemSpot, double[]> start = new EnumMap<>(GolemSpot.class);
-    private final Map<GolemSpot, double[]> marks = new EnumMap<>(GolemSpot.class);
+    private final Map<GolemSpot, double[]> positions = new EnumMap<>(GolemSpot.class);
 
     /**
-     * Creates the table with the starting coordinates.
+     * Creates the table with the six known coordinates.
      *
      * @return the table
      */
     public static GolemSpots withStart() {
         GolemSpots spots = new GolemSpots();
         //Recorded in game at the golem's head block; the y is a few blocks above the ground
-        spots.start.put(GolemSpot.LEFT, new double[] {-648, 6, -219});
-        spots.start.put(GolemSpot.MIDDLE_FRONT, new double[] {-643, 9, -269});
-        spots.start.put(GolemSpot.MIDDLE, new double[] {-688, 9, -272});
-        spots.start.put(GolemSpot.MIDDLE_BACK, new double[] {-726, 8, -284});
-        spots.start.put(GolemSpot.RIGHT_FRONT, new double[] {-638, 8, -328});
-        spots.start.put(GolemSpot.RIGHT_BACK, new double[] {-678, 7, -332});
+        spots.positions.put(GolemSpot.LEFT, new double[] {-648, 6, -219});
+        spots.positions.put(GolemSpot.MIDDLE_FRONT, new double[] {-643, 9, -269});
+        spots.positions.put(GolemSpot.MIDDLE, new double[] {-688, 9, -272});
+        spots.positions.put(GolemSpot.MIDDLE_BACK, new double[] {-726, 8, -284});
+        spots.positions.put(GolemSpot.RIGHT_FRONT, new double[] {-638, 8, -328});
+        spots.positions.put(GolemSpot.RIGHT_BACK, new double[] {-678, 7, -332});
         return spots;
     }
 
     /**
-     * Records where a spot is.
+     * Sets where a spot is.
      *
      * @param spot the spot
      * @param x    the x position
      * @param y    the y position
      * @param z    the z position
      */
-    public void mark(GolemSpot spot, double x, double y, double z) {
-        marks.put(spot, new double[] {x, y, z});
-    }
-
-    /**
-     * Forgets every mark, so the starting coordinates apply again.
-     */
-    public void clearMarks() {
-        marks.clear();
+    public void put(GolemSpot spot, double x, double y, double z) {
+        positions.put(spot, new double[] {x, y, z});
     }
 
     /**
@@ -67,10 +58,8 @@ public final class GolemSpots {
      * @return x, y, z, or {@code null} if nothing is known about it
      */
     public double[] position(GolemSpot spot) {
-        double[] marked = marks.get(spot);
-        if (marked != null) return marked.clone();
-        double[] begin = start.get(spot);
-        return begin == null ? null : begin.clone();
+        double[] at = positions.get(spot);
+        return at == null ? null : at.clone();
     }
 
     /**
@@ -86,16 +75,6 @@ public final class GolemSpots {
         int x = (int) Math.floor(at[0]);
         int z = (int) Math.floor(at[2]);
         return new int[] {x - HEAD_RADIUS, x + HEAD_RADIUS, HEAD_MIN_Y, HEAD_MAX_Y, z - HEAD_RADIUS, z + HEAD_RADIUS};
-    }
-
-    /**
-     * Tells whether the player recorded this spot.
-     *
-     * @param spot the spot
-     * @return {@code true} if marked
-     */
-    public boolean isMarked(GolemSpot spot) {
-        return marks.containsKey(spot);
     }
 
     /**

@@ -1,7 +1,9 @@
 package com.qtutils.client.hud;
 
+import com.qtutils.client.gui.model.ChromaMath;
 import com.qtutils.client.gui.model.HudAlign;
 import com.qtutils.client.gui.model.HudLayout;
+import com.qtutils.client.gui.model.Rect;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -69,6 +71,109 @@ public abstract class HudWidget {
     }
 
     /**
+     * Returns the width the player gave the widget in the GUI editor, for a widget that can be
+     * widened or narrowed.
+     *
+     * @param fallback the width to use when the player gave none
+     * @return the width in pixels at 100%
+     */
+    protected final int customWidth(int fallback) {
+        int width = HudLayout.current().width(id);
+        return width > 0 ? width : fallback;
+    }
+
+    /**
+     * Returns the height the player gave the widget in the GUI editor, for a widget that can be
+     * made taller or shorter.
+     *
+     * @param fallback the height to use when the player gave none
+     * @return the height in pixels at 100%
+     */
+    protected final int customHeight(int fallback) {
+        int height = HudLayout.current().height(id);
+        return height > 0 ? height : fallback;
+    }
+
+    /**
+     * Tells whether the GUI editor lets the player widen and narrow part of this widget with
+     * handles on its sides. Only some widgets can be resized this way. A widget that says yes
+     * reads its width with {@link #customWidth} and returns the part in {@link #resizeBox()}.
+     *
+     * @return {@code true} if it can
+     */
+    public boolean resizableWidth() {
+        return false;
+    }
+
+    /**
+     * Tells whether the GUI editor lets the player make part of this widget taller and shorter. A
+     * widget that says yes reads its height with {@link #customHeight} and returns the part in
+     * {@link #resizeBox()}.
+     *
+     * @return {@code true} if it can
+     */
+    public boolean resizableHeight() {
+        return false;
+    }
+
+    /**
+     * Returns the part of the widget the resize handles sit on, as measured last, at 100% and
+     * relative to the widget's top-left corner. Empty for a widget that cannot be resized.
+     *
+     * @return the rectangle
+     */
+    public Rect resizeBox() {
+        return Rect.EMPTY;
+    }
+
+    /**
+     * Returns the narrowest the resizable part can be made.
+     *
+     * @return the width in pixels at 100%
+     */
+    public int minWidth() {
+        return 40;
+    }
+
+    /**
+     * Returns the widest the resizable part can be made.
+     *
+     * @return the width in pixels at 100%
+     */
+    public int maxWidth() {
+        return 400;
+    }
+
+    /**
+     * Returns the shortest the resizable part can be made.
+     *
+     * @return the height in pixels at 100%
+     */
+    public int minHeight() {
+        return 8;
+    }
+
+    /**
+     * Returns the tallest the resizable part can be made.
+     *
+     * @return the height in pixels at 100%
+     */
+    public int maxHeight() {
+        return 120;
+    }
+
+    /**
+     * Returns the widget's secondary color as it is drawn now: the secondary color, or the current
+     * color of the rainbow when chroma is on for it. For fills and other things that are not text.
+     *
+     * @return the color as opaque ARGB
+     */
+    protected final int secondaryDrawColor() {
+        if (!HudLayout.current().chromaSecondary(id)) return secondaryColor();
+        return ChromaMath.color(System.currentTimeMillis(), 0) | 0xFF000000;
+    }
+
+    /**
      * Makes text in the widget's primary color, or in chroma if the player turned that on. Use it
      * for the title and for keys such as {@code Kills: }.
      *
@@ -110,10 +215,12 @@ public abstract class HudWidget {
         HudAlign align = HudLayout.current().align(id);
         int contentWidth = size.w() - (CARD_PADDING * 2);
         int textY = CARD_PADDING;
+        boolean chroma = HudLayout.current().chromaSecondary(id);
         for (Component line : lines) {
             int textX = CARD_PADDING + align.offset(contentWidth, font.width(line));
+            Component drawn = chroma ? HudText.secondaryChroma(line) : line;
             //Without a background the text gets a shadow so it stays readable
-            graphics.text(font, line, textX, textY, secondaryColor(), !background);
+            graphics.text(font, drawn, textX, textY, secondaryColor(), !background);
             textY += CARD_LINE_HEIGHT;
         }
     }

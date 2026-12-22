@@ -7,16 +7,16 @@ import java.util.Locale;
  */
 public enum GolemLootItem {
     //Enchanted End Stone, Crystal Fragments and the shard come with nearly every kill, so a drop rate says nothing
-    ENCHANTED_END_STONE("Enchanted End Stone", Rarity.UNCOMMON, true, true, false),
-    CRYSTAL_FRAGMENT("Crystal Fragment", Rarity.EPIC, true, true, false),
-    TIER_BOOST_CORE("Tier Boost Core", Rarity.LEGENDARY, false, true, true),
-    PROTECTION_VII("Protection VII Book", Rarity.CHROMA, false, true, true),
-    PROTECTOR_SHARD("End Stone Protector Shard", Rarity.LEGENDARY, false, true, false),
-    PEARLESCENT_DYE("Pearlescent Dye", Rarity.LEGENDARY, false, true, true),
+    ENCHANTED_END_STONE("Enchanted End Stone", Rarity.UNCOMMON, true, false),
+    CRYSTAL_FRAGMENT("Crystal Fragment", Rarity.EPIC, true, false),
+    TIER_BOOST_CORE("Tier Boost Core", Rarity.LEGENDARY, false, true),
+    PROTECTION_VII("Protection VII Book", Rarity.CHROMA, false, true),
+    PROTECTOR_SHARD("End Stone Protector Shard", Rarity.LEGENDARY, false, false),
+    PEARLESCENT_DYE("Pearlescent Dye", Rarity.LEGENDARY, false, true),
     //Not in the current loot pool, but kept so older drops can still be counted and shown
-    END_STONE_ROSE("End Stone Rose", Rarity.RARE, false, false, true),
-    EPIC_GOLEM_PET("Epic Golem Pet", Rarity.EPIC, false, false, true),
-    LEGENDARY_GOLEM_PET("Legendary Golem Pet", Rarity.LEGENDARY, false, false, true);
+    END_STONE_ROSE("End Stone Rose", Rarity.RARE, false, true),
+    EPIC_GOLEM_PET("Epic Golem Pet", Rarity.EPIC, false, true),
+    LEGENDARY_GOLEM_PET("Legendary Golem Pet", Rarity.LEGENDARY, false, true);
 
     /**
      * The color an item's name has in the game.
@@ -48,14 +48,12 @@ public enum GolemLootItem {
     private final String display;
     private final Rarity rarity;
     private final boolean stacks;
-    private final boolean shownByDefault;
     private final boolean showsDropRate;
 
-    GolemLootItem(String display, Rarity rarity, boolean stacks, boolean shownByDefault, boolean showsDropRate) {
+    GolemLootItem(String display, Rarity rarity, boolean stacks, boolean showsDropRate) {
         this.display = display;
         this.rarity = rarity;
         this.stacks = stacks;
-        this.shownByDefault = shownByDefault;
         this.showsDropRate = showsDropRate;
     }
 
@@ -104,15 +102,6 @@ public enum GolemLootItem {
      */
     public boolean stacks() {
         return stacks;
-    }
-
-    /**
-     * Tells whether the tracker shows the item until the player turns it off.
-     *
-     * @return {@code true} for the current loot pool
-     */
-    public boolean shownByDefault() {
-        return shownByDefault;
     }
 
     /**

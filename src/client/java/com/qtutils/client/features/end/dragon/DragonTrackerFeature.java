@@ -78,17 +78,17 @@ public final class DragonTrackerFeature extends Feature {
      */
     public DragonTrackerFeature() {
         super("Dragon Tracker",
-                "Shows your dragon kills and Ender Dragon pets, and keeps every drop for /qt dragonstats.",
-                Category.END, true);
+                "Tracks your dragon kills and drops.",
+                Category.END, false);
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",
-                "Show the element only while you are in The End.", true));
+                "Show the element only while you are in The End.", false));
         registerSetting(new HeadingSetting("Stats"));
-        this.showKills = registerSetting(new BooleanSetting("Dragon Kills", "", true));
+        this.showKills = registerSetting(new BooleanSetting("Dragon Kills", "", false));
         registerSetting(new HeadingSetting("Loot"));
         this.showDropRate = registerSetting(new BooleanSetting("Show Droprate",
                 "Show the share of your kills each pet came from.", false));
-        this.showEpic = registerSetting(new BooleanSetting(DragonDrops.EPIC_PET.display(), "", true));
-        this.showLegendary = registerSetting(new BooleanSetting(DragonDrops.LEGENDARY_PET.display(), "", true));
+        this.showEpic = registerSetting(new BooleanSetting(DragonDrops.EPIC_PET.display(), "", false));
+        this.showLegendary = registerSetting(new BooleanSetting(DragonDrops.LEGENDARY_PET.display(), "", false));
         registerHudWidget(new TrackerCard());
         load();
     }
@@ -111,6 +111,17 @@ public final class DragonTrackerFeature extends Feature {
     @Override
     public String getPageTitle() {
         return "Stats Tracker";
+    }
+
+    /**
+     * Keeps counting kills and drops while the tracker is switched off, so the totals are complete
+     * when it is turned on.
+     *
+     * @return {@code true}
+     */
+    @Override
+    public boolean tracksWhileDisabled() {
+        return true;
     }
 
     /**

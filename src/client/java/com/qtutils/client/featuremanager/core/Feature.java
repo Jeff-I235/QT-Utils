@@ -231,7 +231,7 @@ public abstract class Feature {
      * @return the part
      */
     protected Part startPart(String title, String description) {
-        BooleanSetting on = new BooleanSetting(title, "Turns " + title + " on or off.", true);
+        BooleanSetting on = new BooleanSetting(title, "Turns " + title + " on or off.", false);
         settings.add(on);
         Part part = new Part(title, description, on, new ArrayList<>());
         parts.add(part);
@@ -317,6 +317,35 @@ public abstract class Feature {
      * @param pitch   the sound pitch
      */
     public void onSoundEvent(Identifier soundId, double x, double y, double z, float volume, float pitch) {}
+
+    /**
+     * Asks whether a sound the server sent should not be played. Features still hear the sound
+     * through {@link #onSoundEvent}; only the game is kept from playing it.
+     *
+     * @param soundId the sound event identifier
+     * @return {@code true} to mute it
+     */
+    public boolean blocksSound(Identifier soundId) {
+        return false;
+    }
+
+    /**
+     * Observer hook invoked when the game sends a command to the server, after the other checks
+     * let it through, while this feature is enabled.
+     *
+     * @param command the command without its slash
+     */
+    public void onCommandSent(String command) {}
+
+    /**
+     * Tells whether the feature keeps reading chat and the world while it is switched off, so that
+     * what it counts stays complete. Its on-screen elements still follow the switch.
+     *
+     * @return {@code true} to keep counting
+     */
+    public boolean tracksWhileDisabled() {
+        return false;
+    }
 
     /**
      * Observer hook invoked at the end of each client tick when this feature is enabled.

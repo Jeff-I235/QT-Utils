@@ -5,7 +5,6 @@ import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
-import com.qtutils.client.featuremanager.settings.ColorSetting;
 import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.features.end.boss.BossHealth;
@@ -79,7 +78,6 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final Part utilities;
     private final BooleanSetting showSpawn;
     private final BooleanSetting showHealthBar;
-    private final ColorSetting healthBarColor;
     private final BooleanSetting matchHealthBar;
     private final BooleanSetting hideVanillaBar;
     private final BooleanSetting matchHighlight;
@@ -131,42 +129,39 @@ public final class DragonFeature extends Feature implements WarpRule {
      */
     public DragonFeature() {
         super("Dragon Tools",
-                "Shows the dragon spawn countdown, highlights the dragon, and prints its loot quality and your DPS.",
-                Category.END, true);
-        this.helperGuis = startPart("Helper GUIs", "The on-screen elements: the countdown from the eighth eye to the spawn.");
+                "Dragon spawn countdown, health bar, highlight, loot quality and DPS.",
+                Category.END, false);
+        this.helperGuis = startPart("Helper GUIs", "The on-screen elements: spawn countdown and health bar.");
         this.showSpawn = registerSetting(new BooleanSetting("Show Spawn Timer",
-                "Show the Dragon Spawn element.", true));
+                "Show the Dragon Spawn element.", false));
         this.showHealthBar = registerSetting(new BooleanSetting("Show Health Bar",
-                "Show the Dragon Health element: a bar read from the scoreboard, or from the boss bar when the scoreboard has no health.", true));
-        this.healthBarColor = registerSetting(new ColorSetting("Health Bar Color",
-                "The color of the filled part of the health bar. Used when Match Health Bar to Dragon is off, or the dragon's kind is not known.",
-                GuiTheme.current()::accent));
+                "Show a bar with the dragon's health.", false));
         this.matchHealthBar = registerSetting(new BooleanSetting("Match Health Bar to Dragon",
-                "Color the health bar like the dragon: orange for Superior, red for Strong, purple for Unstable, beige for Old, gray for Protector, aqua for Wise and white for Young.",
+                "Color the name and bar by dragon type.",
                 false));
         this.hideVanillaBar = registerSetting(new BooleanSetting("Hide Vanilla Boss Bar",
-                "Hide the game's own boss bar at the top of the screen while it shows a dragon. Other boss bars stay.",
+                "Hide the game's own boss bar for dragons.",
                 false));
         HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, this::withoutDragonBars);
 
         this.utilities = startPart("Utilities",
-                "Loot quality and fight results in chat, a highlight on the dragon, and rare drop notices.");
+                "Chat results, highlights, a rare drop alert and warp protection.");
         registerSetting(new HeadingSetting("Alerts"));
         this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
-                "Show a notice with the totem of undying animation and play a sound when an Epic or Legendary Ender Dragon pet or a dye drops for you.", true));
+                "Show a notice and play a sound when a rare pet or dye drops.", false));
         registerSetting(new HeadingSetting("Boss Bar"));
         this.cleanBossBar = registerSetting(new BooleanSetting("Remove Stuck Boss Bar",
-                "Remove the dragon boss bar at the top of the screen when no dragon is alive, as when dragons die too fast for the server to remove it or you join a lobby where it is stuck.", true));
+                "Hide the dragon boss bar when it is stuck with no dragon alive.", false));
         registerSetting(new HeadingSetting("Chat"));
         this.lootQuality = registerSetting(new BooleanSetting("Loot Quality",
-                "Print your loot quality when the dragon dies, with the drops it reaches.", true));
+                "Print your loot quality in chat when the dragon dies.", false));
         this.fightStats = registerSetting(new BooleanSetting("Fight Time & DPS",
-                "Print the fight time and your DPS when the dragon dies.", true));
+                "Print the fight time and your DPS when the dragon dies.", false));
         registerSetting(new HeadingSetting("Highlight"));
         this.highlight = new HighlightSettings("the dragon", GuiTheme.current()::accent, HighlightMode.OFF);
         for (Setting<?> setting : highlight.all()) registerSetting(setting);
         this.matchHighlight = registerSetting(new BooleanSetting("Match Highlight to Dragon",
-                "Color the dragon's highlight like the dragon (see Match Health Bar to Dragon for the colors) instead of the Highlight Color. Does not change the end crystal highlight.",
+                "Color the highlight by dragon type.",
                 false));
         registerSetting(new HeadingSetting("End Crystal Highlight"));
         this.crystalHighlight = new HighlightSettings("Crystal", "the end crystals", GuiTheme.current()::accent,
@@ -175,9 +170,9 @@ public final class DragonFeature extends Feature implements WarpRule {
         Highlights.entities().register(this::highlightFor);
         registerSetting(new HeadingSetting("Warps"));
         this.cancelOnSpawn = registerSetting(new BooleanSetting("Cancel Queued Warp on Dragon Spawn",
-                "Drop a warp queued by Warp Cooldown if the dragon spawns while it waits.", true));
+                "Cancel a queued warp when the dragon spawns.", false));
         this.cancelOnEyes = registerSetting(new BooleanSetting("Cancel Queued Warp on Eye Placed",
-                "Drop a warp queued by Warp Cooldown if a Summoning Eye is placed while it waits.", true));
+                "Cancel a queued warp when a Summoning Eye is placed.", false));
         registerHudWidget(new SpawnCard());
         registerHudWidget(new HealthBarWidget("dragon_health", "Dragon Health", 0.37, 0.07,
                 () -> isPartOn(helperGuis) && showHealthBar.getValue(),
@@ -439,11 +434,11 @@ public final class DragonFeature extends Feature implements WarpRule {
         return healthLinger > 0 ? lingerType : tracker.type();
     }
 
-    //The health bar's fill: the dragon's own color when that is asked for and its kind is known
+    //The health bar's name and fill: the dragon's own color when that is asked for and its kind is known, else 0
     private int healthBarRgb() {
         DragonType type = shownType();
         if (matchHealthBar.getValue() && type != null) return type.rgb() | 0xFF000000;
-        return healthBarColor.getValue();
+        return 0;
     }
 
     //Any Ender Dragon, which on Hypixel only fly in the Dragon's Nest, and the end crystals on the pillars

@@ -228,6 +228,8 @@ public final class ConfigManager {
             place.addProperty("x", placement.x());
             place.addProperty("y", placement.y());
             place.addProperty("scale", placement.scale());
+            if (HudLayout.current().width(id) > 0) place.addProperty("width", HudLayout.current().width(id));
+            if (HudLayout.current().height(id) > 0) place.addProperty("height", HudLayout.current().height(id));
             if (!HudLayout.current().isAccentDefault(id)) {
                 place.addProperty("accent", GuiTheme.toHex(HudLayout.current().accent(id)));
             }
@@ -239,6 +241,7 @@ public final class ConfigManager {
             }
             if (HudLayout.current().background(id)) place.addProperty("background", true);
             if (HudLayout.current().chroma(id)) place.addProperty("chroma", true);
+            if (HudLayout.current().chromaSecondary(id)) place.addProperty("chroma_secondary", true);
             hud.add(id, place);
         }
         root.add(HUD_KEY, hud);
@@ -283,6 +286,8 @@ public final class ConfigManager {
                     readNumber(place, "x", Double.NaN),
                     readNumber(place, "y", Double.NaN),
                     (int) readNumber(place, "scale", HudLayout.DEFAULT_SCALE));
+            HudLayout.current().loadSize(element.getKey(),
+                    (int) readNumber(place, "width", 0), (int) readNumber(place, "height", 0));
             if (place.has("accent") && place.get("accent").isJsonPrimitive()) {
                 Integer accent = GuiTheme.parseHex(place.get("accent").getAsString());
                 if (accent != null) HudLayout.current().loadAccent(element.getKey(), accent);
@@ -295,7 +300,8 @@ public final class ConfigManager {
                     ? HudAlign.fromId(place.get("align").getAsString()) : null;
             Boolean background = readFlag(place, "background");
             Boolean chroma = readFlag(place, "chroma");
-            HudLayout.current().loadLook(element.getKey(), align, background, chroma);
+            Boolean secondaryChroma = readFlag(place, "chroma_secondary");
+            HudLayout.current().loadLook(element.getKey(), align, background, chroma, secondaryChroma);
         }
     }
 

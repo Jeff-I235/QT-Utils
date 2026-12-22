@@ -14,16 +14,35 @@ public final class ChromaMath {
 
     private ChromaMath() {}
 
+    //The speed the clock last ran at, and where it was when that speed began, so changing the
+    //speed slows or quickens the rainbow from where it is instead of jumping
+    private static double speed = 1.0;
+    private static long anchorReal;
+    private static long anchorScaled;
+
     /**
-     * Returns the color of one character at one moment.
+     * Returns the color of one character at one moment. The rainbow moves at the theme's Chroma
+     * Speed.
      *
      * @param millis the time in milliseconds
      * @param index  the character's place in the text, from 0
      * @return the color as opaque ARGB
      */
     public static int color(long millis, int index) {
-        float hue = (Math.floorMod(millis, PERIOD_MS) / (float) PERIOD_MS) - (index * STEP);
+        long scaled = scaled(millis);
+        float hue = (Math.floorMod(scaled, PERIOD_MS) / (float) PERIOD_MS) - (index * STEP);
         hue -= (float) Math.floor(hue);
         return new Hsv(hue, SATURATION, 1f).toRgb();
+    }
+
+    //The time on the rainbow's own clock, which runs at the theme's speed
+    private static synchronized long scaled(long real) {
+        double wanted = GuiTheme.current().chromaSpeed().getValue() / 100.0;
+        if (wanted != speed) {
+            anchorScaled = anchorScaled + Math.round((real - anchorReal) * speed);
+            anchorReal = real;
+            speed = wanted;
+        }
+        return anchorScaled + Math.round((real - anchorReal) * speed);
     }
 }

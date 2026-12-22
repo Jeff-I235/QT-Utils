@@ -54,7 +54,8 @@ public class FeatureManager {
     }
 
     /**
-     * Dispatches an incoming chat message through all enabled features sequentially.
+     * Dispatches an incoming chat message through all enabled features sequentially, and through the
+     * features that keep counting while switched off.
      *
      * @param message the incoming chat component
      * @return the resulting chat component after all active transformations
@@ -62,7 +63,7 @@ public class FeatureManager {
     public Component dispatchModifyGameMessage(Component message) {
         Component current = message;
         for (Feature feature : features) {
-            if (feature.isEnabled()) {
+            if (feature.isEnabled() || feature.tracksWhileDisabled()) {
                 current = feature.onModifyGameMessage(current);
             }
         }
@@ -80,6 +81,30 @@ public class FeatureManager {
                 feature.onActionBarMessage(message);
             }
         }
+    }
+
+    /**
+     * Tells the enabled features about a command the game is sending.
+     *
+     * @param command the command without its slash
+     */
+    public void dispatchCommandSent(String command) {
+        for (Feature feature : features) {
+            if (feature.isEnabled()) feature.onCommandSent(command);
+        }
+    }
+
+    /**
+     * Asks the enabled features whether a sound the server sent should not be played.
+     *
+     * @param soundId the sound event identifier
+     * @return {@code true} if one of them mutes it
+     */
+    public boolean blocksSound(Identifier soundId) {
+        for (Feature feature : features) {
+            if (feature.isEnabled() && feature.blocksSound(soundId)) return true;
+        }
+        return false;
     }
 
     /**
@@ -101,13 +126,14 @@ public class FeatureManager {
     }
 
     /**
-     * Dispatches end-of-tick updates to all enabled features.
+     * Dispatches end-of-tick updates to all enabled features, and to the features that keep counting
+     * while switched off.
      *
      * @param client the active Minecraft client instance
      */
     public void dispatchClientTick(Minecraft client) {
         for (Feature feature : features) {
-            if (feature.isEnabled()) {
+            if (feature.isEnabled() || feature.tracksWhileDisabled()) {
                 feature.onClientTick(client);
             }
         }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiles the golem stats, loot reading and warp gate (no game code) and runs their checks.
+# Compiles the golem stats, loot reading, warp gate and tab widget guide (no game code) and runs their checks.
 # Needs JDK 21 or newer. Run from the project folder: harness/tracker-test.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,5 +11,8 @@ javac -d "$out" "$src"/features/end/golem/GolemStats.java "$src"/features/end/bo
   "$src"/features/end/golem/GolemLootItem.java "$src"/features/end/golem/GolemLootParser.java \
   "$src"/features/end/golem/GolemLootTally.java "$src"/features/end/golem/GolemLootWindow.java "$src"/features/end/golem/GolemStatFields.java "$src"/features/end/golem/GolemEvents.java \
   "$src"/features/warp/WarpGate.java "$src"/features/warp/WarpRule.java "$src"/features/warp/WarpRules.java "$src"/features/warp/WarpIslands.java "$src"/features/end/golem/GolemWarpGuard.java \
-  "$here"/harness/src/com/qtutils/client/features/end/golem/TrackerTest.java
+  "$src"/features/end/zealot/GuideSteps.java "$src"/features/end/zealot/MissingWidget.java \
+  "$here"/harness/src/com/qtutils/client/features/end/golem/TrackerTest.java \
+  "$here"/harness/src/com/qtutils/client/features/end/zealot/GuideStepsTest.java
 java -cp "$out" com.qtutils.client.features.end.golem.TrackerTest
+java -cp "$out" com.qtutils.client.features.end.zealot.GuideStepsTest
