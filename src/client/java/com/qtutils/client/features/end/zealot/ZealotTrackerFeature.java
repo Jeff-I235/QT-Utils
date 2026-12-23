@@ -19,8 +19,7 @@ import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
-import com.qtutils.client.features.util.ChatDispatcher;
-import com.qtutils.client.features.util.HiddenChatHook;
+import com.qtutils.client.data.ChatObserver;
 import com.qtutils.client.features.util.ItemReader;
 import com.qtutils.client.features.util.ItemSnapshot;
 import com.qtutils.client.features.util.MenuWatcher;
@@ -116,7 +115,6 @@ public class ZealotTrackerFeature extends Feature {
     private Iterable<Entity> nearby;
     private final CoinStore coinStore = new CoinStore();
     private final SessionStore sessionStore = new SessionStore();
-    private final ChatDispatcher chat = new ChatDispatcher();
     private final MenuWatcher menus = new MenuWatcher();
     private final BestiaryCheckpoint bestiary = new BestiaryCheckpoint();
     private final PromptGuideScreen promptGuide = new PromptGuideScreen(this::guideTargets);
@@ -187,13 +185,12 @@ public class ZealotTrackerFeature extends Feature {
         promptGuide.register();
         coinStore.load(coinSources);
         sessionStore.load(engine);
-        chat.add(new ChatRecorder(recorder));
-        chat.add(new ZealotChatObserver(engine));
-        chat.add(coinSources);
-        chat.add(eventXp);
+        readChat(new ChatRecorder(recorder));
+        readChat(new ZealotChatObserver(engine));
+        readChat(coinSources);
+        readChat(eventXp);
         menus.add(coinSources);
         menus.add(new CoinMenuRecorder(recorder));
-        HiddenChatHook.register(chat, this::isEnabled, ZealotTrackerFeature::currentMillis);
         Recorder.shared().addListener(new Recorder.Listener() {
             @Override
             public void sourceStarted(RecordSource source, long now) {
@@ -205,6 +202,12 @@ public class ZealotTrackerFeature extends Feature {
                 if (source == RecordSource.ZEALOT) endRecordedRun(now);
             }
         });
+    }
+
+    //Messages another mod cancelled still say what was killed or earned, so they are read too
+    private void readChat(ChatObserver observer) {
+        observeChat(observer);
+        observeHiddenChat(observer);
     }
 
     //Drops baselines
@@ -601,20 +604,6 @@ public class ZealotTrackerFeature extends Feature {
         engine.onActionBar(now, text);
         int added = engine.total() - before;
         if (added != 0) recorder.log(now, "COUNTED", added + " total=" + engine.total());
-    }
-
-    /**
-     * Passes chat to the observers.
-     *
-     * @param original the chat message
-     * @return the message unchanged
-     */
-    @Override
-    public Component onModifyGameMessage(Component original) {
-        String text = plainText(original).trim();
-        long now = currentMillis();
-        chat.dispatch(text, now, false);
-        return original;
     }
 
     /**

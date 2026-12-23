@@ -1,5 +1,9 @@
 package com.qtutils.client.features.end.dragon;
 
+import com.qtutils.client.features.end.boss.BossEvents;
+import com.qtutils.client.features.end.boss.BossEvents.Boss;
+import com.qtutils.client.features.end.boss.LootScan;
+import com.qtutils.client.visibility.EntityVisibility;
 import com.qtutils.client.data.TabList;
 import com.qtutils.client.data.Sidebar;
 import com.qtutils.client.data.GameData;
@@ -14,8 +18,6 @@ import com.qtutils.client.features.end.boss.BossHealth;
 import com.qtutils.client.features.end.boss.BossLeaderboardReader;
 import com.qtutils.client.features.end.boss.FightClock;
 import com.qtutils.client.features.end.boss.LeaderboardLinks;
-import com.qtutils.client.features.end.boss.LootLabels;
-import com.qtutils.client.features.end.boss.OtherArrows;
 import com.qtutils.client.features.highlight.HighlightMode;
 import com.qtutils.client.features.highlight.HighlightSettings;
 import com.qtutils.client.features.highlight.HighlightStyle;
@@ -46,15 +48,14 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -73,9 +74,6 @@ public final class DragonFeature extends Feature implements WarpRule {
     //How often the tab list is read (half a second), and how long after a death it is left alone (5 seconds)
     private static final int TAB_READ_TICKS = 10;
     private static final int TAB_QUIET_TICKS = 100;
-    //How long after a kill the loot labels are read, and how far from the player
-    private static final int LOOT_WINDOW_TICKS = 300;
-    private static final double LOOT_RADIUS = 30.0;
     //How long the health bar stays up after a dragon died (10 seconds)
     private static final int HEALTH_LINGER_TICKS = 200;
     //How long after the spawn message the egg's blocks may still be flying (10 seconds)
@@ -121,17 +119,12 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final DragonBossBar barWatch = DragonBossBar.watch();
     //Stuck bars left out of the drawing, with how each looked when it was hidden. They stay in the game's own list: the server keeps sending them updates, and the game crashes on one for a bar it does not have
     private final Map<UUID, String> hiddenBars = new HashMap<>();
-    private final BossLeaderboardReader deathReader = BossLeaderboardReader.forDragons();
+    private final BossEvents bosses;
     private final TickCountdown countdown = new TickCountdown(ServerClock.shared());
     private final FightClock fightClock = new FightClock();
-    //Pets already shown for this kill
-    private final Set<DragonLoot.Pet> petsShown = EnumSet.noneOf(DragonLoot.Pet.class);
-    //Whether the dye's notice was shown for this kill
-    private boolean dyeShown;
 
     private ClientLevel lastLevel;
     private Report pendingReport;
-    private int lootTicks;
     //Ticks left to keep the health bar after the last sign of a living dragon
     private int healthTicks;
     //Ticks left to keep the bar up, at zero, after a dragon died, and which dragon it was
@@ -152,8 +145,11 @@ public final class DragonFeature extends Feature implements WarpRule {
 
     /**
      * Creates the feature, its two pages and its countdown element.
+     *
+     * @param bosses tells it when a dragon dies
+     * @param loot   the dragons' drops
      */
-    public DragonFeature() {
+    public DragonFeature(BossEvents bosses, LootScan<DragonDrops.Drop> loot) {
         super("Dragon Tools",
                 "Dragon spawn countdown, health bar, highlight, loot quality and DPS.",
                 Category.END, false);
@@ -212,6 +208,16 @@ public final class DragonFeature extends Feature implements WarpRule {
         observeSidebar(shown -> sidebar = shown);
         observeTabList(shown -> tabList = shown);
         observeEntities(entities -> nearby = entities);
+        observeChat((text, now, hidden) -> onChat(text));
+        this.bosses = bosses;
+        bosses.onDeath(Boss.DRAGON, death -> onDragonDied(death.result()));
+        loot.onDrop(this::showRareDrop);
+        EntityVisibility.shared().hideEntities(AbstractArrow.class,
+                () -> isEnabled() && isPartOn(utilities) && hideArrows.getValue() && inFight(),
+                GameData.shared().arrows()::isOtherPlayers);
+        EntityVisibility.shared().hideEntities(Display.BlockDisplay.class,
+                () -> isEnabled() && isPartOn(utilities) && hideEggBlocks.getValue() && eggMayExplode(),
+                DragonFeature::isByEgg);
         WarpRules.register(this);
     }
 
@@ -236,11 +242,9 @@ public final class DragonFeature extends Feature implements WarpRule {
 
     private void resetLobby() {
         tracker.reset();
-        deathReader.reset();
         countdown.cancel();
         fightClock.reset();
         pendingReport = null;
-        lootTicks = 0;
         health.reset();
         barWatch.reset();
         hiddenBars.clear();
@@ -252,16 +256,9 @@ public final class DragonFeature extends Feature implements WarpRule {
         eggTicks = 0;
     }
 
-    /**
-     * Reads the eye, spawn and leaderboard messages; the messages are left as they are.
-     *
-     * @param message the incoming message
-     * @return the same message
-     */
-    @Override
-    public Component onModifyGameMessage(Component message) {
-        Component result = message;
-        for (String line : message.getString().split("\n")) {
+    //Reads the eye and spawn messages
+    private void onChat(String text) {
+        for (String line : text.split("\n")) {
             DragonTracker.Event event = tracker.onChat(line);
             if (event == DragonTracker.Event.ALL_EYES) {
                 countdown.start(DragonTracker.SPAWN_TICKS);
@@ -272,16 +269,23 @@ public final class DragonFeature extends Feature implements WarpRule {
                 healthLinger = 0;
                 fightClock.start(nowMillis(), ServerClock.shared().ticks(), true);
             }
-            BossLeaderboardReader.Result died = deathReader.accept(line);
-            if (died != null) onDragonDied(died);
         }
-        //Names on the leaderboard open the profile viewer when clicked, whatever the settings
-        if (deathReader.isReading()) result = LeaderboardLinks.link(message);
-        return result;
     }
 
-    //Keeps the result for the next tick and starts looking for a pet
+    /**
+     * Makes the names on the leaderboard open the profile viewer when clicked, whatever the settings.
+     *
+     * @param message the incoming message
+     * @return the message, with a click on the name if it is a leaderboard line
+     */
+    @Override
+    public Component onModifyGameMessage(Component message) {
+        return bosses.isReading(Boss.DRAGON) ? LeaderboardLinks.link(message) : message;
+    }
+
+    //Keeps the result for the next tick
     private void onDragonDied(BossLeaderboardReader.Result result) {
+        if (!isEnabled()) return;
         DragonType type = currentType() != null ? currentType() : DragonType.fromName(result.boss());
         boolean timed = fightClock.isRunning();
         //Server ticks, so a lagging server does not lower the DPS
@@ -297,16 +301,11 @@ public final class DragonFeature extends Feature implements WarpRule {
         tracker.onDeath();
         tabReading = DragonTab.NONE;
         tabQuiet = TAB_QUIET_TICKS;
-        if (result.damaged()) {
-            lootTicks = LOOT_WINDOW_TICKS;
-            petsShown.clear();
-            dyeShown = false;
-        }
     }
 
     /**
-     * Prints the report after a kill, reads pet labels for a while after it, and forgets the
-     * lobby when the world changes.
+     * Prints the report after a kill, follows the dragon, and forgets the lobby when the world
+     * changes.
      *
      * @param client the client
      */
@@ -321,36 +320,27 @@ public final class DragonFeature extends Feature implements WarpRule {
         if (eggTicks > 0) eggTicks--;
         if (++tabTicks % TAB_READ_TICKS == 0) refreshTab(client);
         watchDragons(client);
-        if (lootTicks <= 0 || client.level == null || client.player == null) return;
-        lootTicks--;
-        if (!isPartOn(utilities) || !rareDropAlert.getValue()) return;
-        LootLabels.forEachNew(nearby, client.player.getX(), client.player.getY(), client.player.getZ(),
-                LOOT_RADIUS, LOOT_WINDOW_TICKS - lootTicks, (entity, label) -> {
-                    DragonDrops.Drop drop = DragonDrops.parse(label);
-                    if (drop == null) return;
-                    DragonLoot.Pet pet = DragonLoot.petIn(label);
-                    if (pet != null && petsShown.add(pet)) {
-                        RareDropAlert.show(pet.display(), pet.rgb(), false, RareDropIcons.dragonPet());
-                    } else if (drop.item() == DragonDrops.PEARLESCENT_DYE && !dyeShown) {
-                        dyeShown = true;
-                        RareDropAlert.show(drop.item().display(), DYE_RGB, false, RareDropIcons.dye());
-                    }
-                });
     }
 
-    /**
-     * Hides other players' arrows during the fight, and the flying blocks of the exploding egg, from the eighth eye until shortly after the spawn.
-     * They are block displays around the altar.
-     *
-     * @param entity the entity about to be drawn
-     * @return {@code true} to leave it out
-     */
-    @Override
-    public boolean hidesEntity(Entity entity) {
-        if (isPartOn(utilities) && hideArrows.getValue() && inFight() && OtherArrows.is(entity)) return true;
-        return entity instanceof Display.BlockDisplay && isPartOn(utilities)
-                && Math.abs(entity.getX() - EGG_X) <= EGG_RADIUS && Math.abs(entity.getZ() - EGG_Z) <= EGG_RADIUS && hideEggBlocks.getValue()
-                && (countdown.isRunning() || tabReading.spawning() || eggTicks > 0);
+    //Shows the rare drop notice for an Ender Dragon pet or a dye
+    private void showRareDrop(DragonDrops.Drop drop) {
+        if (!isEnabled() || !isPartOn(utilities) || !rareDropAlert.getValue()) return;
+        if (drop.item().group() == DragonDrops.Group.PET) {
+            DragonLoot.Pet pet = drop.item() == DragonDrops.LEGENDARY_PET ? DragonLoot.Pet.LEGENDARY : DragonLoot.Pet.EPIC;
+            RareDropAlert.show(pet.display(), pet.rgb(), false, RareDropIcons.dragonPet());
+        } else if (drop.item() == DragonDrops.PEARLESCENT_DYE) {
+            RareDropAlert.show(drop.item().display(), DYE_RGB, false, RareDropIcons.dye());
+        }
+    }
+
+    //The egg's flying blocks are block displays around the altar
+    private static boolean isByEgg(Entity block) {
+        return Math.abs(block.getX() - EGG_X) <= EGG_RADIUS && Math.abs(block.getZ() - EGG_Z) <= EGG_RADIUS;
+    }
+
+    //From the eighth eye until shortly after the spawn
+    private boolean eggMayExplode() {
+        return countdown.isRunning() || tabReading.spawning() || eggTicks > 0;
     }
 
     //From the eighth eye until the dragon dies

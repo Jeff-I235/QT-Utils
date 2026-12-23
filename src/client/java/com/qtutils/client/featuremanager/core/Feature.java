@@ -1,5 +1,6 @@
 package com.qtutils.client.featuremanager.core;
 
+import com.qtutils.client.data.ChatObserver;
 import com.qtutils.client.data.TabListObserver;
 import com.qtutils.client.data.SidebarObserver;
 import com.qtutils.client.data.GameData;
@@ -10,7 +11,6 @@ import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -33,6 +33,8 @@ public abstract class Feature {
     private final List<TabListObserver> tabListObservers = new ArrayList<>();
     private final List<SidebarObserver> sidebarObservers = new ArrayList<>();
     private final List<EntityObserver> entityObservers = new ArrayList<>();
+    private final List<ChatObserver> chatObservers = new ArrayList<>();
+    private final List<ChatObserver> hiddenChatObservers = new ArrayList<>();
     private final String name;
     private final String description;
     private final Category category;
@@ -312,6 +314,21 @@ public abstract class Feature {
         entityObservers.add(observer);
     }
 
+    //Subscribes to incoming chat; it is handed over as it arrives, before onModifyGameMessage
+    protected final void observeChat(ChatObserver observer) {
+        chatObservers.add(observer);
+    }
+
+    //Subscribes to the chat messages another mod cancelled, handed over like the rest of chat
+    protected final void observeHiddenChat(ChatObserver observer) {
+        hiddenChatObservers.add(observer);
+    }
+
+    //Hands a chat message to the subscribers
+    void deliverChat(String text, long now, boolean hidden) {
+        for (ChatObserver observer : hidden ? hiddenChatObservers : chatObservers) observer.onChat(text, now, hidden);
+    }
+
     //Hands this tick's game data to the subscribers
     void deliver(GameData data) {
         for (SidebarObserver observer : sidebarObservers) observer.onSidebar(data.sidebar());
@@ -320,7 +337,8 @@ public abstract class Feature {
     }
 
     /**
-     * Observer hook invoked for incoming non-overlay game chat messages when this feature is enabled.
+     * Hook for changing incoming non-overlay game chat messages while this feature is enabled. A
+     * feature that only reads chat subscribes with {@link #observeChat} instead.
      *
      * @param message the incoming chat component
      * @return the transformed component, or {@code message} unchanged
@@ -347,21 +365,6 @@ public abstract class Feature {
      * @param pitch   the sound pitch
      */
     public void onSoundEvent(Identifier soundId, double x, double y, double z, float volume, float pitch) {}
-
-    //Whether an entity's floating name is left out when it is drawn
-    public boolean hidesNameTag(Entity entity) {
-        return false;
-    }
-
-    /**
-     * Asks whether an entity should not be drawn at all. It stays in the world as normal.
-     *
-     * @param entity the entity about to be drawn
-     * @return {@code true} to leave it out
-     */
-    public boolean hidesEntity(Entity entity) {
-        return false;
-    }
 
     /**
      * Asks whether a sound the server sent should not be played. Features still hear the sound

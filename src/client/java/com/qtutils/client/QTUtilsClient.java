@@ -6,10 +6,14 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.qtutils.client.features.hud.HudInfoFeature;
+import com.qtutils.client.features.render.HideArrowsFeature;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.record.Recorder;
 import com.qtutils.client.record.ViewRecorder;
+import com.qtutils.client.data.GameData;
+import com.qtutils.client.features.end.EndServices;
+import com.qtutils.client.visibility.EntityVisibility;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
@@ -75,16 +79,20 @@ public class QTUtilsClient implements ClientModInitializer {
         HudInfoFeature hudInfoFeature = new HudInfoFeature();
         FEATURES.register(hudInfoFeature);
 
-        GolemFeature golemFeature = new GolemFeature();
+        FEATURES.register(new HideArrowsFeature());
+
+        EndServices end = new EndServices();
+        GolemFeature golemFeature = new GolemFeature(end.bosses(), end.golemLoot());
         FEATURES.register(golemFeature);
 
-        GolemTrackerFeature golemTrackerFeature = new GolemTrackerFeature();
+        GolemTrackerFeature golemTrackerFeature =
+                new GolemTrackerFeature(end.bosses(), end.golemLoot());
         FEATURES.register(golemTrackerFeature);
 
-        DragonFeature dragonFeature = new DragonFeature();
+        DragonFeature dragonFeature = new DragonFeature(end.bosses(), end.dragonLoot());
         FEATURES.register(dragonFeature);
 
-        DragonTrackerFeature dragonTrackerFeature = new DragonTrackerFeature();
+        DragonTrackerFeature dragonTrackerFeature = new DragonTrackerFeature(end.bosses(), end.dragonLoot());
         FEATURES.register(dragonTrackerFeature);
 
         //After the golem and dragon features, so the settings window lists them before it under End
@@ -96,9 +104,22 @@ public class QTUtilsClient implements ClientModInitializer {
 
         ConfigManager.load(FEATURES);
 
+        GameData data = GameData.shared();
+        data.arrows().register();
+        //The features read a message before the services, so a spawn is known before a death is announced
+        data.chat().observe(FEATURES::dispatchChat);
+        data.chat().observeHidden(FEATURES::dispatchChat);
+        data.chat().observe((text, now, hidden) -> end.bosses().onChat(text));
+
         ClientReceiveMessageEvents.MODIFY_GAME.register(this::handleGameMessage);
+        ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
+            if (!overlay) data.chat().receive(message, Recorder.now(), true);
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> ServerClock.shared().onClientTick());
         ClientTickEvents.END_CLIENT_TICK.register(FEATURES::dispatchClientTick);
+        ClientTickEvents.END_CLIENT_TICK.register(end::tick);
+        //After the features, so what they hide follows what they saw this tick
+        ClientTickEvents.END_CLIENT_TICK.register(client -> EntityVisibility.shared().refresh());
         ClientTickEvents.END_CLIENT_TICK.register(this::showWelcomeTip);
         //After the features, so it sees what they saw this tick
         ViewRecorder views = new ViewRecorder();
@@ -317,6 +338,7 @@ public class QTUtilsClient implements ClientModInitializer {
             FEATURES.dispatchActionBarMessage(message);
             return message;
         }
+        GameData.shared().chat().receive(message, Recorder.now(), false);
         return FEATURES.dispatchModifyGameMessage(message);
     }
 

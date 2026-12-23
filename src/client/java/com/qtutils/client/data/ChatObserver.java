@@ -1,6 +1,7 @@
-package com.qtutils.client.features.util;
+package com.qtutils.client.data;
 
 //Something that wants to read incoming chat messages
+@FunctionalInterface
 public interface ChatObserver {
 
     /**

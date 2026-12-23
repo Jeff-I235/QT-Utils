@@ -5,7 +5,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.qtutils.client.hud.HudRenderer;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -56,8 +55,21 @@ public class FeatureManager {
     }
 
     /**
-     * Dispatches an incoming chat message through all enabled features sequentially, and through the
-     * features that keep counting while switched off.
+     * Passes incoming chat to the enabled features that subscribed to it, and to the ones that keep
+     * counting while switched off.
+     *
+     * @param text   the message without formatting
+     * @param now    the current time in milliseconds
+     * @param hidden {@code true} if another mod cancelled the message
+     */
+    public void dispatchChat(String text, long now, boolean hidden) {
+        for (Feature feature : features) {
+            if (feature.isEnabled() || feature.tracksWhileDisabled()) feature.deliverChat(text, now, hidden);
+        }
+    }
+
+    /**
+     * Lets each enabled feature change an incoming chat message, one after the other.
      *
      * @param message the incoming chat component
      * @return the resulting chat component after all active transformations
@@ -65,9 +77,7 @@ public class FeatureManager {
     public Component dispatchModifyGameMessage(Component message) {
         Component current = message;
         for (Feature feature : features) {
-            if (feature.isEnabled() || feature.tracksWhileDisabled()) {
-                current = feature.onModifyGameMessage(current);
-            }
+            if (feature.isEnabled()) current = feature.onModifyGameMessage(current);
         }
         return current;
     }
@@ -94,27 +104,6 @@ public class FeatureManager {
         for (Feature feature : features) {
             if (feature.isEnabled()) feature.onCommandSent(command);
         }
-    }
-
-    /**
-     * Asks the enabled features whether an entity should not be drawn.
-     *
-     * @param entity the entity about to be drawn
-     * @return {@code true} if one of them hides it
-     */
-    public boolean hidesEntity(Entity entity) {
-        for (Feature feature : features) {
-            if (feature.isEnabled() && feature.hidesEntity(entity)) return true;
-        }
-        return false;
-    }
-
-    //Whether an enabled feature wants an entity's floating name left out
-    public boolean hidesNameTag(Entity entity) {
-        for (Feature feature : features) {
-            if (feature.isEnabled() && feature.hidesNameTag(entity)) return true;
-        }
-        return false;
     }
 
     /**

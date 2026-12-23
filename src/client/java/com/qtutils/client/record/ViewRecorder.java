@@ -1,8 +1,9 @@
 package com.qtutils.client.record;
 
-import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.data.GameData;
+import com.qtutils.client.data.ArrowVolleys;
 import com.qtutils.client.mixin.BossHealthOverlayAccessor;
+import com.qtutils.client.visibility.EntityVisibility;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.LerpingBossEvent;
@@ -133,7 +134,10 @@ public final class ViewRecorder {
         out.append(" class=").append(entity.getClass().getSimpleName());
         if (entity == player) out.append(" (you)");
         if (entity.getCustomName() != null) out.append(" name=\"").append(entity.getCustomName().getString()).append('"');
-        if (entity instanceof Player other) out.append(" player=").append(other.getScoreboardName());
+        if (entity instanceof Player other) {
+            //The id version tells a real player from a mob built as one
+            out.append(" player=").append(other.getScoreboardName()).append(" uuid=v").append(other.getUUID().version());
+        }
         if (entity.isInvisible()) out.append(" invisible");
         if (entity instanceof LivingEntity living) {
             if (living.isDeadOrDying()) out.append(" dying");
@@ -146,9 +150,14 @@ public final class ViewRecorder {
         }
         if (entity instanceof Projectile projectile) {
             out.append(" shooter=").append(shooter(projectile.getOwner(), player));
+            //Whose the mod worked it out to be, when the game does not say
+            ArrowVolleys.Owner owner = GameData.shared().arrows().ownerOf(entity);
+            if (projectile.getOwner() == null && owner != null) {
+                out.append(" belongs=").append(owner.name().toLowerCase(Locale.ROOT));
+            }
         }
         //Whether the mod is leaving it out of the drawing
-        if (QTUtilsClient.FEATURES.hidesEntity(entity)) out.append(" hidden");
+        if (EntityVisibility.shared().hidesEntity(entity)) out.append(" hidden");
         return out.toString();
     }
 

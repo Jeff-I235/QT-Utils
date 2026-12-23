@@ -1,8 +1,8 @@
 package com.qtutils.client.mixin;
 
-import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.features.highlight.HighlightStyle;
 import com.qtutils.client.features.highlight.Highlights;
+import com.qtutils.client.visibility.EntityVisibility;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.world.entity.Entity;
@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Gives a glowing highlighted entity the highlight's color instead of its team color, and leaves out
- * floating names a feature hides.
+ * hidden floating names.
  */
 @Mixin(EntityRenderer.class)
 public class EntityRendererMixin {
@@ -30,6 +30,6 @@ public class EntityRendererMixin {
     private void qtutils$adjustState(Entity entity, EntityRenderState state, float partialTick, CallbackInfo ci) {
         HighlightStyle style = Highlights.entities().styleFor(entity);
         if (style != null && style.glows()) state.outlineColor = style.argb();
-        if (state.nameTag != null && QTUtilsClient.FEATURES.hidesNameTag(entity)) state.nameTag = null;
+        if (state.nameTag != null && EntityVisibility.shared().hidesNameTag(entity)) state.nameTag = null;
     }
 }

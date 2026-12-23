@@ -1,11 +1,16 @@
 package com.qtutils.client.features.end.golem;
 
+import com.qtutils.client.features.end.boss.BossEvents;
+import com.qtutils.client.features.end.boss.BossEvents.Boss;
 import com.qtutils.client.features.end.boss.LabelRules;
+import com.qtutils.client.features.end.boss.LootWindow;
+import com.qtutils.client.features.end.boss.LootWindow.Verdict;
 import com.qtutils.client.features.warp.WarpGate;
 import com.qtutils.client.features.warp.WarpIslands;
 import com.qtutils.client.features.warp.WarpRule;
 import com.qtutils.client.features.warp.WarpRules;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
@@ -21,6 +26,8 @@ public final class TrackerTest {
         stats();
         parser();
         tally();
+        lootWindow();
+        bossEvents();
         fields();
         warp();
         golemWarpGuard();
@@ -98,15 +105,6 @@ public final class TrackerTest {
                 "a label that appeared around or after the kill is read");
         check(!LabelRules.isNew(41, 0) && !LabelRules.isNew(1100, 20),
                 "a label lying there before the kill, such as dragon loot, is left out");
-        GolemLootWindow window = new GolemLootWindow();
-        window.start();
-        check(window.accept("\u00A75Crystal Fragment") != null, "the first label of a kind counts");
-        check(window.accept("\u00A75Crystal Fragment") == null, "a second label of the same kind in one kill does not");
-        check(window.accept("Crystal Fragment x1") == null, "nor one written another way");
-        check(window.accept("\u00A7aEnchanted End Stone \u00A78x4") != null, "another kind still counts");
-        check(window.accept("Zealot") == null, "other labels are skipped");
-        window.start();
-        check(window.accept("\u00A75Crystal Fragment") != null, "the next kill counts again");
     }
 
     private static void tally() {
@@ -146,21 +144,74 @@ public final class TrackerTest {
         check(GolemLootItem.fromKey("crystal_fragment") == GolemLootItem.CRYSTAL_FRAGMENT && GolemLootItem.fromKey("x") == null, "keys");
         check(GolemLootItem.TIER_BOOST_CORE.rarity().rgb() == 0xFFAA00 && GolemLootItem.ENCHANTED_END_STONE.rarity().rgb() == 0x55FF55,
                 "in-game colors");
+    }
 
-        GolemEvents.Fight fight = new GolemEvents.Fight(30_000, true, Double.NaN, 0, 0, 1000);
-        check(!fight.hasPlace() && new GolemEvents.Fight(1, true, 0, 0, 0, 0).hasPlace(), "a fight knows if it has a place");
-        GolemEvents.fightEnded(fight);
-        check(GolemEvents.takeRecent(3000, 5000) == fight, "a recent fight is handed over");
-        check(GolemEvents.takeRecent(3000, 5000) == null, "a fight is handed over once");
-        GolemEvents.fightEnded(fight);
-        check(GolemEvents.takeRecent(10_000, 5000) == null, "an old fight is not handed over");
-        GolemEvents.spawnWaited(420_000, 1000);
-        GolemEvents.spawnWaited(0, 2000);
-        List<Long> waits = GolemEvents.takeSpawnWaits(3000, 5000);
-        check(waits.equals(List.of(420_000L, 0L)), "spawn waits are handed over in order");
-        check(GolemEvents.takeSpawnWaits(3000, 5000).isEmpty(), "spawn waits are handed over once");
-        GolemEvents.spawnWaited(5, 1000);
-        check(GolemEvents.takeSpawnWaits(60_000, 5000).isEmpty(), "an old spawn wait is dropped");
+    private static void lootWindow() {
+        LootWindow<GolemLootParser.Drop> golem =
+                new LootWindow<>(3, GolemLootParser::parse, GolemLootParser.Drop::item);
+        check(!golem.isOpen(), "a window starts closed");
+        golem.open();
+        check(golem.advance() == 1 && golem.advance() == 2 && golem.isOpen() && golem.advance() == 3 && !golem.isOpen(),
+                "it closes by itself after its ticks");
+        golem.open();
+        check(golem.isOpen() && golem.advance() == 1, "opening it again starts over");
+        check(golem.read(1, "\u00A75Crystal Fragment").verdict() == Verdict.COUNTED, "the first label of a kind counts");
+        check(golem.read(1, "\u00A75Crystal Fragment").verdict() == Verdict.CLAIMED, "the same label does not count again");
+        check(golem.read(2, "\u00A75Crystal Fragment").verdict() == Verdict.REPEAT, "nor a second label of the same kind");
+        check(golem.read(3, "Crystal Fragment x1").verdict() == Verdict.REPEAT, "nor one written another way");
+        LootWindow.Reading<GolemLootParser.Drop> stone = golem.read(4, "\u00A7aEnchanted End Stone \u00A78x4");
+        check(stone.verdict() == Verdict.COUNTED && stone.drop().count() == 4, "another kind still counts");
+        check(golem.read(5, "Zealot").verdict() == Verdict.UNKNOWN, "other labels are skipped");
+        golem.open();
+        check(golem.read(6, "\u00A75Crystal Fragment").verdict() == Verdict.COUNTED, "the next kill counts again");
+
+        golem.open();
+        check(golem.read(6, "\u00A75Crystal Fragment").verdict() == Verdict.CLAIMED,
+                "a label still lying there from the last kill does not");
+        golem.close();
+        check(!golem.isOpen(), "it can be closed");
+        golem.open();
+        check(golem.read(6, "\u00A75Crystal Fragment").verdict() == Verdict.COUNTED, "a new lobby's labels are all new");
+    }
+
+    private static final String BAR = "\u25AC".repeat(20);
+
+    private static void bossEvents() {
+        BossEvents bosses = new BossEvents();
+        List<String> told = new ArrayList<>();
+        bosses.onDeath(Boss.GOLEM, death -> told.add("golem " + death.result().damage() + " "
+                + (death.fight() == null ? "untimed" : death.fight().elapsedMillis())));
+        bosses.onDeath(Boss.GOLEM, death -> told.add("second"));
+        bosses.onDeath(Boss.DRAGON, death -> told.add(death.result().boss() + " " + death.result().essence()));
+        String golem = "END STONE PROTECTOR DOWN!\n1st Damager - [MVP+] Someone - 5,000\nYour Damage: 1,234 (Position #7)\n" + BAR;
+        bosses.onChat(golem);
+        check(told.equals(List.of("golem 1234 untimed", "second")), "a golem's death is told once to each, with no one timing it: " + told);
+        told.clear();
+        bosses.timeWith(Boss.GOLEM, () -> new BossEvents.Fight(30_000, true, true, Double.NaN, 0, 0));
+        for (String line : golem.split("\n")) {
+            check(told.isEmpty(), "nothing is told before the leaderboard closes");
+            bosses.onChat(line);
+        }
+        check(told.equals(List.of("golem 1234 30000", "second")), "a timed fight comes with its time: " + told);
+        told.clear();
+        bosses.onChat("SUPERIOR DRAGON DOWN!");
+        check(bosses.isReading(Boss.DRAGON) && !bosses.isReading(Boss.GOLEM), "only the dragon's leaderboard is open");
+        bosses.onChat("Your Damage: 9 (Position #1)");
+        bosses.onChat("+45 Dragon Essence");
+        bosses.onChat(BAR);
+        check(told.equals(List.of("SUPERIOR 45")) && !bosses.isReading(Boss.DRAGON), "a dragon's death is told to its own listeners: " + told);
+        told.clear();
+        bosses.onChat("END STONE PROTECTOR DOWN!");
+        bosses.reset();
+        bosses.onChat(BAR);
+        check(told.isEmpty(), "a change of lobby drops a half read leaderboard");
+        check(!new BossEvents.Fight(1, true, true, Double.NaN, 0, 0).hasPlace()
+                && new BossEvents.Fight(1, true, true, 0, 0, 0).hasPlace(), "a fight knows if it has a place");
+        List<Long> waits = new ArrayList<>();
+        bosses.onGolemSpawnWait(waits::add);
+        bosses.golemSpawnWaited(420_000);
+        bosses.golemSpawnWaited(0);
+        check(waits.equals(List.of(420_000L, 0L)), "spawn waits are told in order");
     }
 
     private static void fields() {

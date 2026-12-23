@@ -216,6 +216,9 @@ back in the up-arrow history.
 - **Server TPS:** how fast the server is ticking. 20 is full speed.
 - **Server Day:** how many in-game days old the server is.
 
+**Hide Other Players' Arrows.** Hides arrows shot by other players everywhere, not only during
+the golem and dragon fights.
+
 **Custom Hand.** Changes how your hand and the item in it look in first person. It starts off, with
 every value at Minecraft's own, and only changes how things look.
 

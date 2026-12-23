@@ -1,6 +1,6 @@
 package com.qtutils.client.features.end.zealot;
 
-import com.qtutils.client.features.util.ChatObserver;
+import com.qtutils.client.data.ChatObserver;
 
 //Writes every chat message to the recording, marking the ones another mod hid
 final class ChatRecorder implements ChatObserver {

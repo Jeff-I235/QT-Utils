@@ -62,6 +62,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 - **Custom Hand and HUD FPS Limit:** change how your hand looks in first person, and save processor
   time on busy HUDs.
 - **Performance HUD:** FPS, coordinates, server TPS and server day.
+- **Hide Other Players' Arrows:** hides their arrows everywhere, or only during boss fights.
 - **GUI editor and themes:** move, resize and recolor every on-screen element.
 
 ## License
