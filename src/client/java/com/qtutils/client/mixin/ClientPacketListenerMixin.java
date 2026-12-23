@@ -3,6 +3,7 @@ package com.qtutils.client.mixin;
 import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.features.chat.ChatHistoryHooks;
 import com.qtutils.client.features.util.ServerClock;
+import com.qtutils.client.features.util.TpsMeter;
 import com.qtutils.client.features.warp.WarpCooldownFeature;
 import com.qtutils.client.features.warp.WarpHooks;
 import net.minecraft.client.Minecraft;
@@ -73,6 +74,7 @@ public class ClientPacketListenerMixin {
     @Inject(method = "handleSetTime", at = @At("TAIL"))
     private void qtutils$onHandleSetTime(ClientboundSetTimePacket packet, CallbackInfo ci) {
         ServerClock.shared().onSync(packet.gameTime());
+        TpsMeter.shared().onSync(packet.gameTime(), System.nanoTime());
     }
 
     /**

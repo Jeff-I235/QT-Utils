@@ -5,8 +5,16 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.qtutils.client.features.hud.HudInfoFeature;
+import com.qtutils.client.features.render.HideArrowsFeature;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
+import com.qtutils.client.record.Recorder;
+import com.qtutils.client.record.ViewRecorder;
+import com.qtutils.client.data.GameData;
+import com.qtutils.client.features.end.EndServices;
+import com.qtutils.client.visibility.EntityVisibility;
+import com.qtutils.client.features.highlight.Highlights;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
@@ -69,16 +77,23 @@ public class QTUtilsClient implements ClientModInitializer {
         HudFpsLimiterFeature hudFpsLimiterFeature = new HudFpsLimiterFeature();
         FEATURES.register(hudFpsLimiterFeature);
 
-        GolemFeature golemFeature = new GolemFeature();
+        HudInfoFeature hudInfoFeature = new HudInfoFeature();
+        FEATURES.register(hudInfoFeature);
+
+        FEATURES.register(new HideArrowsFeature());
+
+        EndServices end = new EndServices();
+        GolemFeature golemFeature = new GolemFeature(end.bosses(), end.golemLoot());
         FEATURES.register(golemFeature);
 
-        GolemTrackerFeature golemTrackerFeature = new GolemTrackerFeature();
+        GolemTrackerFeature golemTrackerFeature =
+                new GolemTrackerFeature(end.bosses(), end.golemLoot());
         FEATURES.register(golemTrackerFeature);
 
-        DragonFeature dragonFeature = new DragonFeature();
+        DragonFeature dragonFeature = new DragonFeature(end.bosses(), end.dragonLoot());
         FEATURES.register(dragonFeature);
 
-        DragonTrackerFeature dragonTrackerFeature = new DragonTrackerFeature();
+        DragonTrackerFeature dragonTrackerFeature = new DragonTrackerFeature(end.bosses(), end.dragonLoot());
         FEATURES.register(dragonTrackerFeature);
 
         //After the golem and dragon features, so the settings window lists them before it under End
@@ -90,11 +105,34 @@ public class QTUtilsClient implements ClientModInitializer {
 
         ConfigManager.load(FEATURES);
 
+        GameData data = GameData.shared();
+        data.arrows().register();
+        //The features read a message before the services, so a spawn is known before a death is announced
+        data.chat().observe(FEATURES::dispatchChat);
+        data.chat().observeHidden(FEATURES::dispatchChat);
+        data.chat().observe((text, now, hidden) -> end.bosses().onChat(text));
+
         ClientReceiveMessageEvents.MODIFY_GAME.register(this::handleGameMessage);
+        ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
+            if (!overlay) data.chat().receive(message, Recorder.now(), true);
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> ServerClock.shared().onClientTick());
         ClientTickEvents.END_CLIENT_TICK.register(FEATURES::dispatchClientTick);
+        ClientTickEvents.END_CLIENT_TICK.register(end::tick);
+        //After the features, so what they hide and highlight follows what they saw this tick
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            EntityVisibility.shared().refresh();
+            Highlights.refresh();
+        });
         ClientTickEvents.END_CLIENT_TICK.register(this::showWelcomeTip);
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> FEATURES.dispatchShutdown());
+        //After the features, so it sees what they saw this tick
+        ViewRecorder views = new ViewRecorder();
+        views.register();
+        ClientTickEvents.END_CLIENT_TICK.register(views::tick);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            Recorder.shared().stop();
+            FEATURES.dispatchShutdown();
+        });
 
         Identifier hudId = Identifier.fromNamespaceAndPath("qtutils", "hud");
         HudElement hudElement = (graphics, tickCounter) -> {
@@ -170,6 +208,11 @@ public class QTUtilsClient implements ClientModInitializer {
         rareDropTest.requires(source -> DebugMode.isEnabled());
         rareDropTest.then(dropItem);
 
+        //Not a literal, so that tab completion never offers it
+        RequiredArgumentBuilder<FabricClientCommandSource, String> hidden =
+                ClientCommands.argument("page", StringArgumentType.word());
+        hidden.executes(this::openHiddenPage);
+
         LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal(name);
         root.executes(this::openConfigScreen);
         root.then(rareDropTest);
@@ -178,6 +221,7 @@ public class QTUtilsClient implements ClientModInitializer {
         root.then(debug);
         root.then(dontAsk);
         root.then(resetPrompts);
+        root.then(hidden);
         dispatcher.register(root);
     }
 
@@ -228,11 +272,34 @@ public class QTUtilsClient implements ClientModInitializer {
     private int toggleDebug(CommandContext<FabricClientCommandSource> context) {
         DebugMode.setEnabled(!DebugMode.isEnabled());
         ConfigManager.save(FEATURES);
+        if (!DebugMode.isEnabled() && Recorder.shared().isRecording()) {
+            Recorder.shared().stop();
+            QtChat.info("Recording saved.");
+        }
         if (DebugMode.isEnabled()) {
             QtChat.info("Debug mode on. Debug commands and extra HUD lines are shown; see /qt help.");
         } else {
             QtChat.info("Debug mode off.");
         }
+        return 1;
+    }
+
+    /**
+     * Opens the recorder page for {@code /qt record} in debug mode. Anything else is answered like
+     * any other command that does not exist.
+     *
+     * @param context the command context, with the word typed
+     * @return {@code 1} if the page was opened
+     */
+    private int openHiddenPage(CommandContext<FabricClientCommandSource> context) {
+        String word = StringArgumentType.getString(context, "page");
+        if (!DebugMode.isEnabled() || !word.equals("record")) {
+            QtChat.info("Unknown command. See /qt help.");
+            return 0;
+        }
+        Minecraft client = Minecraft.getInstance();
+        QTUtilsConfigScreen screen = QTUtilsConfigScreen.forRecorder();
+        client.execute(() -> client.setScreenAndShow(screen));
         return 1;
     }
 
@@ -275,6 +342,7 @@ public class QTUtilsClient implements ClientModInitializer {
             FEATURES.dispatchActionBarMessage(message);
             return message;
         }
+        GameData.shared().chat().receive(message, Recorder.now(), false);
         return FEATURES.dispatchModifyGameMessage(message);
     }
 

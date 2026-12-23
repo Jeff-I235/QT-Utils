@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 javac -d "$OUT" \
   $SRC/end/zealot/ZealotKillEngine.java $SRC/end/zealot/ZealotNestSolver.java $SRC/end/zealot/NestKillTags.java \
   $SRC/end/zealot/CoinEngine.java $SRC/end/zealot/CoinSources.java $SRC/end/zealot/ZealotChatObserver.java $SRC/end/zealot/PityCheck.java \
-  $SRC/util/ChatObserver.java $SRC/util/MenuObserver.java $SRC/util/ItemSnapshot.java \
+  $SRC/../data/ChatObserver.java $SRC/util/MenuObserver.java $SRC/util/ItemSnapshot.java \
   harness/src/com/qtutils/client/features/end/zealot/Replay.java
 
 run() {

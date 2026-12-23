@@ -1,44 +1,17 @@
 package com.qtutils.client.features.end.boss;
 
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 
 import java.util.Optional;
-import java.util.function.BiConsumer;
 
 /**
- * Reads the floating labels a boss's loot shows where it lies, for the golem and the dragons.
+ * Writes the floating labels a boss's loot shows the way the loot parsers read them.
  */
 public final class LootLabels {
 
     private LootLabels() {
-    }
-
-    /**
-     * Passes on each named entity near a place that appeared around or after a kill, with its
-     * name written in legacy color codes.
-     *
-     * @param level          the world
-     * @param x              the place's x
-     * @param y              the place's y
-     * @param z              the place's z
-     * @param radius         how far from the place, in blocks
-     * @param ticksSinceKill how many ticks ago the kill was
-     * @param action         gets each entity and its label
-     */
-    public static void forEachNew(ClientLevel level, double x, double y, double z, double radius,
-                                  int ticksSinceKill, BiConsumer<Entity, String> action) {
-        for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof Player) continue;
-            Component name = entity.getCustomName();
-            if (name == null || entity.distanceToSqr(x, y, z) > radius * radius) continue;
-            if (!LabelRules.isNew(entity.tickCount, ticksSinceKill)) continue;
-            action.accept(entity, legacy(name));
-        }
     }
 
     /**

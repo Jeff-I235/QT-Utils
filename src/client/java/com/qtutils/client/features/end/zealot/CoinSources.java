@@ -1,6 +1,6 @@
 package com.qtutils.client.features.end.zealot;
 
-import com.qtutils.client.features.util.ChatObserver;
+import com.qtutils.client.data.ChatObserver;
 import com.qtutils.client.features.util.ItemSnapshot;
 import com.qtutils.client.features.util.MenuObserver;
 

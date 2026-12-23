@@ -1,5 +1,10 @@
 package com.qtutils.client.features.end.zealot;
 
+import net.minecraft.world.entity.Entity;
+import com.qtutils.client.record.RecordSource;
+import com.qtutils.client.record.Recorder;
+import com.qtutils.client.data.TabList;
+import com.qtutils.client.data.Sidebar;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -14,9 +19,7 @@ import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
-import com.qtutils.client.features.util.SidebarLines;
-import com.qtutils.client.features.util.ChatDispatcher;
-import com.qtutils.client.features.util.HiddenChatHook;
+import com.qtutils.client.data.ChatObserver;
 import com.qtutils.client.features.util.ItemReader;
 import com.qtutils.client.features.util.ItemSnapshot;
 import com.qtutils.client.features.util.MenuWatcher;
@@ -24,14 +27,11 @@ import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -41,9 +41,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -80,7 +78,6 @@ public class ZealotTrackerFeature extends Feature {
     private static final String AREA_BRUISER_HIDEOUT = "Zealot Bruiser Hideout";
     private static final Identifier SOUND_EXP_PICKUP =
             Identifier.fromNamespaceAndPath("minecraft", "entity.experience_orb.pickup");
-    private static final long CLOCK_START_NANOS = System.nanoTime();
     private static final long NEVER = -1_000_000_000_000L;
     private static final long AREA_GRACE_MS = 3_000L;
     private static final Pattern TAB_WISDOM_PATTERN =
@@ -112,9 +109,12 @@ public class ZealotTrackerFeature extends Feature {
     private final EventXpWatcher eventXp = new EventXpWatcher();
     //True while the Event XP question waits for an answer; /qt eventxp only exists then
     private boolean eventXpAsked;
+    //The sidebar, tab list and entities handed over this tick
+    private Sidebar sidebar;
+    private TabList tabList;
+    private Iterable<Entity> nearby;
     private final CoinStore coinStore = new CoinStore();
     private final SessionStore sessionStore = new SessionStore();
-    private final ChatDispatcher chat = new ChatDispatcher();
     private final MenuWatcher menus = new MenuWatcher();
     private final BestiaryCheckpoint bestiary = new BestiaryCheckpoint();
     private final PromptGuideScreen promptGuide = new PromptGuideScreen(this::guideTargets);
@@ -154,6 +154,9 @@ public class ZealotTrackerFeature extends Feature {
         super("Zealot Tracker",
                 "Counts your Zealot kills in the End and shows them on screen.",
                 Category.END, false);
+        observeSidebar(shown -> sidebar = shown);
+        observeTabList(shown -> tabList = shown);
+        observeEntities(entities -> nearby = entities);
         //Pet bonuses are not settings: they are read from the Pets menu and the Kill Combo messages
         this.endOnly = registerSetting(new BooleanSetting(
                 "Only in End Areas",
@@ -182,39 +185,49 @@ public class ZealotTrackerFeature extends Feature {
         promptGuide.register();
         coinStore.load(coinSources);
         sessionStore.load(engine);
-        chat.add(new ChatRecorder(recorder));
-        chat.add(new ZealotChatObserver(engine));
-        chat.add(coinSources);
-        chat.add(eventXp);
+        readChat(new ChatRecorder(recorder));
+        readChat(new ZealotChatObserver(engine));
+        readChat(coinSources);
+        readChat(eventXp);
         menus.add(coinSources);
         menus.add(new CoinMenuRecorder(recorder));
-        HiddenChatHook.register(chat, this::isEnabled, ZealotTrackerFeature::currentMillis);
+        Recorder.shared().addListener(new Recorder.Listener() {
+            @Override
+            public void sourceStarted(RecordSource source, long now) {
+                if (source == RecordSource.ZEALOT) startRecordedRun(now);
+            }
+
+            @Override
+            public void sourceStopped(RecordSource source, long now) {
+                if (source == RecordSource.ZEALOT) endRecordedRun(now);
+            }
+        });
     }
 
-    //Drops baselines and ends any recording
+    //Messages another mod cancelled still say what was killed or earned, so they are read too
+    private void readChat(ChatObserver observer) {
+        observeChat(observer);
+        observeHiddenChat(observer);
+    }
+
+    //Drops baselines
     @Override
     protected void onDisable() {
         sessionStore.flush(engine);
         engine.clearBaselines();
         engine.forgetXp();
-        recorder.stop();
         lastLevel = null;
     }
 
     /**
-     * Adds {@code /qt record}, a debug command, and {@code /qt eventxp}, which only exists while the Event XP
-     * question is waiting for an answer and is not listed anywhere.
+     * Adds {@code /qt eventxp}, which only exists while the Event XP question is waiting for an answer
+     * and is not listed anywhere.
      *
      * @param dispatcher the client command dispatcher
      */
     @Override
     public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         for (String root : new String[]{"qt", "qtutils"}) {
-            //A debug command: it only exists for players who turned on debug mode with /qt debug
-            LiteralArgumentBuilder<FabricClientCommandSource> record = ClientCommands.literal("record");
-            record.requires(source -> DebugMode.isEnabled() || recorder.isRecording());
-            record.executes(this::executeRecord);
-
             RequiredArgumentBuilder<FabricClientCommandSource, Integer> percent =
                     ClientCommands.argument("percent", IntegerArgumentType.integer(0, 200));
             percent.executes(this::executeEventXp);
@@ -222,7 +235,7 @@ public class ZealotTrackerFeature extends Feature {
             eventXpCommand.requires(source -> eventXpAsked);
             eventXpCommand.then(percent);
 
-            dispatcher.register(ClientCommands.literal(root).then(record).then(eventXpCommand));
+            dispatcher.register(ClientCommands.literal(root).then(eventXpCommand));
         }
     }
 
@@ -257,28 +270,8 @@ public class ZealotTrackerFeature extends Feature {
         }
     }
 
-    /**
-     * Starts or stops a recording in the game folder.
-     *
-     * @param context the command context
-     * @return {@code 1}
-     */
-    private int executeRecord(CommandContext<FabricClientCommandSource> context) {
-        long now = currentMillis();
-        if (recorder.isRecording()) {
-            List<String> lines = engine.describe();
-            for (String line : lines) {
-                recorder.log(now, "SUMMARY", line);
-            }
-            recorder.stop();
-            bestiary.reset();
-            QtChat.info("Recording saved.");
-            return 1;
-        }
-        Path folder = FabricLoader.getInstance().getGameDir();
-        String name = "qtzealot-record-" + System.currentTimeMillis() + ".txt";
-        Path file = folder.resolve(name);
-        boolean started = recorder.start(file, now);
+    //Writes the opening lines when the replay lines are switched into a recording
+    private void startRecordedRun(long now) {
         worldRecorder.reset();
         recordedPurse = -1;
         recordedHeld = "";
@@ -287,17 +280,23 @@ public class ZealotTrackerFeature extends Feature {
         recordedMenu = "";
         recordedTabLines.clear();
         bestiary.reset();
-        if (!started) {
-            QtChat.info("Could not create the recording file in " + folder + ".");
-            return 1;
-        }
-        QtChat.info("Recording started: " + name, file.toString());
         for (String line : coinSources.describe()) {
             recorder.log(now, "COINDATA", line);
         }
+        if (!isEnabled()) {
+            QtChat.info("Zealot replay lines need the Zealot Tracker on.");
+            return;
+        }
         QtChat.action("For a start checkpoint, open The End, then Endermite and Zealot.", "Open /be", "/be",
                 "Open the Bestiary");
-        return 1;
+    }
+
+    //Writes the tracker's totals before the replay lines end
+    private void endRecordedRun(long now) {
+        for (String line : engine.describe()) {
+            recorder.log(now, "SUMMARY", line);
+        }
+        bestiary.reset();
     }
 
     /**
@@ -354,22 +353,22 @@ public class ZealotTrackerFeature extends Feature {
             inAreaSinceMillis = NEVER;
         }
         long now = currentMillis();
-        List<String> sidebar = readSidebarLines(client);
-        updateArea(sidebar, now);
+        List<String> sidebarLines = sidebar.lines();
+        updateArea(sidebarLines, now);
         updateHeld(player, now);
-        updateTabWisdom(client, now);
+        updateTabWisdom(now);
         applyContext(now);
         if (effectiveArea(now) == ZealotKillEngine.Area.DRAGONS_NEST) {
-            NestTagScanner.scan(level, player, engine, now);
+            NestTagScanner.scan(nearby, player, engine, now);
         }
-        readPurse(sidebar, now);
+        readPurse(sidebarLines, now);
         engine.tick(now);
         readBestiary(client, now);
         menus.poll(client, now);
         readArmor(player, now);
         coinStore.tick(coinSources, now);
         sessionStore.tick(engine, now);
-        if (recorder.isRecording()) worldRecorder.capture(level, player, recorder, now);
+        if (recorder.isRecording()) worldRecorder.capture(nearby, level, player, recorder, now);
         promptForMissingValues(now);
         checkEventXp(now);
     }
@@ -536,20 +535,6 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Lists the tracker's commands for {@code /qt help}.
-     *
-     * @return each command mapped to what it does
-     */
-    @Override
-    public Map<String, String> getCommandHelp() {
-        Map<String, String> help = new LinkedHashMap<>();
-        if (DebugMode.isEnabled()) {
-            help.put("/qt record", "Start or stop a recording for bug reports");
-        }
-        return help;
-    }
-
-    /**
      * Reads the worn armor about once a second.
      *
      * @param player the player
@@ -619,20 +604,6 @@ public class ZealotTrackerFeature extends Feature {
         engine.onActionBar(now, text);
         int added = engine.total() - before;
         if (added != 0) recorder.log(now, "COUNTED", added + " total=" + engine.total());
-    }
-
-    /**
-     * Passes chat to the observers.
-     *
-     * @param original the chat message
-     * @return the message unchanged
-     */
-    @Override
-    public Component onModifyGameMessage(Component original) {
-        String text = plainText(original).trim();
-        long now = currentMillis();
-        chat.dispatch(text, now, false);
-        return original;
     }
 
     /**
@@ -833,23 +804,17 @@ public class ZealotTrackerFeature extends Feature {
     /**
      * Reads Combat Wisdom and the Area line from the tab list about once a second.
      *
-     * @param client the client
      * @param now    the current time
      */
-    private void updateTabWisdom(Minecraft client, long now) {
+    private void updateTabWisdom(long now) {
         if (now - lastTabReadMillis < TAB_READ_INTERVAL_MS) return;
         lastTabReadMillis = now;
-        ClientPacketListener connection = client.getConnection();
-        if (connection == null) return;
+        if (!tabList.connected()) return;
 
-        Collection<PlayerInfo> entries = connection.getListedOnlinePlayers();
         boolean wisdomFound = false;
         boolean pityFound = false;
         Boolean saysEnd = null;
-        for (PlayerInfo entry : entries) {
-            Component displayName = entry.getTabListDisplayName();
-            if (displayName == null) continue;
-            String text = plainText(displayName).trim();
+        for (String text : tabList.texts()) {
             //Widget lines have a colon; player names do not, so they are left out of recordings
             boolean widget = text.contains(":");
             if (recorder.isRecording() && widget && recordedTabLines.add(text)) {
@@ -973,17 +938,6 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Reads the sidebar rows as plain text. Only the team prefix and suffix are used where a team
-     * exists, which keeps filler characters in the entry name out of area names.
-     *
-     * @param client the active Minecraft client instance
-     * @return the sidebar rows, or an empty list
-     */
-    private static List<String> readSidebarLines(Minecraft client) {
-        return SidebarLines.read(client);
-    }
-
-    /**
      * Returns an item's display name without formatting.
      *
      * @param stack the item
@@ -1024,7 +978,6 @@ public class ZealotTrackerFeature extends Feature {
      * @return milliseconds since this class was loaded
      */
     private static long currentMillis() {
-        long elapsedNanos = System.nanoTime() - CLOCK_START_NANOS;
-        return elapsedNanos / 1_000_000L;
+        return Recorder.now();
     }
 }

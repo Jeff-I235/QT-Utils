@@ -90,15 +90,16 @@ final class ZealotWorldRecorder {
     /**
      * Writes whatever changed since the last tick.
      *
+     * @param entities the entities to look through
      * @param level    the world
      * @param player   the player
      * @param recorder the running recording
      * @param now      the current time
      */
-    void capture(ClientLevel level, LocalPlayer player, ZealotRecorder recorder, long now) {
+    void capture(Iterable<Entity> entities, ClientLevel level, LocalPlayer player, ZealotRecorder recorder, long now) {
         captureItems(player, recorder, now);
-        captureTags(level, player, recorder, now);
-        captureDeaths(level, player, recorder, now);
+        captureTags(entities, player, recorder, now);
+        captureDeaths(entities, level, player, recorder, now);
     }
 
     /**
@@ -107,14 +108,15 @@ final class ZealotWorldRecorder {
      * the client can see, even beyond the range where its name tag still updates, so this may count
      * kills the tags miss. The counting reads the same deaths through NestTagScanner.
      *
+     * @param entities the entities to look through
      * @param level    the client world
      * @param player   the local player
      * @param recorder the recording
      * @param now      the current time
      */
-    private void captureDeaths(ClientLevel level, LocalPlayer player, ZealotRecorder recorder, long now) {
+    private void captureDeaths(Iterable<Entity> entities, ClientLevel level, LocalPlayer player, ZealotRecorder recorder, long now) {
         Set<Integer> present = new HashSet<>();
-        for (Entity entity : level.entitiesForRendering()) {
+        for (Entity entity : entities) {
             if (!(entity instanceof LivingEntity living)) continue;
             if (entity instanceof Player || entity instanceof ArmorStand) continue;
             int id = entity.getId();
@@ -247,15 +249,15 @@ final class ZealotWorldRecorder {
      * Writes a {@code TAG} line when a health name tag appears or changes, and a {@code TAGGONE}
      * line when it disappears. Distances show whether a mob was killed or merely went out of range.
      *
-     * @param level    the world
+     * @param entities the entities to look through
      * @param player   the player
      * @param recorder the running recording
      * @param now      the current time
      */
-    private void captureTags(ClientLevel level, LocalPlayer player, ZealotRecorder recorder,
+    private void captureTags(Iterable<Entity> entities, LocalPlayer player, ZealotRecorder recorder,
                              long now) {
         Set<Integer> present = new HashSet<>();
-        for (Entity entity : level.entitiesForRendering()) {
+        for (Entity entity : entities) {
             Component customName = entity.getCustomName();
             if (customName == null) continue;
             String text = plainText(customName);

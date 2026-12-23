@@ -5,6 +5,10 @@ import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.qtutils.client.features.end.boss.BossEvents;
+import com.qtutils.client.features.end.boss.BossEvents.Boss;
+import com.qtutils.client.features.end.boss.LootScan;
+import com.qtutils.client.features.end.boss.LootWindow;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Category;
@@ -15,7 +19,6 @@ import com.qtutils.client.features.end.boss.BossLeaderboardReader;
 import com.qtutils.client.features.end.boss.BossText;
 import com.qtutils.client.features.end.boss.FightClock;
 import com.qtutils.client.features.end.boss.LabelRules;
-import com.qtutils.client.features.end.boss.LootLabels;
 import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -24,13 +27,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 
 import java.io.IOException;
 import java.io.StringReader;
@@ -56,31 +55,20 @@ import java.util.function.Supplier;
  * golem dies, and counts only if the player did damage. The fight time and the spawn wait come from
  * Golem Tools, so they are only kept while that feature is on. The drops are read from the loot
  * labels that float where the golem died, each kind once per kill, and the shard from its chat
- * message, since it goes straight to the Hunting Box. The Crystal Fragments from end crystals you
- * break in a dragon fight are read the same way from their labels and added to the same total. It
- * only reads what the client already has.
+ * message, since it goes straight to the Hunting Box. Each end crystal
+ * you break in a dragon fight adds the one Crystal Fragment it gives, counted from its chat message.
+ * It only reads what the client already has.
  */
 public final class GolemTrackerFeature extends Feature {
 
     private static final String FILE_NAME = "qtutils-golem-tracker.properties";
     private static final String WIDGET_ID = "golem_tracker";
-    //How long after a kill the loot labels are looked for (20 ticks = 1 second)
-    private static final int LOOT_WINDOW_TICKS = 300;
-    //How far from where the golem died a label counts as its loot, in blocks
-    private static final double LOOT_RADIUS = 24.0;
-    //How long after breaking an end crystal its label is looked for, and how far from the player in blocks;
-    //crystals can be shot from across the nest
-    private static final int CRYSTAL_WINDOW_TICKS = 100;
-    private static final double CRYSTAL_RADIUS = 40.0;
     //The chat line when you break an end crystal in a dragon fight
     private static final String CRYSTAL_DESTROYED = "\u262C You destroyed an Ender Crystal!";
     //Wait this long after a change before writing the file
     private static final int SAVE_DELAY_TICKS = 100;
-    //How old (ms) a fight or a spawn wait Golem Tools reported may be and still be taken
-    private static final long HANDOFF_MAX_AGE_MS = 5_000L;
     //The color of the drop rate after a loot count: Minecraft's dark gray
     private static final int DROP_RATE_COLOR = 0x555555;
-    private static final String AREA_PREFIX = "Area:";
     private static final String AREA_THE_END = "The End";
 
     /**
@@ -94,40 +82,31 @@ public final class GolemTrackerFeature extends Feature {
 
     private final GolemStats stats = new GolemStats();
     private final GolemLootTally loot = new GolemLootTally();
-    private final GolemLootWindow lootWindow = new GolemLootWindow();
     //Labels already shown in debug mode for this kill, by entity id
     private final Set<Integer> reported = new HashSet<>();
-    private final BossLeaderboardReader deathReader = new BossLeaderboardReader();
     private final List<StatLine> statLines = new ArrayList<>();
     private final Map<GolemLootItem, BooleanSetting> lootShown = new EnumMap<>(GolemLootItem.class);
     private final BooleanSetting showDropRate;
     private final BooleanSetting countCrystals;
     private final BooleanSetting endOnly;
-    //The loot of the end crystals broken in a dragon fight, kept apart from a golem kill's
-    private final GolemLootWindow crystalWindow = new GolemLootWindow();
-    //Labels already added to a total, so a label both windows can see is counted once
-    private final Set<Integer> countedLabels = new HashSet<>();
-    private int crystalTicks;
     //Whether the tab list's Area line said The End at the last tick
     private boolean inTheEnd;
-
-    //A leaderboard read this tick, counted on the next tick once Golem Tools has reported the fight
-    private BossLeaderboardReader.Result pendingKill;
-    private int windowTicks;
-    private double lootX;
-    private double lootY;
-    private double lootZ;
-    private boolean hasPlace;
+    //Whether the last golem the player hit counted as a kill, so its loot counts too
+    private boolean killCounted;
     private int dirtyTicks;
     private boolean dirty;
 
     /**
      * Creates the feature, its line switches and its element, and loads the saved totals.
+     *
+     * @param bosses tells it when a golem spawns and dies
+     * @param drops  the golem's drops
      */
-    public GolemTrackerFeature() {
+    public GolemTrackerFeature(BossEvents bosses, LootScan<GolemLootParser.Drop> drops) {
         super("Golem Tracker",
                 "Tracks your golem kills, DPS, times and loot.",
                 Category.END, false);
+        observeTabList(tab -> inTheEnd = AREA_THE_END.equals(tab.area()));
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",
                 "Show the element only while you are in The End.", false));
         registerSetting(new HeadingSetting("Stats"));
@@ -148,6 +127,16 @@ public final class GolemTrackerFeature extends Feature {
         }
         registerHudWidget(new TrackerCard());
         load();
+        observeChat((text, now, hidden) -> onChat(text));
+        bosses.onDeath(Boss.GOLEM, this::countKill);
+        bosses.onGolemSpawnWait(wait -> {
+            stats.recordSpawn(wait);
+            markDirty();
+        });
+        drops.onDrop(drop -> {
+            if (killCounted) countDrop(drop);
+        });
+        drops.onLabel(this::reportLabel);
     }
 
     //Adds a stat line and its switch
@@ -187,179 +176,58 @@ public final class GolemTrackerFeature extends Feature {
         return true;
     }
 
-    /**
-     * Forgets a leaderboard half read when the feature is turned off.
-     */
-    @Override
-    protected void onDisable() {
-        deathReader.reset();
-        pendingKill = null;
-        windowTicks = 0;
-        crystalTicks = 0;
-        countedLabels.clear();
-    }
-
-    //Counts the kill and starts looking for its loot
-    private void countKill(BossLeaderboardReader.Result result) {
-        //A golem the player did not hit counts for nothing, and gives no loot
-        if (!result.damaged() || result.damage() <= 0) return;
-        GolemEvents.Fight fight = GolemEvents.takeRecent(System.currentTimeMillis(), HANDOFF_MAX_AGE_MS);
+    //Counts a kill. A golem the player did not hit counts for nothing, and gives no loot
+    private void countKill(BossEvents.Death death) {
+        BossLeaderboardReader.Result result = death.result();
+        if (!result.damaged()) return;
+        killCounted = result.damage() > 0;
+        if (!killCounted) return;
+        BossEvents.Fight fight = death.fight();
         boolean timed = fight != null && fight.timed();
         stats.record(result.damage(), timed ? fight.elapsedMillis() : 0, timed);
-        markDirty();
-        windowTicks = LOOT_WINDOW_TICKS;
-        if (crystalTicks <= 0) countedLabels.clear();
-        lootWindow.start();
         reported.clear();
-        hasPlace = fight != null && fight.hasPlace();
-        if (hasPlace) {
-            lootX = fight.x();
-            lootY = fight.y();
-            lootZ = fight.z();
-        }
+        markDirty();
     }
 
-    /**
-     * Reads the leaderboard and looks for the shard message.
-     *
-     * @param message the incoming message
-     * @return the same message
-     */
-    @Override
-    public Component onModifyGameMessage(Component message) {
-        for (String line : message.getString().split("\n")) {
-            BossLeaderboardReader.Result result = deathReader.accept(line);
-            if (result != null) pendingKill = result;
-            if (countCrystals.getValue() && CRYSTAL_DESTROYED.equals(line.trim())) startCrystalWindow();
-            int shards = GolemLootParser.shardsIn(line);
-            if (shards > 0) {
-                loot.add(GolemLootItem.PROTECTOR_SHARD, shards);
-                markDirty();
+    private void countDrop(GolemLootParser.Drop drop) {
+        loot.add(drop.item(), drop.count());
+        markDirty();
+    }
+
+    //Looks for the shard message, and for a broken end crystal, which always gives one Crystal Fragment
+    private void onChat(String text) {
+        for (String line : text.split("\n")) {
+            if (countCrystals.getValue() && CRYSTAL_DESTROYED.equals(line.trim())) {
+                countDrop(new GolemLootParser.Drop(GolemLootItem.CRYSTAL_FRAGMENT, 1));
             }
+            int shards = GolemLootParser.shardsIn(line);
+            if (shards > 0) countDrop(new GolemLootParser.Drop(GolemLootItem.PROTECTOR_SHARD, shards));
         }
-        return message;
     }
 
     /**
-     * Counts a kill the tick after its leaderboard, takes the spawn waits Golem Tools reported,
-     * reads the loot labels for a while after a kill, and writes the totals a little after they change.
+     * Writes the totals a little after they change.
      *
      * @param client the client
      */
     @Override
     public void onClientTick(Minecraft client) {
         if (dirty && ++dirtyTicks >= SAVE_DELAY_TICKS) save();
-        inTheEnd = readInTheEnd(client);
-        BossLeaderboardReader.Result kill = pendingKill;
-        if (kill != null) {
-            pendingKill = null;
-            countKill(kill);
-        }
-        for (long wait : GolemEvents.takeSpawnWaits(System.currentTimeMillis(), HANDOFF_MAX_AGE_MS)) {
-            stats.recordSpawn(wait);
-            markDirty();
-        }
-        if (crystalTicks > 0) scanCrystalLabels(client);
-        if (windowTicks <= 0) return;
-        windowTicks--;
-        if (client.level == null || client.player == null) {
-            windowTicks = 0;
-            return;
-        }
-        if (!hasPlace) {
-            lootX = client.player.getX();
-            lootY = client.player.getY();
-            lootZ = client.player.getZ();
-        }
-        scanLabels(client.level);
-    }
-
-    //Starts looking for the Crystal Fragments of an end crystal the player just broke
-    private void startCrystalWindow() {
-        if (windowTicks <= 0 && crystalTicks <= 0) countedLabels.clear();
-        crystalTicks = CRYSTAL_WINDOW_TICKS;
-        crystalWindow.start();
-    }
-
-    //Reads the labels around the player for a few seconds after breaking a crystal; only Crystal Fragments count
-    private void scanCrystalLabels(Minecraft client) {
-        crystalTicks--;
-        if (client.level == null || client.player == null) {
-            crystalTicks = 0;
-            return;
-        }
-        int ticksSinceBreak = CRYSTAL_WINDOW_TICKS - crystalTicks;
-        LootLabels.forEachNew(client.level, client.player.getX(), client.player.getY(), client.player.getZ(),
-                CRYSTAL_RADIUS, ticksSinceBreak, (entity, label) -> {
-                    if (countedLabels.contains(entity.getId())) return;
-                    GolemLootParser.Drop drop = GolemLootParser.parse(label);
-                    String outcome;
-                    if (drop == null) {
-                        outcome = "not read";
-                    } else if (drop.item() != GolemLootItem.CRYSTAL_FRAGMENT) {
-                        outcome = "not a Crystal Fragment, left out";
-                    } else if (crystalWindow.accept(label) == null) {
-                        outcome = "already counted";
-                    } else {
-                        loot.add(drop.item(), drop.count());
-                        countedLabels.add(entity.getId());
-                        markDirty();
-                        outcome = "counted " + drop.count();
-                    }
-                    reportLabel(entity, entity.getCustomName().getString(), Math.sqrt(entity.distanceToSqr(client.player)),
-                            "end crystal, " + outcome);
-                });
-    }
-
-    //Tells whether the tab list's Area line says The End
-    private static boolean readInTheEnd(Minecraft client) {
-        ClientPacketListener connection = client.getConnection();
-        if (connection == null) return false;
-        for (PlayerInfo entry : connection.getListedOnlinePlayers()) {
-            Component name = entry.getTabListDisplayName();
-            if (name == null) continue;
-            String text = name.getString().trim();
-            if (text.startsWith(AREA_PREFIX)) return text.substring(AREA_PREFIX.length()).trim().equals(AREA_THE_END);
-        }
-        return false;
-    }
-
-    //Reads every named entity near the loot that appeared around the kill; each kind of drop counts once per kill
-    private void scanLabels(ClientLevel level) {
-        int ticksSinceKill = LOOT_WINDOW_TICKS - windowTicks;
-        for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof Player) continue;
-            Component name = entity.getCustomName();
-            if (name == null) continue;
-            double distanceSqr = entity.distanceToSqr(lootX, lootY, lootZ);
-            if (distanceSqr > LOOT_RADIUS * LOOT_RADIUS) continue;
-            String label = LootLabels.legacy(name);
-            String outcome;
-            if (!LabelRules.isNew(entity.tickCount, ticksSinceKill)) {
-                outcome = "there before the kill, left out";
-            } else if (countedLabels.contains(entity.getId())) {
-                outcome = "already counted for an end crystal";
-            } else {
-                GolemLootParser.Drop drop = lootWindow.accept(label);
-                if (drop != null) {
-                    loot.add(drop.item(), drop.count());
-                    countedLabels.add(entity.getId());
-                    markDirty();
-                    outcome = "counted " + drop.count();
-                } else {
-                    outcome = GolemLootParser.parse(label) == null ? "not read" : "already counted";
-                }
-            }
-            reportLabel(entity, name.getString(), Math.sqrt(distanceSqr), outcome);
-        }
     }
 
     //In debug mode, shows each label near the loot once per kill, with its age and what was done with it
-    private void reportLabel(Entity entity, String text, double distance, String outcome) {
-        if (!DebugMode.isEnabled() || text == null || text.isBlank()) return;
+    private void reportLabel(Entity entity, double distance, LootWindow.Reading<GolemLootParser.Drop> reading) {
+        if (!DebugMode.isEnabled() || entity.getCustomName() == null) return;
+        String text = entity.getCustomName().getString();
         //Health tags and other mobs' names are not loot
-        if (text.contains("\u2764") || text.contains("[Lv") || LabelRules.isDamageNumber(text)
+        if (text.isBlank() || text.contains("\u2764") || text.contains("[Lv") || LabelRules.isDamageNumber(text)
                 || !reported.add(entity.getId())) return;
+        String outcome = switch (reading.verdict()) {
+            case COUNTED -> "counted " + reading.drop().count();
+            case REPEAT, CLAIMED -> "already counted";
+            case UNKNOWN -> "not read";
+            case OLD -> "there before, left out";
+        };
         QtChat.detail(String.format(Locale.ROOT, "Golem loot label: %s (%d ticks old, %.1f blocks): %s",
                 text, entity.tickCount, distance, outcome));
     }

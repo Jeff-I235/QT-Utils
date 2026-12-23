@@ -1,13 +1,15 @@
 package com.qtutils.client.features.end.dragon;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.qtutils.client.features.end.boss.BossEvents;
+import com.qtutils.client.features.end.boss.BossEvents.Boss;
+import com.qtutils.client.features.end.boss.LootScan;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.features.end.boss.BossLeaderboardReader;
-import com.qtutils.client.features.end.boss.LootLabels;
 import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
@@ -18,8 +20,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -30,13 +30,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
-import java.util.Set;
 
 /**
  * Keeps the dragon totals over every session. Every drop is counted, but the Dragon Tracker
@@ -50,36 +48,34 @@ public final class DragonTrackerFeature extends Feature {
 
     private static final String FILE_NAME = "qtutils-dragon-tracker.properties";
     private static final String WIDGET_ID = "dragon_tracker";
-    private static final int LOOT_WINDOW_TICKS = 300;
-    private static final double LOOT_RADIUS = 30.0;
     private static final int SAVE_DELAY_TICKS = 100;
     private static final int DROP_RATE_COLOR = 0x555555;
-    private static final String AREA_PREFIX = "Area:";
     private static final String AREA_THE_END = "The End";
 
     private final DragonTally tally = new DragonTally();
-    private final BossLeaderboardReader deathReader = BossLeaderboardReader.forDragons();
-    //Kinds of item already counted for this kill
-    private final Set<String> counted = new HashSet<>();
     private final BooleanSetting endOnly;
     private final BooleanSetting showKills;
     private final BooleanSetting showDropRate;
     private final BooleanSetting showEpic;
     private final BooleanSetting showLegendary;
 
-    private BossLeaderboardReader.Result pendingKill;
-    private int windowTicks;
+    //Whether the last dragon the player hit counted as a kill, so its loot counts too
+    private boolean killCounted;
     private boolean inTheEnd;
     private boolean dirty;
     private int dirtyTicks;
 
     /**
      * Creates the feature and its element, and loads the saved totals.
+     *
+     * @param bosses tells it when a dragon dies
+     * @param drops  the dragons' drops
      */
-    public DragonTrackerFeature() {
+    public DragonTrackerFeature(BossEvents bosses, LootScan<DragonDrops.Drop> drops) {
         super("Dragon Tracker",
                 "Tracks your dragon kills and drops.",
                 Category.END, false);
+        observeTabList(tab -> inTheEnd = AREA_THE_END.equals(tab.area()));
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",
                 "Show the element only while you are in The End.", false));
         registerSetting(new HeadingSetting("Stats"));
@@ -91,6 +87,12 @@ public final class DragonTrackerFeature extends Feature {
         this.showLegendary = registerSetting(new BooleanSetting(DragonDrops.LEGENDARY_PET.display(), "", false));
         registerHudWidget(new TrackerCard());
         load();
+        bosses.onDeath(Boss.DRAGON, death -> countKill(death.result()));
+        drops.onDrop(drop -> {
+            if (!killCounted) return;
+            tally.add(drop.item(), drop.count());
+            markDirty();
+        });
     }
 
     /**
@@ -125,80 +127,22 @@ public final class DragonTrackerFeature extends Feature {
     }
 
     /**
-     * Forgets a leaderboard half read when the feature is turned off.
-     */
-    @Override
-    protected void onDisable() {
-        deathReader.reset();
-        pendingKill = null;
-        windowTicks = 0;
-    }
-
-    /**
-     * Reads the leaderboard after a dragon dies.
-     *
-     * @param message the incoming message
-     * @return the same message
-     */
-    @Override
-    public Component onModifyGameMessage(Component message) {
-        for (String line : message.getString().split("\n")) {
-            BossLeaderboardReader.Result result = deathReader.accept(line);
-            if (result != null) pendingKill = result;
-        }
-        return message;
-    }
-
-    /**
-     * Counts a kill the tick after its leaderboard, reads the loot labels for a while after it,
-     * and writes the totals a little after they change.
+     * Writes the totals a little after they change.
      *
      * @param client the client
      */
     @Override
     public void onClientTick(Minecraft client) {
         if (dirty && ++dirtyTicks >= SAVE_DELAY_TICKS) save();
-        inTheEnd = readInTheEnd(client);
-        BossLeaderboardReader.Result kill = pendingKill;
-        if (kill != null) {
-            pendingKill = null;
-            countKill(kill);
-        }
-        if (windowTicks <= 0) return;
-        windowTicks--;
-        if (client.level == null || client.player == null) {
-            windowTicks = 0;
-            return;
-        }
-        LootLabels.forEachNew(client.level, client.player.getX(), client.player.getY(), client.player.getZ(),
-                LOOT_RADIUS, LOOT_WINDOW_TICKS - windowTicks, (entity, label) -> {
-                    DragonDrops.Drop drop = DragonDrops.parse(label);
-                    if (drop == null || !counted.add(drop.item().key())) return;
-                    tally.add(drop.item(), drop.count());
-                    markDirty();
-                });
     }
 
     //A dragon the player did not hit counts for nothing, and gives no loot
     private void countKill(BossLeaderboardReader.Result result) {
-        if (!result.damaged() || result.damage() <= 0) return;
+        if (!result.damaged()) return;
+        killCounted = result.damage() > 0;
+        if (!killCounted) return;
         tally.recordKill(DragonType.fromName(result.boss()), result.essence());
-        counted.clear();
-        windowTicks = LOOT_WINDOW_TICKS;
         markDirty();
-    }
-
-    //Tells whether the tab list's Area line says The End
-    private static boolean readInTheEnd(Minecraft client) {
-        ClientPacketListener connection = client.getConnection();
-        if (connection == null) return false;
-        for (PlayerInfo entry : connection.getListedOnlinePlayers()) {
-            Component name = entry.getTabListDisplayName();
-            if (name == null) continue;
-            String text = name.getString().trim();
-            if (text.startsWith(AREA_PREFIX)) return text.substring(AREA_PREFIX.length()).trim().equals(AREA_THE_END);
-        }
-        return false;
     }
 
     private void markDirty() {

@@ -1,5 +1,11 @@
 package com.qtutils.client.features.end.golem;
 
+import com.qtutils.client.features.end.boss.BossEvents;
+import com.qtutils.client.features.end.boss.BossEvents.Boss;
+import com.qtutils.client.features.end.boss.LootScan;
+import com.qtutils.client.data.GameData;
+import com.qtutils.client.visibility.EntityVisibility;
+import com.qtutils.client.data.TabList;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Category;
@@ -9,10 +15,9 @@ import com.qtutils.client.featuremanager.settings.ColorSetting;
 import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.features.end.boss.BossHealth;
-import com.qtutils.client.features.end.boss.BossLeaderboardReader;
 import com.qtutils.client.features.end.boss.FightClock;
 import com.qtutils.client.features.end.boss.LeaderboardLinks;
-import com.qtutils.client.features.end.boss.LootLabels;
+import com.qtutils.client.features.end.boss.LabelRules;
 import com.qtutils.client.features.end.golem.GolemTracker.Alert;
 import com.qtutils.client.features.highlight.HighlightMode;
 import com.qtutils.client.features.highlight.HighlightSettings;
@@ -36,7 +41,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.BlockPos;
@@ -48,18 +52,16 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
-import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Golem Tools: follows the End Stone Protector in the Dragon's Nest. It shows the lobby's stage, the
@@ -94,9 +96,6 @@ public class GolemFeature extends Feature implements WarpRule {
     private static final long NANOS_PER_MILLI = 1_000_000L;
     //Client ticks the banner stays up
     private static final int BANNER_TICKS = 80;
-    //How long after a kill the loot labels are read for a rare drop, and how far from where it died
-    private static final int LOOT_WINDOW_TICKS = 300;
-    private static final double LOOT_RADIUS = 24.0;
     //The island a stage is read on; a warp within it stays in the lobby
     private static final String END_AREA = "The End";
 
@@ -120,11 +119,8 @@ public class GolemFeature extends Feature implements WarpRule {
     private final BooleanSetting cancelQueuedWarp;
     private final BooleanSetting rareDropAlert;
     private final BooleanSetting muteExplosions;
-    //Rare drops already shown for this kill
-    private final Set<GolemLootItem> raresShown = EnumSet.noneOf(GolemLootItem.class);
-    //Ticks left to read the last kill's loot labels, and where they lie
-    private int lootTicks;
-    private Vec3 lootPlace;
+    private final BooleanSetting hideDamage;
+    private final BooleanSetting hideArrows;
     private final GolemWarpGuard warpGuard = new GolemWarpGuard();
     private final HighlightSettings highlight;
     private final BooleanSetting waypoint;
@@ -138,7 +134,7 @@ public class GolemFeature extends Feature implements WarpRule {
     private int healthReads;
     //Ticks left to keep the bar up, at zero, after the golem died
     private int healthLinger;
-    private final BossLeaderboardReader deathReader = new BossLeaderboardReader();
+    private final BossEvents bosses;
     private final FightClock fightClock = new FightClock();
     //Times stage 4; started from 0 at the stage change, or when a lobby is joined during stage 4
     private final FightClock s4Clock = new FightClock();
@@ -155,30 +151,27 @@ public class GolemFeature extends Feature implements WarpRule {
     private Entity golem;
     //Where the golem was last seen, kept after it is removed so its death has a place
     private Vec3 lastGolemPos;
-    private Report pendingReport;
+    //A finished fight, printed on the next tick so it comes after the leaderboard
+    private BossEvents.Death pendingReport;
     //The stage 4 line, printed on the next tick so it comes after the message that ended it
     private Component pendingS4Line;
     private int tick;
-    //The client tick explosions stay muted until after the golem died
-    private int muteUntilTick;
+    //The tab list and entities handed over this tick
+    private TabList tabList;
+    private Iterable<Entity> nearby;
+    //The client tick the fight window stays open until after the golem died
+    private int lingerUntilTick;
     private Alert banner = Alert.NONE;
     private int bannerTicks;
     private String protectorLine = "";
 
     /**
-     * A finished fight, waiting to be printed on the next tick so it comes after the leaderboard.
+     * Creates the feature and its HUD elements.
      *
-     * @param result    what the leaderboard said
-     * @param elapsed   how long the fight took in milliseconds, counted in server ticks
-     * @param timed     whether the fight was timed at all
-     * @param fromSpawn whether the time starts at the spawn rather than when the player arrived
+     * @param bosses tells it when the golem dies, and is told how the fight went
+     * @param loot   the golem's drops
      */
-    private record Report(BossLeaderboardReader.Result result, long elapsed, boolean timed, boolean fromSpawn) {}
-
-    /**
-     * Creates the feature and its three HUD elements.
-     */
-    public GolemFeature() {
+    public GolemFeature(BossEvents bosses, LootScan<GolemLootParser.Drop> loot) {
         super("Golem Tools",
                 "Golem stage, location, spawn timer, highlight, waypoint and fight results.",
                 Category.END, false);
@@ -210,6 +203,11 @@ public class GolemFeature extends Feature implements WarpRule {
         registerSetting(new HeadingSetting("Sound"));
         this.muteExplosions = registerSetting(new BooleanSetting("Mute Explosions",
                 "Mute explosion sounds from stage 5 until the golem is dead.", false));
+        registerSetting(new HeadingSetting("Performance"));
+        this.hideDamage = registerSetting(new BooleanSetting("Hide Damage Numbers",
+                "Hide damage numbers from stage 5 until the golem is dead.", false));
+        this.hideArrows = registerSetting(new BooleanSetting("Hide Other Players' Arrows",
+                "Hide other players' arrows from stage 5 until the golem is dead.", false));
         registerSetting(new HeadingSetting("Chat"));
         this.lootWeight = registerSetting(new BooleanSetting("Loot Weight",
                 "Print your loot weight when the golem dies.",
@@ -223,7 +221,7 @@ public class GolemFeature extends Feature implements WarpRule {
         this.highlight = new HighlightSettings("the spawned golem", GuiTheme.current()::accent, HighlightMode.OFF)
                 .legacyColor(0xFFFF5555);
         for (Setting<?> setting : highlight.all()) registerSetting(setting);
-        Highlights.entities().register(this::highlightFor);
+        Highlights.add(IronGolem.class, () -> isPartOn(utilities) && highlight.style().active(), this::highlightFor);
         this.waypoint = registerSetting(new BooleanSetting("Waypoint",
                 "Show a beacon beam over the golem.",
                 false));
@@ -235,6 +233,19 @@ public class GolemFeature extends Feature implements WarpRule {
                 "At stage 4, a warp out of the lobby must be sent twice.", false));
         this.cancelQueuedWarp = registerSetting(new BooleanSetting("Cancel Queued Warp at S4/S5",
                 "Cancel a queued warp when the golem reaches stage 4 or 5.", false));
+        observeTabList(tab -> tabList = tab);
+        observeEntities(entities -> nearby = entities);
+        observeChat((text, now, hidden) -> onChat(text));
+        this.bosses = bosses;
+        bosses.timeWith(Boss.GOLEM, this::finishedFight);
+        bosses.onDeath(Boss.GOLEM, this::onGolemDied);
+        loot.onDrop(this::showRareDrop);
+        EntityVisibility.shared().hideEntities(AbstractArrow.class,
+                () -> isEnabled() && isPartOn(utilities) && hideArrows.getValue() && inFightWindow(),
+                GameData.shared().arrows()::isOtherPlayers);
+        EntityVisibility.shared().hideNameTags(ArmorStand.class,
+                () -> isEnabled() && isPartOn(utilities) && hideDamage.getValue() && inFightWindow(),
+                GolemFeature::isDamageNumber);
         WorldGizmos.register(this::drawWaypoint);
         registerHudWidget(new StageCard());
         registerHudWidget(new LocationCard());
@@ -273,9 +284,17 @@ public class GolemFeature extends Feature implements WarpRule {
      */
     @Override
     public boolean blocksSound(Identifier soundId) {
-        return isPartOn(utilities) && muteExplosions.getValue() && soundId.equals(EXPLOSION_SOUND)
-                && ExplosionMute.active(tracker.stage(), tracker.isSpawned(), tracker.isDead(),
-                fightClock.isRunning(), tick, muteUntilTick);
+        return isPartOn(utilities) && muteExplosions.getValue() && soundId.equals(EXPLOSION_SOUND) && inFightWindow();
+    }
+
+    private static boolean isDamageNumber(ArmorStand stand) {
+        Component name = stand.getCustomName();
+        return name != null && LabelRules.isDamageNumber(name.getString());
+    }
+
+    private boolean inFightWindow() {
+        return GolemFightWindow.active(tracker.stage(), tracker.isSpawned(), tracker.isDead(),
+                fightClock.isRunning(), tick, lingerUntilTick);
     }
 
     /**
@@ -338,12 +357,10 @@ public class GolemFeature extends Feature implements WarpRule {
         tracker.onWorldChanged(freshList);
         health.reset();
         healthLinger = 0;
-        lootTicks = 0;
         warpGuard.reset();
-        deathReader.reset();
         fightClock.reset();
         s4Clock.reset();
-        muteUntilTick = 0;
+        lingerUntilTick = 0;
         bannerTicks = 0;
         headPos = null;
         golem = null;
@@ -353,47 +370,45 @@ public class GolemFeature extends Feature implements WarpRule {
         spotInferred = false;
     }
 
-    /**
-     * Looks for the spawn message in chat; the message itself is left as it is.
-     *
-     * @param message the incoming message
-     * @return the same message
-     */
-    @Override
-    public Component onModifyGameMessage(Component message) {
-        String text = message.getString();
+    //Looks for the spawn and tremor messages
+    private void onChat(String text) {
         tracker.onChat(text);
         Alert early = tracker.takeChatAlert();
         //The tremor message at stage 3 puts the golem at stage 4 a couple of seconds before the tab list does
         if (early == Alert.STAGE_4) s4Clock.start(nowMillis(), true);
         if (early == Alert.STAGE_5) stage5Reached();
         if (early != Alert.NONE) announce(Minecraft.getInstance(), early);
-        for (String line : text.split("\n")) {
-            BossLeaderboardReader.Result result = deathReader.accept(line);
-            if (result != null) onGolemDied(result);
-        }
-        //Names on the leaderboard open the profile viewer when clicked, whatever the settings
-        return deathReader.isReading() ? LeaderboardLinks.link(message) : message;
+    }
+
+    /**
+     * Makes the names on the leaderboard open the profile viewer when clicked, whatever the settings.
+     *
+     * @param message the incoming message
+     * @return the message, with a click on the name if it is a leaderboard line
+     */
+    @Override
+    public Component onModifyGameMessage(Component message) {
+        return bosses.isReading(Boss.GOLEM) ? LeaderboardLinks.link(message) : message;
+    }
+
+    //How the fight that just ended went, or null while the feature is off
+    private BossEvents.Fight finishedFight() {
+        if (!isEnabled()) return null;
+        //Server ticks, so a lagging server does not lower the DPS
+        long elapsed = fightClock.elapsed(nowMillis(), ServerClock.shared().ticks(), true);
+        Vec3 place = golem != null && !golem.isRemoved() ? golem.position() : lastGolemPos;
+        return new BossEvents.Fight(elapsed, fightClock.isRunning(), fightClock.fromSpawn(),
+                place == null ? Double.NaN : place.x, place == null ? Double.NaN : place.y,
+                place == null ? Double.NaN : place.z);
     }
 
     //Stops the fight clock at the kill and keeps the result for the next tick
-    private void onGolemDied(BossLeaderboardReader.Result result) {
-        boolean timed = fightClock.isRunning();
-        //Server ticks, so a lagging server does not lower the DPS
-        long elapsed = fightClock.elapsed(nowMillis(), ServerClock.shared().ticks(), true);
-        pendingReport = new Report(result, elapsed, timed, fightClock.fromSpawn());
-        Vec3 place = golem != null && !golem.isRemoved() ? golem.position() : lastGolemPos;
-        if (result.damaged()) {
-            lootTicks = LOOT_WINDOW_TICKS;
-            lootPlace = place;
-            raresShown.clear();
-        }
-        GolemEvents.fightEnded(new GolemEvents.Fight(elapsed, timed,
-                place == null ? Double.NaN : place.x, place == null ? Double.NaN : place.y,
-                place == null ? Double.NaN : place.z, System.currentTimeMillis()));
+    private void onGolemDied(BossEvents.Death death) {
+        if (!isEnabled()) return;
+        pendingReport = death;
         lastGolemPos = null;
         fightClock.reset();
-        muteUntilTick = tick + ExplosionMute.LINGER_TICKS;
+        lingerUntilTick = tick + GolemFightWindow.LINGER_TICKS;
         tracker.onDeath();
         //The bar stays up at zero for a while, so the kill can be seen
         health.markDead();
@@ -415,7 +430,6 @@ public class GolemFeature extends Feature implements WarpRule {
     @Override
     public void onClientTick(Minecraft client) {
         printReport();
-        scanRareDrops(client);
         if (client.level == null || client.player == null) {
             if (lastLevel != null) {
                 lastLevel = null;
@@ -435,7 +449,7 @@ public class GolemFeature extends Feature implements WarpRule {
         tick++;
 
         GolemStage before = tracker.stage();
-        Alert reached = tracker.onTabRead(readStage(client));
+        Alert reached = tracker.onTabRead(readStage());
         //A lobby joined during stage 4 times from the join; one joined at stage 5 waited 0
         if (reached == Alert.STAGE_4) s4Clock.start(nowMillis(), before != null);
         if (reached == Alert.STAGE_5) stage5Reached();
@@ -467,7 +481,7 @@ public class GolemFeature extends Feature implements WarpRule {
                 || (stage == null && !protectorLine.isEmpty());
         if (!wanted) return;
         Entity tag = null;
-        for (Entity entity : client.level.entitiesForRendering()) {
+        for (Entity entity : nearby) {
             if (entity instanceof IronGolem) {
                 golem = entity;
                 break;
@@ -508,7 +522,7 @@ public class GolemFeature extends Feature implements WarpRule {
         if (++healthReads % 2 != 0) return;
         double best = Double.MAX_VALUE;
         BossHealth.Reading nearest = null;
-        for (Entity entity : client.level.entitiesForRendering()) {
+        for (Entity entity : nearby) {
             Component name = entity.getCustomName();
             if (name == null) continue;
             String text = name.getString();
@@ -599,24 +613,16 @@ public class GolemFeature extends Feature implements WarpRule {
         long waited = timed ? s4Clock.elapsed(nowMillis()) : 0;
         boolean fromStart = s4Clock.fromSpawn();
         s4Clock.reset();
-        GolemEvents.spawnWaited(waited, System.currentTimeMillis());
+        bosses.golemSpawnWaited(waited);
         if (timed && isPartOn(utilities) && s4Message.getValue()) pendingS4Line = GolemReport.s4Line(waited, fromStart);
     }
 
-    //Shows the rare drop notice when a Tier Boost Core or Protection VII label appears after a kill
-    private void scanRareDrops(Minecraft client) {
-        if (lootTicks <= 0 || client.level == null || client.player == null) return;
-        lootTicks--;
-        if (!isPartOn(utilities) || !rareDropAlert.getValue()) return;
-        Vec3 place = lootPlace != null ? lootPlace : client.player.position();
-        LootLabels.forEachNew(client.level, place.x, place.y, place.z, LOOT_RADIUS, LOOT_WINDOW_TICKS - lootTicks,
-                (entity, label) -> {
-                    GolemLootParser.Drop drop = GolemLootParser.parse(label);
-                    if (drop == null || !drop.item().isRare() || !raresShown.add(drop.item())) return;
-                    GolemLootItem item = drop.item();
-                    RareDropAlert.show(item.display(), item.rarity().rgb(), item.rarity() == GolemLootItem.Rarity.CHROMA,
-                            iconFor(item));
-                });
+    //Shows the rare drop notice for a Tier Boost Core, a Protection VII book or a dye
+    private void showRareDrop(GolemLootParser.Drop drop) {
+        if (!isEnabled() || !isPartOn(utilities) || !rareDropAlert.getValue() || !drop.item().isRare()) return;
+        GolemLootItem item = drop.item();
+        RareDropAlert.show(item.display(), item.rarity().rgb(), item.rarity() == GolemLootItem.Rarity.CHROMA,
+                iconFor(item));
     }
 
     //The item the totem animation shows for a rare drop
@@ -638,13 +644,14 @@ public class GolemFeature extends Feature implements WarpRule {
             pendingS4Line = null;
             QtChat.send(s4Line);
         }
-        Report report = pendingReport;
+        BossEvents.Death report = pendingReport;
         if (report == null) return;
         pendingReport = null;
+        BossEvents.Fight fight = report.fight();
         if (!report.result().damaged() || !isPartOn(utilities)) return;
         if (lootWeight.getValue()) QtChat.send(GolemReport.weightLine(report.result()));
-        if (fightStats.getValue() && report.timed()) {
-            QtChat.send(GolemReport.fightLine(report.result(), report.elapsed(), report.fromSpawn()));
+        if (fightStats.getValue() && fight.timed()) {
+            QtChat.send(GolemReport.fightLine(report.result(), fight.elapsedMillis(), fight.fromSpawn()));
         }
     }
 
@@ -728,18 +735,12 @@ public class GolemFeature extends Feature implements WarpRule {
     /**
      * Reads the stage from the tab list.
      *
-     * @param client the client
      * @return the stage, or {@code null} if the tab list has no golem line
      */
-    private GolemStage readStage(Minecraft client) {
-        ClientPacketListener connection = client.getConnection();
-        if (connection == null) return null;
+    private GolemStage readStage() {
         GolemStage found = null;
         String line = "";
-        for (PlayerInfo entry : connection.getListedOnlinePlayers()) {
-            Component name = entry.getTabListDisplayName();
-            if (name == null) continue;
-            String text = name.getString().trim();
+        for (String text : tabList.texts()) {
             if (!text.toLowerCase(Locale.ROOT).startsWith("protector")) continue;
             line = text;
             found = GolemStage.fromTabLine(text);
@@ -756,10 +757,8 @@ public class GolemFeature extends Feature implements WarpRule {
     }
 
     //The spawned golem's Iron Golem, not the name tag above it; only where the tab list shows a golem, so other Iron Golems are left alone
-    private HighlightStyle highlightFor(Entity entity) {
-        if (!isPartOn(utilities) || !(entity instanceof IronGolem)) return null;
-        if (entity != golem && tracker.stage() == null) return null;
-        return highlight.style();
+    private HighlightStyle highlightFor(IronGolem entity) {
+        return entity == golem || tracker.stage() != null ? highlight.style() : null;
     }
 
     //The golem after it spawned: the Iron Golem, or the name tag above it that names it

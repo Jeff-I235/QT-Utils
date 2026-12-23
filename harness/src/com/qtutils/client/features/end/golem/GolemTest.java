@@ -21,7 +21,7 @@ public final class GolemTest {
         stages();
         spots();
         spotSearch();
-        explosionMute();
+        fightWindow();
         clock();
         countdown();
         tracker();
@@ -54,19 +54,19 @@ public final class GolemTest {
         check(GolemStage.values().length == 6, "six stages");
     }
 
-    private static void explosionMute() {
+    private static void fightWindow() {
         GolemStage s5 = GolemStage.SUMMONED;
-        check(!ExplosionMute.active(GolemStage.AWAKENING, false, false, false, 100, 0), "not muted before stage 5");
-        check(!ExplosionMute.active(null, false, false, false, 100, 0), "not muted with no stage");
-        check(ExplosionMute.active(s5, false, false, false, 100, 0), "muted from stage 5, before the spawn");
-        check(ExplosionMute.active(s5, true, false, true, 100, 0), "muted through the spawn and the fight");
-        check(ExplosionMute.active(null, true, false, false, 100, 0), "muted while the golem is up even if the stage is lost");
-        check(ExplosionMute.active(null, false, false, true, 100, 0), "muted while the fight clock runs");
-        check(ExplosionMute.active(s5, false, true, false, 100, 140), "still muted just after it died");
-        check(ExplosionMute.active(s5, false, true, false, 139, 140), "muted on the last tick of the 2 seconds");
-        check(!ExplosionMute.active(s5, false, true, false, 140, 140), "not muted 2 seconds after it died");
-        check(!ExplosionMute.active(s5, false, true, false, 500, 0), "a dead golem's stage does not mute");
-        check(ExplosionMute.LINGER_TICKS == 40, "2 seconds is 40 ticks");
+        check(!GolemFightWindow.active(GolemStage.AWAKENING, false, false, false, 100, 0), "not muted before stage 5");
+        check(!GolemFightWindow.active(null, false, false, false, 100, 0), "not muted with no stage");
+        check(GolemFightWindow.active(s5, false, false, false, 100, 0), "muted from stage 5, before the spawn");
+        check(GolemFightWindow.active(s5, true, false, true, 100, 0), "muted through the spawn and the fight");
+        check(GolemFightWindow.active(null, true, false, false, 100, 0), "muted while the golem is up even if the stage is lost");
+        check(GolemFightWindow.active(null, false, false, true, 100, 0), "muted while the fight clock runs");
+        check(GolemFightWindow.active(s5, false, true, false, 100, 140), "still muted just after it died");
+        check(GolemFightWindow.active(s5, false, true, false, 139, 140), "muted on the last tick of the 2 seconds");
+        check(!GolemFightWindow.active(s5, false, true, false, 140, 140), "not muted 2 seconds after it died");
+        check(!GolemFightWindow.active(s5, false, true, false, 500, 0), "a dead golem's stage does not mute");
+        check(GolemFightWindow.LINGER_TICKS == 40, "2 seconds is 40 ticks");
     }
 
     private static void spotSearch() {
@@ -701,6 +701,8 @@ public final class GolemTest {
     private static void labels() {
         check(LabelRules.isDamageNumber("\u00A7e\u2727\u00A76\u00A730,673\u2727") && LabelRules.isDamageNumber("\u272F24,206\u272F"), "damage numbers with symbols");
         check(LabelRules.isDamageNumber("9,797") && LabelRules.isDamageNumber("1.5M") && LabelRules.isDamageNumber("  \u00A7c12k "), "plain, short and spaced numbers");
+        check(LabelRules.isDamageNumber("\u272733,203\u2727\u2764") && LabelRules.isDamageNumber("\u272F24,206\u272F\u2764") && LabelRules.isDamageNumber("\u272733,203\u2727\u2764+"), "crits as recorded in game, with a heart");
+        check(!LabelRules.isDamageNumber("StormEwe's Tank Zombie 500\u2764"), "a pet's health tag is not a damage number");
         check(!LabelRules.isDamageNumber("Enchanted End Stone x21") && !LabelRules.isDamageNumber("Crystal Fragment x2"), "loot is not a damage number");
         check(!LabelRules.isDamageNumber("BOSS") && !LabelRules.isDamageNumber("") && !LabelRules.isDamageNumber(null), "words, nothing and null");
         check(!LabelRules.isDamageNumber("\u272F") && !LabelRules.isDamageNumber("Tier Boost Core"), "symbols alone and items");

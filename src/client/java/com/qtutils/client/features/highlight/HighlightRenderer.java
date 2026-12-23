@@ -27,9 +27,9 @@ public final class HighlightRenderer {
      * @param partialTick the fraction of a tick since the last one
      */
     public static void emit(ClientLevel level, float partialTick) {
-        if (Highlights.entities().isEmpty()) return;
+        if (Highlights.isIdle()) return;
         for (Entity entity : level.entitiesForRendering()) {
-            HighlightStyle style = Highlights.entities().styleFor(entity);
+            HighlightStyle style = Highlights.styleFor(entity);
             if (style == null || !style.boxes()) continue;
             //The box follows the smooth position, not the position of the last tick
             Vec3 shift = entity.getPosition(partialTick).subtract(entity.position());

@@ -1,5 +1,10 @@
 package com.qtutils.client.featuremanager.core;
 
+import com.qtutils.client.data.ChatObserver;
+import com.qtutils.client.data.TabListObserver;
+import com.qtutils.client.data.SidebarObserver;
+import com.qtutils.client.data.GameData;
+import com.qtutils.client.data.EntityObserver;
 import com.mojang.brigadier.CommandDispatcher;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
@@ -25,6 +30,11 @@ import java.util.Map;
  */
 public abstract class Feature {
 
+    private final List<TabListObserver> tabListObservers = new ArrayList<>();
+    private final List<SidebarObserver> sidebarObservers = new ArrayList<>();
+    private final List<EntityObserver> entityObservers = new ArrayList<>();
+    private final List<ChatObserver> chatObservers = new ArrayList<>();
+    private final List<ChatObserver> hiddenChatObservers = new ArrayList<>();
     private final String name;
     private final String description;
     private final Category category;
@@ -289,8 +299,46 @@ public abstract class Feature {
      */
     protected void onDisable() {}
 
+    //Subscribes to the tab list; it is handed over each tick this feature ticks, before onClientTick
+    protected final void observeTabList(TabListObserver observer) {
+        tabListObservers.add(observer);
+    }
+
+    //Subscribes to the sidebar, handed over like the tab list
+    protected final void observeSidebar(SidebarObserver observer) {
+        sidebarObservers.add(observer);
+    }
+
+    //Subscribes to the entities, handed over like the tab list
+    protected final void observeEntities(EntityObserver observer) {
+        entityObservers.add(observer);
+    }
+
+    //Subscribes to incoming chat; it is handed over as it arrives, before onModifyGameMessage
+    protected final void observeChat(ChatObserver observer) {
+        chatObservers.add(observer);
+    }
+
+    //Subscribes to the chat messages another mod cancelled, handed over like the rest of chat
+    protected final void observeHiddenChat(ChatObserver observer) {
+        hiddenChatObservers.add(observer);
+    }
+
+    //Hands a chat message to the subscribers
+    void deliverChat(String text, long now, boolean hidden) {
+        for (ChatObserver observer : hidden ? hiddenChatObservers : chatObservers) observer.onChat(text, now, hidden);
+    }
+
+    //Hands this tick's game data to the subscribers
+    void deliver(GameData data) {
+        for (SidebarObserver observer : sidebarObservers) observer.onSidebar(data.sidebar());
+        for (TabListObserver observer : tabListObservers) observer.onTabList(data.tabList());
+        for (EntityObserver observer : entityObservers) observer.onEntities(data.entities());
+    }
+
     /**
-     * Observer hook invoked for incoming non-overlay game chat messages when this feature is enabled.
+     * Hook for changing incoming non-overlay game chat messages while this feature is enabled. A
+     * feature that only reads chat subscribes with {@link #observeChat} instead.
      *
      * @param message the incoming chat component
      * @return the transformed component, or {@code message} unchanged
