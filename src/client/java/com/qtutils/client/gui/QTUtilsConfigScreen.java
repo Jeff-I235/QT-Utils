@@ -84,6 +84,8 @@ public class QTUtilsConfigScreen extends Screen {
     private Rect content = Rect.EMPTY;
     private boolean secretUnlocked;
     private boolean jumpToSecret;
+    //Whether this window has the recorder page, which only /qt record asks for
+    private boolean showRecorder;
     private Drag drag = Drag.NONE;
     private int dragGrab;
     //What to show beside the cursor this frame, set while the window is drawn
@@ -105,6 +107,18 @@ public class QTUtilsConfigScreen extends Screen {
     public QTUtilsConfigScreen(Screen parent) {
         super(Component.literal("QTUtils Settings"));
         this.parent = parent;
+    }
+
+    /**
+     * Makes the window with the recorder page added, open on it.
+     *
+     * @return the screen
+     */
+    public static QTUtilsConfigScreen forRecorder() {
+        QTUtilsConfigScreen screen = new QTUtilsConfigScreen(null);
+        screen.showRecorder = true;
+        selectedKey = RecorderPage.KEY;
+        return screen;
     }
 
     /**
@@ -139,6 +153,7 @@ public class QTUtilsConfigScreen extends Screen {
             pages.addAll(bySubgroup(inCategory));
         }
         pages.add(new ThemePage(ui));
+        if (showRecorder) pages.add(new RecorderPage(ui, this::rebuildWidgets));
         //The secret pages are only there once the Konami Code was entered in this window
         List<Page> secretPages = new ArrayList<>();
         if (secretUnlocked) {

@@ -29,7 +29,7 @@ public final class HudInfoFeature extends Feature {
     private ClientLevel lastLevel;
 
     public HudInfoFeature() {
-        super("HUD", "Show your FPS, coordinates, server TPS and server day.", Category.RENDER, false);
+        super("Performance HUD", "Show your FPS, coordinates, server TPS and server day.", Category.RENDER, false);
         add("hud_fps", "FPS", "Show your frames per second.", 0.02, List.of("FPS"),
                 () -> List.of(String.valueOf(Minecraft.getInstance().getFps())), List.of("120"));
         add("hud_coords", "Coordinates", "Show the block you are standing in.", 0.09, List.of("X", "Y", "Z"),

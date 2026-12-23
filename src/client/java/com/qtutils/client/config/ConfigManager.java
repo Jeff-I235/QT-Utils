@@ -18,6 +18,8 @@ import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.gui.model.HudAlign;
 import com.qtutils.client.gui.model.HudLayout;
+import com.qtutils.client.record.RecordSource;
+import com.qtutils.client.record.Recorder;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -55,6 +57,8 @@ public final class ConfigManager {
     private static final String HUD_KEY = "hud";
     //Top-level key of the global debug mode switched with /qt debug
     private static final String DEBUG_MODE_KEY = "debug_mode";
+    //Top-level key of the sources chosen on the recorder page
+    private static final String RECORD_SOURCES_KEY = "record_sources";
 
     //Private constructor to prevent instantiation of this utility class
     private ConfigManager() {}
@@ -73,6 +77,7 @@ public final class ConfigManager {
                     loadDismissedPrompts(root);
                     loadTheme(root);
                     loadHud(root);
+                    loadRecordSources(root);
                     if (root.has(DEBUG_MODE_KEY) && root.get(DEBUG_MODE_KEY).isJsonPrimitive()) {
                         DebugMode.setEnabled(root.get(DEBUG_MODE_KEY).getAsBoolean());
                     }
@@ -246,6 +251,9 @@ public final class ConfigManager {
         }
         root.add(HUD_KEY, hud);
         root.addProperty(DEBUG_MODE_KEY, DebugMode.isEnabled());
+        JsonArray sources = new JsonArray();
+        for (RecordSource source : Recorder.shared().selected()) sources.add(source.name());
+        if (!sources.isEmpty()) root.add(RECORD_SOURCES_KEY, sources);
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
@@ -345,6 +353,18 @@ public final class ConfigManager {
             if (element.isJsonPrimitive()) ids.add(element.getAsString());
         }
         QtChat.loadDismissedPrompts(ids);
+    }
+
+    //Restores the sources chosen on the recorder page; a name no longer known is skipped
+    private static void loadRecordSources(JsonObject root) {
+        if (!root.has(RECORD_SOURCES_KEY) || !root.get(RECORD_SOURCES_KEY).isJsonArray()) return;
+        for (JsonElement element : root.getAsJsonArray(RECORD_SOURCES_KEY)) {
+            for (RecordSource source : RecordSource.values()) {
+                if (element.isJsonPrimitive() && source.name().equals(element.getAsString())) {
+                    Recorder.shared().setSelected(source, true);
+                }
+            }
+        }
     }
 
     /**

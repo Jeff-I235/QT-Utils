@@ -209,7 +209,7 @@ back in the up-arrow history.
 
 ## Render & World
 
-**HUD.** Small on-screen readouts, each with its own switch and movable in the GUI editor:
+**Performance HUD.** Small on-screen readouts, each with its own switch and movable in the GUI editor:
 
 - **FPS:** your frames per second.
 - **Coordinates:** the block you are standing in.
@@ -283,4 +283,3 @@ These only exist after `/qt debug` turns debug mode on, and are left out of `/qt
 | Command | What it does |
 | --- | --- |
 | `/qt raredroptest <item>` | Show the rare drop notice for `tier_boost_core`, `protection_vii`, `pearlescent_dye`, `epic_dragon_pet` or `legendary_dragon_pet`, without a kill |
-| `/qt record` | Start or stop a recording for bug reports |

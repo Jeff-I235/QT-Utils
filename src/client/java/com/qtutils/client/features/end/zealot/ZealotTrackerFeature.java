@@ -1,6 +1,8 @@
 package com.qtutils.client.features.end.zealot;
 
 import net.minecraft.world.entity.Entity;
+import com.qtutils.client.record.RecordSource;
+import com.qtutils.client.record.Recorder;
 import com.qtutils.client.data.TabList;
 import com.qtutils.client.data.Sidebar;
 import com.mojang.brigadier.CommandDispatcher;
@@ -26,7 +28,6 @@ import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -41,7 +42,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -79,7 +79,6 @@ public class ZealotTrackerFeature extends Feature {
     private static final String AREA_BRUISER_HIDEOUT = "Zealot Bruiser Hideout";
     private static final Identifier SOUND_EXP_PICKUP =
             Identifier.fromNamespaceAndPath("minecraft", "entity.experience_orb.pickup");
-    private static final long CLOCK_START_NANOS = System.nanoTime();
     private static final long NEVER = -1_000_000_000_000L;
     private static final long AREA_GRACE_MS = 3_000L;
     private static final Pattern TAB_WISDOM_PATTERN =
@@ -195,32 +194,37 @@ public class ZealotTrackerFeature extends Feature {
         menus.add(coinSources);
         menus.add(new CoinMenuRecorder(recorder));
         HiddenChatHook.register(chat, this::isEnabled, ZealotTrackerFeature::currentMillis);
+        Recorder.shared().addListener(new Recorder.Listener() {
+            @Override
+            public void sourceStarted(RecordSource source, long now) {
+                if (source == RecordSource.ZEALOT) startRecordedRun(now);
+            }
+
+            @Override
+            public void sourceStopped(RecordSource source, long now) {
+                if (source == RecordSource.ZEALOT) endRecordedRun(now);
+            }
+        });
     }
 
-    //Drops baselines and ends any recording
+    //Drops baselines
     @Override
     protected void onDisable() {
         sessionStore.flush(engine);
         engine.clearBaselines();
         engine.forgetXp();
-        recorder.stop();
         lastLevel = null;
     }
 
     /**
-     * Adds {@code /qt record}, a debug command, and {@code /qt eventxp}, which only exists while the Event XP
-     * question is waiting for an answer and is not listed anywhere.
+     * Adds {@code /qt eventxp}, which only exists while the Event XP question is waiting for an answer
+     * and is not listed anywhere.
      *
      * @param dispatcher the client command dispatcher
      */
     @Override
     public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         for (String root : new String[]{"qt", "qtutils"}) {
-            //A debug command: it only exists for players who turned on debug mode with /qt debug
-            LiteralArgumentBuilder<FabricClientCommandSource> record = ClientCommands.literal("record");
-            record.requires(source -> DebugMode.isEnabled() || recorder.isRecording());
-            record.executes(this::executeRecord);
-
             RequiredArgumentBuilder<FabricClientCommandSource, Integer> percent =
                     ClientCommands.argument("percent", IntegerArgumentType.integer(0, 200));
             percent.executes(this::executeEventXp);
@@ -228,7 +232,7 @@ public class ZealotTrackerFeature extends Feature {
             eventXpCommand.requires(source -> eventXpAsked);
             eventXpCommand.then(percent);
 
-            dispatcher.register(ClientCommands.literal(root).then(record).then(eventXpCommand));
+            dispatcher.register(ClientCommands.literal(root).then(eventXpCommand));
         }
     }
 
@@ -263,28 +267,8 @@ public class ZealotTrackerFeature extends Feature {
         }
     }
 
-    /**
-     * Starts or stops a recording in the game folder.
-     *
-     * @param context the command context
-     * @return {@code 1}
-     */
-    private int executeRecord(CommandContext<FabricClientCommandSource> context) {
-        long now = currentMillis();
-        if (recorder.isRecording()) {
-            List<String> lines = engine.describe();
-            for (String line : lines) {
-                recorder.log(now, "SUMMARY", line);
-            }
-            recorder.stop();
-            bestiary.reset();
-            QtChat.info("Recording saved.");
-            return 1;
-        }
-        Path folder = FabricLoader.getInstance().getGameDir();
-        String name = "qtzealot-record-" + System.currentTimeMillis() + ".txt";
-        Path file = folder.resolve(name);
-        boolean started = recorder.start(file, now);
+    //Writes the opening lines when the replay lines are switched into a recording
+    private void startRecordedRun(long now) {
         worldRecorder.reset();
         recordedPurse = -1;
         recordedHeld = "";
@@ -293,17 +277,23 @@ public class ZealotTrackerFeature extends Feature {
         recordedMenu = "";
         recordedTabLines.clear();
         bestiary.reset();
-        if (!started) {
-            QtChat.info("Could not create the recording file in " + folder + ".");
-            return 1;
-        }
-        QtChat.info("Recording started: " + name, file.toString());
         for (String line : coinSources.describe()) {
             recorder.log(now, "COINDATA", line);
         }
+        if (!isEnabled()) {
+            QtChat.info("Zealot replay lines need the Zealot Tracker on.");
+            return;
+        }
         QtChat.action("For a start checkpoint, open The End, then Endermite and Zealot.", "Open /be", "/be",
                 "Open the Bestiary");
-        return 1;
+    }
+
+    //Writes the tracker's totals before the replay lines end
+    private void endRecordedRun(long now) {
+        for (String line : engine.describe()) {
+            recorder.log(now, "SUMMARY", line);
+        }
+        bestiary.reset();
     }
 
     /**
@@ -539,20 +529,6 @@ public class ZealotTrackerFeature extends Feature {
     public void onShutdown() {
         sessionStore.flush(engine);
         coinStore.flush(coinSources);
-    }
-
-    /**
-     * Lists the tracker's commands for {@code /qt help}.
-     *
-     * @return each command mapped to what it does
-     */
-    @Override
-    public Map<String, String> getCommandHelp() {
-        Map<String, String> help = new LinkedHashMap<>();
-        if (DebugMode.isEnabled()) {
-            help.put("/qt record", "Start or stop a recording for bug reports");
-        }
-        return help;
     }
 
     /**
@@ -1013,7 +989,6 @@ public class ZealotTrackerFeature extends Feature {
      * @return milliseconds since this class was loaded
      */
     private static long currentMillis() {
-        long elapsedNanos = System.nanoTime() - CLOCK_START_NANOS;
-        return elapsedNanos / 1_000_000L;
+        return Recorder.now();
     }
 }

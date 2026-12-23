@@ -8,6 +8,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.qtutils.client.features.hud.HudInfoFeature;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
+import com.qtutils.client.record.Recorder;
+import com.qtutils.client.record.ViewRecorder;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
@@ -98,7 +100,14 @@ public class QTUtilsClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> ServerClock.shared().onClientTick());
         ClientTickEvents.END_CLIENT_TICK.register(FEATURES::dispatchClientTick);
         ClientTickEvents.END_CLIENT_TICK.register(this::showWelcomeTip);
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> FEATURES.dispatchShutdown());
+        //After the features, so it sees what they saw this tick
+        ViewRecorder views = new ViewRecorder();
+        views.register();
+        ClientTickEvents.END_CLIENT_TICK.register(views::tick);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            Recorder.shared().stop();
+            FEATURES.dispatchShutdown();
+        });
 
         Identifier hudId = Identifier.fromNamespaceAndPath("qtutils", "hud");
         HudElement hudElement = (graphics, tickCounter) -> {
@@ -174,6 +183,11 @@ public class QTUtilsClient implements ClientModInitializer {
         rareDropTest.requires(source -> DebugMode.isEnabled());
         rareDropTest.then(dropItem);
 
+        //Not a literal, so that tab completion never offers it
+        RequiredArgumentBuilder<FabricClientCommandSource, String> hidden =
+                ClientCommands.argument("page", StringArgumentType.word());
+        hidden.executes(this::openHiddenPage);
+
         LiteralArgumentBuilder<FabricClientCommandSource> root = ClientCommands.literal(name);
         root.executes(this::openConfigScreen);
         root.then(rareDropTest);
@@ -182,6 +196,7 @@ public class QTUtilsClient implements ClientModInitializer {
         root.then(debug);
         root.then(dontAsk);
         root.then(resetPrompts);
+        root.then(hidden);
         dispatcher.register(root);
     }
 
@@ -232,11 +247,34 @@ public class QTUtilsClient implements ClientModInitializer {
     private int toggleDebug(CommandContext<FabricClientCommandSource> context) {
         DebugMode.setEnabled(!DebugMode.isEnabled());
         ConfigManager.save(FEATURES);
+        if (!DebugMode.isEnabled() && Recorder.shared().isRecording()) {
+            Recorder.shared().stop();
+            QtChat.info("Recording saved.");
+        }
         if (DebugMode.isEnabled()) {
             QtChat.info("Debug mode on. Debug commands and extra HUD lines are shown; see /qt help.");
         } else {
             QtChat.info("Debug mode off.");
         }
+        return 1;
+    }
+
+    /**
+     * Opens the recorder page for {@code /qt record} in debug mode. Anything else is answered like
+     * any other command that does not exist.
+     *
+     * @param context the command context, with the word typed
+     * @return {@code 1} if the page was opened
+     */
+    private int openHiddenPage(CommandContext<FabricClientCommandSource> context) {
+        String word = StringArgumentType.getString(context, "page");
+        if (!DebugMode.isEnabled() || !word.equals("record")) {
+            QtChat.info("Unknown command. See /qt help.");
+            return 0;
+        }
+        Minecraft client = Minecraft.getInstance();
+        QTUtilsConfigScreen screen = QTUtilsConfigScreen.forRecorder();
+        client.execute(() -> client.setScreenAndShow(screen));
         return 1;
     }
 

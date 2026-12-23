@@ -475,7 +475,6 @@ public class GolemFeature extends Feature implements WarpRule {
         }
         if (bannerTicks > 0) bannerTicks--;
         tick++;
-        if (inFightWindow() && isPartOn(utilities) && hideArrows.getValue()) OtherArrows.logNew(nearby);
 
         GolemStage before = tracker.stage();
         Alert reached = tracker.onTabRead(readStage());

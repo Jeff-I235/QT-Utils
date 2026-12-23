@@ -321,7 +321,6 @@ public final class DragonFeature extends Feature implements WarpRule {
         if (eggTicks > 0) eggTicks--;
         if (++tabTicks % TAB_READ_TICKS == 0) refreshTab(client);
         watchDragons(client);
-        if (inFight() && isPartOn(utilities) && hideArrows.getValue()) OtherArrows.logNew(nearby);
         if (lootTicks <= 0 || client.level == null || client.player == null) return;
         lootTicks--;
         if (!isPartOn(utilities) || !rareDropAlert.getValue()) return;

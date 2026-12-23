@@ -61,7 +61,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 - **Chat History:** keeps your last 5,000 chat lines and brings them back when you rejoin a server.
 - **Custom Hand and HUD FPS Limit:** change how your hand looks in first person, and save processor
   time on busy HUDs.
-- **HUD:** FPS, coordinates, server TPS and server day.
+- **Performance HUD:** FPS, coordinates, server TPS and server day.
 - **GUI editor and themes:** move, resize and recolor every on-screen element.
 
 ## License

@@ -1,6 +1,6 @@
 # Zealot tracker replay harness
 
-Replays a tracker recording (`/qt record`) through the mod's real counting classes, outside
+Replays a tracker recording (`/qt record` in debug mode, with Zealot Replay Lines on) through the mod's real counting classes, outside
 Minecraft, and compares the count with every Bestiary checkpoint in the recording. A change to the
 engine can be scored on all recordings in seconds.
 
@@ -8,6 +8,14 @@ engine can be scored on all recordings in seconds.
 purse, chat (including hidden chat), Combat Wisdom, held item enchants, worn armor, name tags and
 coin data, with the recorded timestamps and a tick every 50 ms. It is in the same package as the
 engine so it can reach package-private members, but it lives here, outside the mod's source tree.
+
+## Recorder
+
+`/qt record` opens a page for starting a recording and choosing what goes in it. It only works in
+debug mode and is not tab completed. Files are `qt-record-<time>.txt` in the game folder, one event per
+line: milliseconds since the start, a tag and the details, separated by tabs. `PKT` and `SENT` are
+whole packets, `ENT`, `PROJ` and `ENTGONE` entities, `VIEW...` what is on screen; other tags are the
+Zealot Tracker's own.
 
 ## Running
 
@@ -64,3 +72,4 @@ exits non-zero on a failure.
 | `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 362 |
 | `harness/hand-test.sh` | Custom Hand math | 39 |
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |
+| `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects | 36 |
