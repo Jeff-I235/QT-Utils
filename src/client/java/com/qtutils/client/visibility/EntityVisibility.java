@@ -1,5 +1,6 @@
 package com.qtutils.client.visibility;
 
+import com.qtutils.client.rules.TypeRules;
 import net.minecraft.world.entity.Entity;
 
 import java.util.function.BooleanSupplier;
@@ -13,8 +14,8 @@ public final class EntityVisibility {
 
     private static final EntityVisibility SHARED = new EntityVisibility();
 
-    private final HideRules<Entity> entities = new HideRules<>();
-    private final HideRules<Entity> nameTags = new HideRules<>();
+    private final TypeRules<Entity, Boolean> entities = new TypeRules<>();
+    private final TypeRules<Entity, Boolean> nameTags = new TypeRules<>();
 
     private EntityVisibility() {
     }
@@ -32,22 +33,22 @@ public final class EntityVisibility {
      * @param hides whether it hides this one, asked each time one is about to be drawn
      */
     public <T extends Entity> void hideEntities(Class<T> type, BooleanSupplier on, Predicate<? super T> hides) {
-        entities.add(type, on, hides);
+        entities.add(type, on, entity -> hides.test(entity) ? true : null);
     }
 
     //Adds a rule that hides floating names, in the same way
     public <T extends Entity> void hideNameTags(Class<T> type, BooleanSupplier on, Predicate<? super T> hides) {
-        nameTags.add(type, on, hides);
+        nameTags.add(type, on, entity -> hides.test(entity) ? true : null);
     }
 
     //Whether an entity is left out of the drawing
     public boolean hidesEntity(Entity entity) {
-        return entities.hides(entity);
+        return entities.answerFor(entity) != null;
     }
 
     //Whether an entity's floating name is left out of the drawing
     public boolean hidesNameTag(Entity entity) {
-        return nameTags.hides(entity);
+        return nameTags.answerFor(entity) != null;
     }
 
     //Called at the end of each client tick, after the features

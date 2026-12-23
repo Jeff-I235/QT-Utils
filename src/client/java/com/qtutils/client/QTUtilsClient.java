@@ -14,6 +14,7 @@ import com.qtutils.client.record.ViewRecorder;
 import com.qtutils.client.data.GameData;
 import com.qtutils.client.features.end.EndServices;
 import com.qtutils.client.visibility.EntityVisibility;
+import com.qtutils.client.features.highlight.Highlights;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
@@ -118,8 +119,11 @@ public class QTUtilsClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> ServerClock.shared().onClientTick());
         ClientTickEvents.END_CLIENT_TICK.register(FEATURES::dispatchClientTick);
         ClientTickEvents.END_CLIENT_TICK.register(end::tick);
-        //After the features, so what they hide follows what they saw this tick
-        ClientTickEvents.END_CLIENT_TICK.register(client -> EntityVisibility.shared().refresh());
+        //After the features, so what they hide and highlight follows what they saw this tick
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            EntityVisibility.shared().refresh();
+            Highlights.refresh();
+        });
         ClientTickEvents.END_CLIENT_TICK.register(this::showWelcomeTip);
         //After the features, so it sees what they saw this tick
         ViewRecorder views = new ViewRecorder();

@@ -194,7 +194,11 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.crystalHighlight = new HighlightSettings("Crystal", "the end crystals", GuiTheme.current()::accent,
                 HighlightMode.OFF);
         for (Setting<?> setting : crystalHighlight.all()) registerSetting(setting);
-        Highlights.entities().register(this::highlightFor);
+        //Any Ender Dragon, which on Hypixel only fly in the Dragon's Nest, and the end crystals on the pillars
+        Highlights.add(EnderDragon.class, () -> isPartOn(utilities) && highlight.style().active(),
+                dragon -> dragonHighlight());
+        Highlights.add(EndCrystal.class, () -> isPartOn(utilities) && crystalHighlight.style().active(),
+                crystal -> crystalHighlight.style());
         registerSetting(new HeadingSetting("Warps"));
         this.cancelOnSpawn = registerSetting(new BooleanSetting("Cancel Queued Warp on Dragon Spawn",
                 "Cancel a queued warp when the dragon starts to spawn.", false));
@@ -504,14 +508,6 @@ public final class DragonFeature extends Feature implements WarpRule {
         DragonType type = shownType();
         if (matchHealthBar.getValue() && type != null) return type.rgb() | 0xFF000000;
         return 0;
-    }
-
-    //Any Ender Dragon, which on Hypixel only fly in the Dragon's Nest, and the end crystals on the pillars
-    private HighlightStyle highlightFor(Entity entity) {
-        if (!isPartOn(utilities)) return null;
-        if (entity instanceof EnderDragon) return dragonHighlight();
-        if (entity instanceof EndCrystal) return crystalHighlight.style();
-        return null;
     }
 
     /**

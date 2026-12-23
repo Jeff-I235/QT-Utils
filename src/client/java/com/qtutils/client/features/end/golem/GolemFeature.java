@@ -221,7 +221,7 @@ public class GolemFeature extends Feature implements WarpRule {
         this.highlight = new HighlightSettings("the spawned golem", GuiTheme.current()::accent, HighlightMode.OFF)
                 .legacyColor(0xFFFF5555);
         for (Setting<?> setting : highlight.all()) registerSetting(setting);
-        Highlights.entities().register(this::highlightFor);
+        Highlights.add(IronGolem.class, () -> isPartOn(utilities) && highlight.style().active(), this::highlightFor);
         this.waypoint = registerSetting(new BooleanSetting("Waypoint",
                 "Show a beacon beam over the golem.",
                 false));
@@ -757,10 +757,8 @@ public class GolemFeature extends Feature implements WarpRule {
     }
 
     //The spawned golem's Iron Golem, not the name tag above it; only where the tab list shows a golem, so other Iron Golems are left alone
-    private HighlightStyle highlightFor(Entity entity) {
-        if (!isPartOn(utilities) || !(entity instanceof IronGolem)) return null;
-        if (entity != golem && tracker.stage() == null) return null;
-        return highlight.style();
+    private HighlightStyle highlightFor(IronGolem entity) {
+        return entity == golem || tracker.stage() != null ? highlight.style() : null;
     }
 
     //The golem after it spawned: the Iron Golem, or the name tag above it that names it

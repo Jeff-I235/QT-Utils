@@ -10,6 +10,6 @@ mkdir -p "$out"
 javac -d "$out" "$src"/featuremanager/settings/Setting.java "$src"/featuremanager/settings/BooleanSetting.java \
   "$src"/featuremanager/settings/ChoiceSetting.java "$src"/featuremanager/settings/ColorSetting.java \
   "$src"/features/highlight/HighlightMode.java "$src"/features/highlight/HighlightStyle.java \
-  "$src"/features/highlight/HighlightRegistry.java "$src"/features/highlight/HighlightSettings.java \
+  "$src"/features/highlight/HighlightSettings.java \
   "$here"/harness/src/com/qtutils/client/features/highlight/HighlightTest.java
 java -cp "$out" com.qtutils.client.features.highlight.HighlightTest

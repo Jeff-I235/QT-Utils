@@ -8,7 +8,7 @@ import com.qtutils.client.featuremanager.settings.Setting;
 import java.util.List;
 
 /**
- * Checks the highlight modes, rules and settings. Run with harness/highlight-test.sh.
+ * Checks the highlight modes and settings. Run with harness/highlight-test.sh.
  */
 public final class HighlightTest {
 
@@ -18,7 +18,6 @@ public final class HighlightTest {
     public static void main(String[] args) {
         modes();
         styles();
-        registry();
         choice();
         color();
         bundle();
@@ -45,29 +44,6 @@ public final class HighlightTest {
         check(style.active() && style.glows() && style.boxes(), "a both style is active");
         check(style.argb() == 0xFFFF5555, "the color is made opaque");
         check(!new HighlightStyle(HighlightMode.OFF, 0xFF0000, true).active(), "an off style is not active");
-    }
-
-    private static void registry() {
-        HighlightRegistry<String> registry = new HighlightRegistry<>();
-        check(registry.isEmpty(), "starts empty");
-        check(registry.styleFor("a") == null, "no rule leaves a thing alone");
-        HighlightStyle red = new HighlightStyle(HighlightMode.GLOW, 0xFF0000, true);
-        HighlightStyle blue = new HighlightStyle(HighlightMode.HITBOX, 0x0000FF, false);
-        java.util.function.Function<String, HighlightStyle> redRule = thing -> thing.equals("golem") ? red : null;
-        java.util.function.Function<String, HighlightStyle> blueRule = thing -> blue;
-        registry.register(redRule);
-        registry.register(blueRule);
-        check(!registry.isEmpty(), "a rule makes it non-empty");
-        check(registry.styleFor("golem") == red, "the first rule that wants a thing wins");
-        check(registry.styleFor("other") == blue, "a later rule takes what the first leaves");
-        registry.unregister(blueRule);
-        check(registry.styleFor("other") == null, "a removed rule no longer applies");
-        HighlightRegistry<String> off = new HighlightRegistry<>();
-        off.register(thing -> new HighlightStyle(HighlightMode.OFF, 0, true));
-        off.register(thing -> blue);
-        check(off.styleFor("x") == blue, "an off style does not block a later rule");
-        off.register(null);
-        check(off.styleFor("x") == blue, "a null rule is ignored");
     }
 
     private static void choice() {

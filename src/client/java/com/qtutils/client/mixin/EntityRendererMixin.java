@@ -28,7 +28,7 @@ public class EntityRendererMixin {
      */
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void qtutils$adjustState(Entity entity, EntityRenderState state, float partialTick, CallbackInfo ci) {
-        HighlightStyle style = Highlights.entities().styleFor(entity);
+        HighlightStyle style = Highlights.styleFor(entity);
         if (style != null && style.glows()) state.outlineColor = style.argb();
         if (state.nameTag != null && EntityVisibility.shared().hidesNameTag(entity)) state.nameTag = null;
     }

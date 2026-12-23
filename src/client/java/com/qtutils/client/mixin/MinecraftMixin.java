@@ -25,7 +25,7 @@ public class MinecraftMixin {
     @Inject(method = "shouldEntityAppearGlowing", at = @At("RETURN"), cancellable = true)
     private void qtutils$glow(Entity entity, CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValue()) return;
-        HighlightStyle style = Highlights.entities().styleFor(entity);
+        HighlightStyle style = Highlights.styleFor(entity);
         if (style != null && style.glows()) cir.setReturnValue(true);
     }
 }
