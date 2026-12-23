@@ -60,6 +60,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
   send it for you once the wait is over.
 - **Chat History:** keeps your last 5,000 chat lines and brings them back when you rejoin a server.
 - **Chat Search:** press Ctrl+F in chat to show only the messages containing what you type.
+- **Item Prices:** shows the lowest BIN and the usual sale price in an item's tooltip.
 - **Custom Hand and HUD FPS Limit:** change how your hand looks in first person, and save processor
   time on busy HUDs.
 - **Performance HUD:** FPS, coordinates, server TPS and server day.

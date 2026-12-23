@@ -74,5 +74,6 @@ exits non-zero on a failure.
 | `harness/hand-test.sh` | Custom Hand math | 39 |
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |
 | `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects | 36 |
+| `harness/price-test.sh` | Item price keys, odd price warnings, price age | 23 |
 | `harness/arrow-test.sh` | Matching the extra arrows of a shot to their shooter, telling players from mobs built as players | 15 |
 | `harness/rules-test.sh` | The rules behind hiding and highlighting | 10 |

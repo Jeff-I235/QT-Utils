@@ -212,6 +212,23 @@ back in the up-arrow history.
   saved.
 - `/qt clearchat` deletes it all.
 
+## Items
+
+**Item Prices.** Adds prices to an item's tooltip while you are on SkyBlock:
+
+- **Lowest BIN:** the cheapest Buy It Now listing. A stack also shows the price of the whole stack.
+- **Usual Price:** the middle price of recent BIN sales, with how many sold and over how long. A `~` means
+  fewer than 10 sold, so it is only a hint.
+- **Odd Price Warning:** says when the lowest BIN is under half or over double the usual price. If only one
+  listing is that cheap, it also shows the next cheapest.
+
+Prices ignore stars, reforges and other upgrades, and pets are told apart by type and rarity but not level, so an
+upgraded item or a high-level pet can be worth much more than shown. Items that are not on the auction house, such
+as Bazaar items, show nothing.
+
+The prices come from the QTUtils server (`api.qtutils.win`), about once a minute while the feature is on. The mod
+sends nothing about you or your items. A line in the tooltip says so if the prices are over 10 minutes old.
+
 ## Render & World
 
 **Performance HUD.** Small on-screen readouts, each with its own switch and movable in the GUI editor:
@@ -241,8 +258,8 @@ crosshair, hotbar, chat and health update at that rate. Menus are not affected.
 ## The settings window
 
 `/qt` opens it on the page you had open last, until the game is closed. After a restart it opens on
-About. The pages are grouped by End (Golem, Dragon and the Zealot Tracker), General Chat, Render &
-World and Mod Settings, with a search box at the top. Under Mod Settings, the Theme page sets the
+About. The pages are grouped by End (Golem, Dragon and the Zealot Tracker), General Chat, Items,
+Render & World and Mod Settings, with a search box at the top. Under Mod Settings, the Theme page sets the
 primary color, secondary color, background opacity, text size and chroma speed. On-screen elements, the golem
 highlight and the waypoint follow the theme's colors until you give them their own.
 

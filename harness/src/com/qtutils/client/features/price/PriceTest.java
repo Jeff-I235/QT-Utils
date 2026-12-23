@@ -1,0 +1,71 @@
+package com.qtutils.client.features.price;
+
+import java.util.Map;
+
+/**
+ * Checks the item keys, the odd price rules and the age of the price list.
+ */
+public final class PriceTest {
+
+    private static int passed;
+    private static int failed;
+
+    private PriceTest() {
+    }
+
+    public static void main(String[] args) {
+        keys();
+        verdicts();
+        age();
+        System.out.println((passed + failed) + " checks, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+
+    private static void keys() {
+        check("pet", "PET;BEE;EPIC".equals(PriceKey.pet("{\"type\":\"BEE\",\"active\":false,\"exp\":1.5,\"tier\":\"EPIC\"}")));
+        check("pet with spaces and another order",
+                "PET;ENDER_DRAGON;LEGENDARY".equals(PriceKey.pet("{\"tier\" : \"LEGENDARY\", \"type\" : \"ENDER_DRAGON\"}")));
+        check("held item is not the type",
+                "PET;WOLF;RARE".equals(PriceKey.pet("{\"heldItem\":\"PET_ITEM_TIER_BOOST\",\"type\":\"WOLF\",\"tier\":\"RARE\"}")));
+        check("no pet data", PriceKey.pet("") == null);
+        check("book", "ENCHANTED_BOOK;sharpness:6".equals(PriceKey.withLevels("ENCHANTED_BOOK", Map.of("sharpness", 6))));
+        check("book with two, in order", "ENCHANTED_BOOK;growth:5,protection:5"
+                .equals(PriceKey.withLevels("ENCHANTED_BOOK", Map.of("protection", 5, "growth", 5))));
+        check("rune", "RUNE;BLOOD_2:3".equals(PriceKey.withLevels("RUNE", Map.of("BLOOD_2", 3))));
+        check("potion", "POTION;speed;8".equals(PriceKey.potion("speed", 8)));
+    }
+
+    private static void verdicts() {
+        check("usual", verdict(100, 105, 110, 42) == Price.Verdict.NORMAL);
+        check("exactly half is fine", verdict(50, 60, 100, 42) == Price.Verdict.NORMAL);
+        check("exactly double is fine", verdict(200, 210, 100, 42) == Price.Verdict.NORMAL);
+        check("one listing too low", verdict(10, 95, 100, 42) == Price.Verdict.ONE_LOW);
+        check("two listings too low", verdict(10, 12, 100, 42) == Price.Verdict.BELOW);
+        check("only listing too low", verdict(10, 0, 100, 42) == Price.Verdict.BELOW);
+        check("too high", verdict(201, 300, 100, 42) == Price.Verdict.ABOVE);
+        check("few sales say nothing", verdict(10, 95, 100, 9) == Price.Verdict.NORMAL);
+        check("ten sales are enough", verdict(10, 95, 100, 10) == Price.Verdict.ONE_LOW);
+        check("never sold", verdict(10, 95, 0, 0) == Price.Verdict.NORMAL);
+    }
+
+    private static void age() {
+        PriceTable table = new PriceTable(Map.of("A", new Price(1, 0, 0, 0, 0)), -5_000);
+        check("finds a price", table.get("A").low() == 1);
+        check("unknown item", table.get("B") == null);
+        check("new prices", table.minutesOld(0) == 0);
+        check("just under ten minutes", table.minutesOld(594_999) == 0);
+        check("ten minutes", table.minutesOld(595_000) == 10);
+    }
+
+    private static Price.Verdict verdict(long low, long second, long median, int sales) {
+        return new Price(low, second, median, sales, 24).verdict();
+    }
+
+    private static void check(String name, boolean ok) {
+        if (ok) passed++;
+        else {
+            failed++;
+            System.out.println("FAILED: " + name);
+        }
+    }
+}

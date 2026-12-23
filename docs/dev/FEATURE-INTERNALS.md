@@ -15,6 +15,7 @@ Paths are under `src/client/java/com/qtutils/client/features/`.
 | Warp Cooldown | `warp/WarpCooldownFeature` | `tracker-test.sh` |
 | Chat History | `chat/ChatHistoryFeature` | `chat-test.sh` |
 | Chat Search | `chat/ChatSearchFeature` | `search-test.sh` |
+| Item Prices | `price/PriceFeature` | `price-test.sh` |
 | Performance HUD | `hud/HudInfoFeature` | `data-test.sh` (TPS) |
 | Hide Other Players' Arrows | `render/HideArrowsFeature` | `arrow-test.sh`, `rules-test.sh` |
 | Custom Hand | `render/CustomHandFeature` | `hand-test.sh` |
@@ -127,6 +128,19 @@ slows the totem animation it plays.
 - `ChatComponentMixin` leaves messages `ChatFilter` doesn't match out of the drawn lines. The stored messages are
   untouched, so clearing the filter and redrawing brings them back.
 - With Chat History off, there are only Minecraft's 100 messages to search.
+
+## Item Prices
+
+- **Download** (`PriceService`): the whole list from `api.qtutils.win/v1/lowestbin` once a minute while on SkyBlock,
+  on the HTTP client's threads. The ETag makes an unchanged list a tiny reply. After failures it waits up to 5
+  minutes and keeps the old prices.
+- **Key** (`PriceKey`): the SkyBlock id, plus what tells pets, books, runes and potions apart. It must match
+  `Item.java` in the server project; change both together. In debug mode the tooltip shows the key.
+- **Tooltip** (`PriceFeature`): Fabric's `ItemTooltipCallback`, looked up in memory. The last item's key is kept,
+  since a tooltip asks every frame.
+- **Odd prices** (`Price.verdict`): under half or over double the median, with at least 10 sales.
+- **Age** (`PriceTable`): measured with the server's clock, so a wrong computer clock does not matter.
+- **Limits:** stars, reforges, attributes and pet levels are not in the key, so a warning can be about an upgrade.
 
 ## Performance HUD
 

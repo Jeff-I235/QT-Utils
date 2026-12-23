@@ -56,7 +56,7 @@ that tick. For a chat message: features, then `BossEvents`, then `onModifyGameMe
 
 ### Features: `featuremanager/`
 
-`Feature` is the base class, `FeatureManager` dispatches, `Category` is the settings group (END, CHAT, RENDER).
+`Feature` is the base class, `FeatureManager` dispatches, `Category` is the settings group (END, CHAT, ITEMS, RENDER).
 Everything is registered in the constructor. Hooks run only while the feature is on, except
 `registerCommands` and `onShutdown`.
 
@@ -154,6 +154,11 @@ A line printed while a message is being read lands above it. To print below, kee
 
 `ServerClock` counts server ticks and `TickCountdown` counts down in them, so lag does not end a timer early.
 `TpsMeter` measures TPS. Use these for anything the server times.
+
+### Price server: `features/price/PriceService`
+
+The only code that uses the internet outside Minecraft's own connection. It downloads and sends nothing about the
+player. Never wait for it on the game thread: read `table()`, which is null until the first download.
 
 ### Menus: `features/util/MenuWatcher`
 

@@ -6,6 +6,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.qtutils.client.features.hud.HudInfoFeature;
+import com.qtutils.client.features.price.PriceFeature;
 import com.qtutils.client.features.render.HideArrowsFeature;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
@@ -81,6 +82,8 @@ public class QTUtilsClient implements ClientModInitializer {
 
         HudInfoFeature hudInfoFeature = new HudInfoFeature();
         FEATURES.register(hudInfoFeature);
+
+        FEATURES.register(new PriceFeature());
 
         FEATURES.register(new HideArrowsFeature());
 

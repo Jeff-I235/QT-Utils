@@ -6,6 +6,7 @@ package com.qtutils.client.featuremanager.core;
 public enum Category {
     END("End"),
     CHAT("General Chat"),
+    ITEMS("Items"),
     RENDER("Render & World");
 
     private final String displayName;
