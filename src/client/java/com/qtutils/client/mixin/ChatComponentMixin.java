@@ -1,6 +1,7 @@
 package com.qtutils.client.mixin;
 
 import com.qtutils.client.features.chat.ChatHistoryHooks;
+import com.qtutils.client.features.chat.ChatSearchFeature;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Raises the three limits of 100 in the chat window and reports saved and sent messages to the
  * chat history feature. While that feature is off every hook returns Minecraft's own value.
+ * Also leaves messages the chat search does not match out of the drawn lines.
  */
 @Mixin(ChatComponent.class)
 public class ChatComponentMixin {
@@ -37,6 +39,17 @@ public class ChatComponentMixin {
     @ModifyConstant(method = "addMessageToQueue", constant = @Constant(intValue = 100))
     private int qtutils$messageLimit(int vanilla) {
         return ChatHistoryHooks.messageLimit(vanilla);
+    }
+
+    /**
+     * Keeps a message the search does not match from being drawn. It stays in the history.
+     *
+     * @param message the message
+     * @param ci      the callback info
+     */
+    @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"), cancellable = true)
+    private void qtutils$searchFilter(GuiMessage message, CallbackInfo ci) {
+        if (!ChatSearchFeature.shows(message)) ci.cancel();
     }
 
     /**

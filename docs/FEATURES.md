@@ -195,6 +195,11 @@ restarts the wait. The Warp Cooldown holds back such a command (`/warp <place>`,
 
 The golem and dragon features can also cancel a queued warp; see their settings above.
 
+## Chat Search
+
+Press Ctrl+F while chat is open, then type to show only the messages containing that text. Closing
+chat brings everything back.
+
 ## Chat History
 
 Keeps your last 5,000 chat lines on screen instead of Minecraft's 100, and puts them back when you

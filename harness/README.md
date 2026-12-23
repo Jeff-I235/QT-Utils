@@ -64,6 +64,7 @@ exits non-zero on a failure.
 | Script | Covers | Checks |
 | --- | --- | --- |
 | `harness/chat-test.sh` | Chat History log, codec, server keys, sent filter, server-switch carry-over | 53 |
+| `harness/search-test.sh` | What the chat search shows | 8 |
 | `harness/data-test.sh` | The once-per-tick value behind the shared game data and the TPS meter | 11 |
 | `harness/dragon-test.sh` | Dragon eyes, spawns, leaderboard and essence, loot quality, drops for each dragon, loot labels, the tracker's totals, the queued-warp rules for a spawn and an eye, the stuck boss bar rule, the tab list reader | 84 |
 | `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint, the rough spawn countdown, health reading from name tags and scoreboard lines, inferring the last spot | 320 |

@@ -19,6 +19,7 @@ import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
 import com.qtutils.client.features.chat.ChatHistoryFeature;
+import com.qtutils.client.features.chat.ChatSearchFeature;
 import com.qtutils.client.features.chat.DadJokeFeature;
 import com.qtutils.client.features.end.dragon.DragonFeature;
 import com.qtutils.client.features.end.dragon.DragonTrackerFeature;
@@ -70,6 +71,7 @@ public class QTUtilsClient implements ClientModInitializer {
 
         ChatHistoryFeature chatHistoryFeature = new ChatHistoryFeature();
         FEATURES.register(chatHistoryFeature);
+        FEATURES.register(new ChatSearchFeature());
 
         CustomHandFeature customHandFeature = new CustomHandFeature();
         FEATURES.register(customHandFeature);
