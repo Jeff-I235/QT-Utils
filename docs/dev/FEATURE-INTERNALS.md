@@ -139,6 +139,9 @@ slows the totem animation it plays.
 - **Tooltip** (`PriceFeature`): Fabric's `ItemTooltipCallback`, looked up in memory. The last item's key is kept,
   since a tooltip asks every frame.
 - **Odd prices** (`Price.verdict`): under half or over double the median, with at least 10 sales.
+- **Price sign:** the item is taken from slot 13 of Create BIN Auction as that menu closes (`AuctionMenu`), and used
+  when a sign reading "Your auction / starting bid" opens. Auto Paste types through the sign's own text field
+  (`AbstractSignEditScreenAccessor`). The offset is taken once from the stack's price (`Price.listingPrice`).
 - **Age** (`PriceTable`): measured with the server's clock, so a wrong computer clock does not matter.
 - **Limits:** stars, reforges, attributes and pet levels are not in the key, so a warning can be about an upgrade.
 

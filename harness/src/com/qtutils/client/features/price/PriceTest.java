@@ -16,6 +16,8 @@ public final class PriceTest {
     public static void main(String[] args) {
         keys();
         verdicts();
+        listing();
+        sign();
         age();
         System.out.println((passed + failed) + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -46,6 +48,23 @@ public final class PriceTest {
         check("few sales say nothing", verdict(10, 95, 100, 9) == Price.Verdict.NORMAL);
         check("ten sales are enough", verdict(10, 95, 100, 10) == Price.Verdict.ONE_LOW);
         check("never sold", verdict(10, 95, 0, 0) == Price.Verdict.NORMAL);
+    }
+
+    private static void listing() {
+        Price price = new Price(1_500, 0, 0, 0, 0);
+        check("one coin below", price.listingPrice(1, -1) == 1_499);
+        check("whole stack, offset taken once", price.listingPrice(64, -1) == 95_999);
+        check("offset too big", price.listingPrice(1, -250_000) <= 0);
+        check("billions", new Price(2_000_000_000L, 0, 0, 0, 0).listingPrice(64, -250_000) == 127_999_750_000L);
+    }
+
+    private static void sign() {
+        check("one low listing is far below", new Price(10, 95, 100, 42, 24).isFarBelowUsual());
+        check("overpriced is not far below", !new Price(300, 310, 100, 42, 24).isFarBelowUsual());
+        String line = "^^^^^^^^^^^^^^^";
+        check("price sign", AuctionMenu.isPriceSign(new String[]{"", line, "Your auction", "starting bid"}));
+        check("another sign", !AuctionMenu.isPriceSign(new String[]{"", line, "Enter query", ""}));
+        check("the player's own sign", !AuctionMenu.isPriceSign(new String[]{"", "", "", ""}));
     }
 
     private static void age() {

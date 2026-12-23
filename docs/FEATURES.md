@@ -221,6 +221,14 @@ back in the up-arrow history.
   fewer than 10 sold, so it is only a hint.
 - **Odd Price Warning:** says when the lowest BIN is under half or over double the usual price. If only one
   listing is that cheap, it also shows the next cheapest.
+- **Label Color** and **Value Color:** the colors of the labels (such as `Lowest BIN:`) and the prices. Labels
+  follow the theme's primary color until you pick one; prices start light gray.
+- **Copy Lowest BIN:** when you click the price in the Create BIN Auction menu, copies the item's lowest BIN, ready
+  to paste on the sign. A stack uses the price of the whole stack. Chat shows the price, and warns if it is far
+  below usual.
+- **Auto Paste Price** **[AYOR]** types that price on the sign for you. It leaves the sign empty if the price is far
+  below usual. Closing the sign, with Escape too, sets the price; you still create the auction yourself.
+- **Copy Offset** (-1 to -250,000 coins) is how far below the lowest BIN the price is.
 
 Prices ignore stars, reforges and other upgrades, and pets are told apart by type and rarity but not level, so an
 upgraded item or a high-level pet can be worth much more than shown. Items that are not on the auction house, such

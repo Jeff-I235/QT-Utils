@@ -1,16 +1,25 @@
 package com.qtutils.client.features.price;
 
+import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.data.Sidebar;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.featuremanager.settings.ColorSetting;
+import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.gui.model.GuiTheme;
+import com.qtutils.client.mixin.AbstractSignEditScreenAccessor;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
@@ -25,12 +34,27 @@ import java.util.Map;
 public final class PriceFeature extends Feature {
 
     private static final int HOURS_PER_DAY = 24;
+    private static final int LIGHT_GRAY = 0xFFD3D3D3;
+    private static final int RGB = 0xFFFFFF;
 
     private final PriceService service = new PriceService();
     private final BooleanSetting usualPrice = registerSetting(new BooleanSetting("Usual Price",
             "Show the middle price of recent BIN sales under the lowest BIN.", true));
     private final BooleanSetting oddPrices = registerSetting(new BooleanSetting("Odd Price Warning",
             "Say when the lowest BIN is under half or over double the usual price.", true));
+    private final ColorSetting labelColor = registerSetting(new ColorSetting("Label Color",
+            "The color of the labels, such as Lowest BIN.", GuiTheme.current()::accent));
+    private final ColorSetting valueColor = registerSetting(new ColorSetting("Value Color",
+            "The color of the prices.", () -> LIGHT_GRAY));
+    private final BooleanSetting copyLowest = registerSetting(new BooleanSetting("Copy Lowest BIN",
+            "Copy the item's lowest BIN when you open the price sign of a BIN auction.", false));
+    private final BooleanSetting fillSign = registerSetting(new BooleanSetting("Auto Paste Price",
+            "Type the price on the sign for you. You still confirm the sign and the auction.", false));
+    private final IntSetting copyOffset = registerSetting(new IntSetting("Copy Offset",
+            "How many coins below the lowest BIN your price is.", -1, -250_000, -1, 1, " coins"));
+
+    //The item in the auction menu that was just open, or empty
+    private ItemStack forSale = ItemStack.EMPTY;
 
     //The last item a key was worked out for. A tooltip asks again every frame
     private volatile KeyedItem lastItem = new KeyedItem(null, null);
@@ -39,8 +63,61 @@ public final class PriceFeature extends Feature {
 
     public PriceFeature() {
         super("Item Prices", "Show the lowest BIN of an item in its tooltip.", Category.ITEMS, false);
+        fillSign.markAyor();
         observeSidebar(this::refresh);
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> addPrice(stack, lines));
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof AbstractContainerScreen<?> menu) ScreenEvents.remove(screen).register(closed -> leaveMenu(menu));
+            if (screen instanceof AbstractSignEditScreen) openSign((AbstractSignEditScreenAccessor) screen);
+        });
+    }
+
+    //Remembers the item being sold when its menu makes way for the price sign
+    private void leaveMenu(AbstractContainerScreen<?> screen) {
+        forSale = ItemStack.EMPTY;
+        if (!isEnabled() || !screen.getTitle().getString().equals(AuctionMenu.TITLE)) return;
+        List<Slot> slots = screen.getMenu().slots;
+        if (slots.size() > AuctionMenu.ITEM_SLOT) forSale = slots.get(AuctionMenu.ITEM_SLOT).getItem().copy();
+    }
+
+    private void openSign(AbstractSignEditScreenAccessor sign) {
+        ItemStack stack = forSale;
+        //Used once, because resizing the window opens the same sign again
+        forSale = ItemStack.EMPTY;
+        if (stack.isEmpty() || !isEnabled() || !(copyLowest.getValue() || fillSign.getValue())) return;
+        if (!AuctionMenu.isPriceSign(sign.qtutils$getMessages())) return;
+        PriceTable table = service.table();
+        String key = keyOf(stack.get(DataComponents.CUSTOM_DATA));
+        Price price = table == null || key == null ? null : table.get(key);
+        if (price == null) {
+            QtChat.info("No lowest BIN is known for this item.");
+            return;
+        }
+        offerPrice(sign, price, stack.getCount(), table.minutesOld(PriceService.now()));
+    }
+
+    //Copies the price and types it on the sign, whichever is on. The player still confirms the sign
+    private void offerPrice(AbstractSignEditScreenAccessor sign, Price price, int count, long minutesOld) {
+        String lowest = coins(price.low() * count);
+        long listing = price.listingPrice(count, copyOffset.getValue());
+        if (listing <= 0) {
+            QtChat.info("No price set: the lowest BIN is " + lowest + ", not more than your Copy Offset.");
+            return;
+        }
+        //Digits only, which the sign accepts
+        String digits = String.valueOf(listing);
+        boolean copied = copyLowest.getValue();
+        if (copied) Minecraft.getInstance().keyboardHandler.setClipboard(digits);
+        boolean low = price.isFarBelowUsual();
+        //A price that may be a mistake is left for the player to type
+        boolean filled = fillSign.getValue() && !low && sign.qtutils$getMessages()[0].isBlank();
+        if (filled) sign.qtutils$getSignField().insertText(digits);
+
+        String done = filled ? "Filled in " : copied ? "Copied " : "Not filled in: ";
+        String text = done + coins(listing) + " (lowest BIN " + lowest + ").";
+        if (low) text += " Careful: that is far below the usual " + coins(price.median() * count) + ".";
+        if (minutesOld > 0) text += " Prices are " + minutesOld + " minutes old.";
+        QtChat.info(text);
     }
 
     private void refresh(Sidebar sidebar) {
@@ -51,7 +128,7 @@ public final class PriceFeature extends Feature {
         if (!isEnabled()) return;
         PriceTable table = service.table();
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        if (table == null || data == null) return;
+        if (table == null) return;
         String key = keyOf(data);
         if (key == null) return;
         if (DebugMode.isEnabled()) lines.add(Component.literal("Price key: " + key).withStyle(ChatFormatting.DARK_GRAY));
@@ -83,11 +160,10 @@ public final class PriceFeature extends Feature {
                 + " (" + price.sales() + (price.sales() == 1 ? " sale, " : " sales, ") + period + ")";
     }
 
-    private static Component line(String key, String value) {
-        GuiTheme theme = GuiTheme.current();
+    private Component line(String label, String value) {
         return Component.empty()
-                .append(Component.literal(key + ": ").withColor(theme.accent() & 0xFFFFFF))
-                .append(Component.literal(value).withColor(theme.secondary() & 0xFFFFFF));
+                .append(Component.literal(label + ": ").withColor(labelColor.getValue() & RGB))
+                .append(Component.literal(value).withColor(valueColor.getValue() & RGB));
     }
 
     private static Component warning(String text) {
@@ -98,7 +174,9 @@ public final class PriceFeature extends Feature {
         return String.format(Locale.ROOT, "%,d", amount);
     }
 
+    //Null for an item without SkyBlock data
     private String keyOf(CustomData data) {
+        if (data == null) return null;
         KeyedItem last = lastItem;
         if (last.data() == data) return last.key();
         String key = readKey(data.copyTag());

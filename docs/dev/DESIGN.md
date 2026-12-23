@@ -21,7 +21,7 @@ Update in the same change as the code. Describe what is there now, with no histo
 
 1. **Read, don't act.** The mod reads what the client already has. It never clicks, opens menus or makes packets.
    Commands go out only through `ServerChat`, because the player clicked or turned on an option tagged [AYOR]
-   (Queue Warp). Holding back the player's own command is allowed; dropping a built packet is not, since that
+   (Queue Warp). Auto Paste Price, also [AYOR], types on an open sign but never confirms it. Holding back the player's own command is allowed; dropping a built packet is not, since that
    breaks the chat signing chain and gets the player kicked.
 2. **Observe, don't poll.** Game data is read once and handed to subscribers. A feature does not scan the tab
    list, sidebar, entities or chat itself.

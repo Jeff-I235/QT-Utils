@@ -32,6 +32,23 @@ public record Price(long low, long second, long median, int sales, int hours) {
         return median > 0 && sales >= ENOUGH_SALES;
     }
 
+    /**
+     * Returns what to list a stack for to be cheaper than the lowest BIN.
+     *
+     * @param count  how many are in the stack
+     * @param offset how many coins to add to the price of the stack; negative to go below it
+     * @return the price of the stack, {@code 0} or less if the offset is more than it is worth
+     */
+    public long listingPrice(int count, int offset) {
+        return low * count + offset;
+    }
+
+    //Whether the lowest BIN may be a mistake, or a clean one of an item that mostly sells upgraded
+    public boolean isFarBelowUsual() {
+        Verdict verdict = verdict();
+        return verdict == Verdict.ONE_LOW || verdict == Verdict.BELOW;
+    }
+
     public Verdict verdict() {
         if (!isMedianReliable()) return Verdict.NORMAL;
         if (low > median * FAR) return Verdict.ABOVE;

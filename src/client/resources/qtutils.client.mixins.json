@@ -3,6 +3,7 @@
 	"package": "com.qtutils.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractSignEditScreenAccessor",
 		"BossHealthOverlayAccessor",
 		"ClientPacketListenerMixin",
 		"ChatComponentAccessor",
