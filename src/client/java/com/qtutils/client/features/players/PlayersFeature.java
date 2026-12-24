@@ -36,14 +36,13 @@ public final class PlayersFeature extends Feature {
     private static final String NOTICE = "qtutils_players";
     private static final int RGB = 0xFFFFFF;
 
-    private static final String TAG = "QT";
-
     private final ColorSetting color = registerSetting(new ColorSetting("QT Color",
             "What everyone sees behind your name.", GuiTheme.current()::accent).key("name_color"));
 
     private final PlayerService service = new PlayerService();
     private final KnownPlayers known = new KnownPlayers();
     private final CheckInTimer timer = new CheckInTimer();
+    private final SavedRows savedRows = new SavedRows();
     private ClientLevel lastLevel;
     private Sidebar sidebar;
     //Whether the server was told the player is online, so it can be told when they leave
@@ -153,9 +152,26 @@ public final class PlayersFeature extends Feature {
         if (!isEnabled()) return row;
         PlayerRow.Found found = PlayerRow.find(row.getString());
         if (found == null) return row;
-        boolean self = found.name().equalsIgnoreCase(Minecraft.getInstance().getUser().getName());
-        PlayerLook look = self ? ownLook() : known.lookOf(found.name(), QtServer.now());
+        PlayerLook look = lookOf(found.name());
         return look == null ? row : withTag(row, found.end(), look, standard);
+    }
+
+    //Draws the tag another mod's saved row already has in its color of this moment
+    Component recolor(Component row) {
+        if (!isEnabled()) return row;
+        SavedRows.Row saved = savedRows.get(row);
+        if (saved == null) return row;
+        PlayerLook look = lookOf(saved.name());
+        if (look == null) return row;
+        MutableComponent rebuilt = Component.empty().append(saved.before());
+        appendTag(rebuilt, look, false);
+        return rebuilt.append(saved.after());
+    }
+
+    //How a player's tag looks, or null if they are not known to use the mod
+    private PlayerLook lookOf(String name) {
+        boolean self = name.equalsIgnoreCase(Minecraft.getInstance().getUser().getName());
+        return self ? ownLook() : known.lookOf(name, QtServer.now());
     }
 
     //Rebuilds a row with the tag at a place in its text. The rest keeps its look
@@ -181,9 +197,9 @@ public final class PlayersFeature extends Feature {
     private static void appendTag(MutableComponent line, PlayerLook look, boolean standard) {
         append(line, " ", Style.EMPTY);
         long millis = System.currentTimeMillis();
-        for (int i = 0; i < TAG.length(); i++) {
+        for (int i = 0; i < PlayerRow.TAG.length(); i++) {
             int color = (standard ? standardColor(look, i) : exactColor(look, i, millis)) & RGB;
-            append(line, TAG.substring(i, i + 1), Style.EMPTY.withColor(color).withBold(true));
+            append(line, PlayerRow.TAG.substring(i, i + 1), Style.EMPTY.withColor(color).withBold(true));
         }
     }
 

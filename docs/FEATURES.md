@@ -240,8 +240,9 @@ New players in your lobby can take up to 30 seconds to show.
 
 For this, your name, how your QT looks and the names in your tab list are sent to the QTUtils server while you play
 SkyBlock, and other QTUtils players see you too. That is always on, even with the QTs switched off. The names are never
-saved to disk; the [README](../README.md#what-the-mod-sends) has the details. In another mod's tab list, such as
-SkyHanni's, the QT gets the closest of Minecraft's 16 text colors, or is not shown.
+saved to disk; the [README](../README.md#what-the-mod-sends) has the details. SkyHanni's compact tab
+list shows the QTs too, unless its option to hide emblems is on. In other mods' tab lists the QT gets the closest of
+Minecraft's 16 text colors, or is not shown.
 
 ## Items
 

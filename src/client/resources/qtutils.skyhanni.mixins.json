@@ -1,0 +1,11 @@
+{
+	"required": false,
+	"package": "com.qtutils.client.mixin.skyhanni",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"CompactTabListMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

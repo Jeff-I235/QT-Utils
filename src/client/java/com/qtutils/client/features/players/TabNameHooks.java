@@ -40,4 +40,14 @@ public final class TabNameHooks {
         if (tagged == original || row != tagged) return row;
         return feature.decorate(original, false);
     }
+
+    /**
+     * Gives the tag its exact colors in a row another mod saved with it.
+     *
+     * @param row the row the mod is about to draw
+     * @return the row to draw
+     */
+    public static Component recolor(Component row) {
+        return feature == null || row == null ? row : feature.recolor(row);
+    }
 }

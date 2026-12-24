@@ -39,6 +39,15 @@ public final class PlayersTest {
                 "collin232: 495.2k\u2764", "[508]", "[Lvl 100] Bee", "[5] name-with-dash", "[5] ThisNameIsTooLong17"}) {
             check("not a player: " + other, PlayerRow.find(other) == null);
         }
+        PlayerRow.Tag tag = PlayerRow.findTag("[508] JeffQT QT \u2672");
+        check("tag", tag != null && tag.name().equals("JeffQT") && tag.nameEnd() == 12 && tag.end() == 15);
+        check("tag without a level", "JeffQT".equals(PlayerRow.findTag("JeffQT QT").name()));
+        check("tag with a bare level", "JeffQT".equals(PlayerRow.findTag("508 JeffQT QT").name()));
+        check("tag behind a rank", "Famous".equals(PlayerRow.findTag("[300] [YOUTUBE] Famous QT").name()));
+        check("tag of a player called QT", "QT".equals(PlayerRow.findTag("[5] QT QT").name()));
+        for (String other : new String[]{"[508] JeffQT", "[5] QT", "JeffQT QTs", "Area: The End", ""}) {
+            check("no tag: " + other, PlayerRow.findTag(other) == null);
+        }
         check("a standard color stays", StandardColor.nearest(0xFFAA00) == 0xFFAA00);
         check("another becomes the closest", StandardColor.nearest(0x4300FF) == 0x5555FF);
         check("the alpha is ignored", StandardColor.nearest(0xFFFE0101) == StandardColor.nearest(0xFE0101));

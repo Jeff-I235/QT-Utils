@@ -27,6 +27,10 @@
 		{
 			"config": "qtutils.client.mixins.json",
 			"environment": "client"
+		},
+		{
+			"config": "qtutils.skyhanni.mixins.json",
+			"environment": "client"
 		}
 	],
 	"depends": {
