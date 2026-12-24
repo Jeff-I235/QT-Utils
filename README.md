@@ -62,6 +62,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
   search them with Ctrl+F.
 - **Item Prices:** shows the lowest BIN, the usual sale price and the bazaar prices in an item's tooltip.
 - **QTUtils Players:** see who else uses QTUtils in the tab list by the QT behind their name, and pick the color of yours.
+- **Smooth Autostep:** smooths the camera when the Autostep Talisman walks you up a block.
 - **Custom Hand and HUD FPS Limit:** change how your hand looks in first person, and save processor
   time on busy HUDs.
 - **Info Display:** FPS, coordinates, server TPS and server day.

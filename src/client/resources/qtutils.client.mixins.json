@@ -5,6 +5,7 @@
 	"client": [
 		"AbstractSignEditScreenAccessor",
 		"BossHealthOverlayAccessor",
+		"CameraMixin",
 		"ClientPacketListenerMixin",
 		"ChatComponentAccessor",
 		"ChatComponentMixin",
@@ -17,6 +18,7 @@
 		"ItemInHandRendererMixin",
 		"LevelExtractorMixin",
 		"LivingEntityMixin",
+		"LocalPlayerMixin",
 		"MinecraftMixin",
 		"PlayerTabOverlayMixin",
 		"ScreenEffectRendererMixin",
