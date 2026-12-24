@@ -46,3 +46,4 @@ qtzealot-record-*.txt
 _to_delete/
 .github/modernize/
 harness/out/
+docs/dev
