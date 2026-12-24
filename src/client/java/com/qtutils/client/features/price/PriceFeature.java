@@ -158,9 +158,9 @@ public final class PriceFeature extends Feature {
         PriceTable<Price> table = auctions.table();
         Price price = table == null ? null : table.get(key);
         if (price == null) return 0;
-        lines.add(line("Lowest BIN", perStack(price.low(), count)));
-        if (usualPrice.getValue() && price.median() > 0) lines.add(line("Usual price", usual(price)));
-        if (oddPrices.getValue()) addWarning(price, lines);
+        lines.add(priceLine("Lowest BIN", price.low(), count));
+        if (usualPrice.getValue() && price.median() > 0) lines.add(usualLine(price, count));
+        if (oddPrices.getValue()) addWarning(price, count, lines);
         return table.minutesOld(QtServer.now());
     }
 
@@ -169,19 +169,20 @@ public final class PriceFeature extends Feature {
         PriceTable<BazaarPrice> table = bazaarPrices.getValue() ? bazaar.table() : null;
         BazaarPrice price = table == null ? null : table.get(key);
         if (price == null) return 0;
-        if (price.buy() > 0) lines.add(line("Bazaar insta-buy", perStack(price.buy(), count)));
-        if (price.sell() > 0) lines.add(line("Bazaar insta-sell", perStack(price.sell(), count)));
+        if (price.buy() > 0) lines.add(priceLine("Bazaar Buy Price", price.buy(), count));
+        if (price.sell() > 0) lines.add(priceLine("Bazaar Sell Price", price.sell(), count));
         return table.minutesOld(QtServer.now());
     }
 
-    private static String perStack(double price, int count) {
-        String each = BazaarPrice.coins(price);
-        return count == 1 ? each : each + " each, " + BazaarPrice.coins(price * count) + " for " + count;
+    //The price of the whole stack, then of one: 505.6 Coins (7.9 each)
+    private Component priceLine(String label, double each, int count) {
+        return line(label, BazaarPrice.coins(each * count) + " Coins",
+                count == 1 ? "" : " (" + BazaarPrice.coins(each) + " each)");
     }
 
-    private static void addWarning(Price price, List<Component> lines) {
+    private static void addWarning(Price price, int count, List<Component> lines) {
         switch (price.verdict()) {
-            case ONE_LOW -> lines.add(warning("Far below usual. Next cheapest: " + coins(price.second())));
+            case ONE_LOW -> lines.add(warning("Far below usual. Next cheapest: " + coins(price.second()) + (count == 1 ? "" : " each")));
             case BELOW -> lines.add(warning("Far below the usual price"));
             case ABOVE -> lines.add(warning("Far above the usual price"));
             case NORMAL -> { }
@@ -189,16 +190,19 @@ public final class PriceFeature extends Feature {
     }
 
     //The median and what it is based on, marked ~ when only a few sold
-    private static String usual(Price price) {
+    private Component usualLine(Price price, int count) {
         String period = price.hours() <= HOURS_PER_DAY ? price.hours() + "h" : price.hours() / HOURS_PER_DAY + "d";
-        return (price.isMedianReliable() ? "" : "~") + coins(price.median())
-                + " (" + price.sales() + (price.sales() == 1 ? " sale, " : " sales, ") + period + ")";
+        return line("Usual Price", (price.isMedianReliable() ? "" : "~") + coins(price.median() * count) + " Coins",
+                " (" + (count == 1 ? "" : coins(price.median()) + " each, ")
+                        + price.sales() + (price.sales() == 1 ? " sale, " : " sales, ") + period + ")");
     }
 
-    private Component line(String label, String value) {
+    //The note is in gray behind the value
+    private Component line(String label, String value, String note) {
         return Component.empty()
                 .append(Component.literal(label + ": ").withColor(labelColor.getValue() & RGB))
-                .append(Component.literal(value).withColor(valueColor.getValue() & RGB));
+                .append(Component.literal(value).withColor(valueColor.getValue() & RGB))
+                .append(Component.literal(note).withStyle(ChatFormatting.GRAY));
     }
 
     private static Component warning(String text) {

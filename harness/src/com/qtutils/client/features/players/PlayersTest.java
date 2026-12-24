@@ -4,6 +4,7 @@ import com.qtutils.client.server.Backoff;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Checks reading player names from the tab list, what is remembered about players, when the mod
@@ -20,6 +21,7 @@ public final class PlayersTest {
     public static void main(String[] args) {
         rows();
         known();
+        looks();
         timer();
         backoff();
         System.out.println((passed + failed) + " checks, " + failed + " failed");
@@ -37,6 +39,9 @@ public final class PlayersTest {
                 "collin232: 495.2k\u2764", "[508]", "[Lvl 100] Bee", "[5] name-with-dash", "[5] ThisNameIsTooLong17"}) {
             check("not a player: " + other, PlayerRow.find(other) == null);
         }
+        check("a standard color stays", StandardColor.nearest(0xFFAA00) == 0xFFAA00);
+        check("another becomes the closest", StandardColor.nearest(0x4300FF) == 0x5555FF);
+        check("the alpha is ignored", StandardColor.nearest(0xFFFE0101) == StandardColor.nearest(0xFE0101));
     }
 
     private static void known() {
@@ -44,20 +49,31 @@ public final class PlayersTest {
         List<String> lobby = List.of("Amy", "Ben");
         check("nobody known", known.hasUnknown(lobby, 0) && known.toAsk(lobby, 0).equals(lobby));
         check("empty lobby", !known.hasUnknown(List.of(), 0) && known.toAsk(List.of(), 0).isEmpty());
-        known.answered(lobby, List.of("BEN"), 0);
-        check("online, any case", known.isOnline("ben", 1) && !known.isOnline("Amy", 1) && !known.isOnline("Cat", 1));
+        PlayerLook look = new PlayerLook(0x4300FF, true, 100);
+        known.answered(lobby, Map.of("BEN", look), 0);
+        check("online, any case", look.equals(known.lookOf("ben", 1)) && known.lookOf("Amy", 1) == null && known.lookOf("Cat", 1) == null);
         check("not asked twice", !known.hasUnknown(lobby, 1) && known.toAsk(lobby, 109_999).isEmpty());
         check("asked again with the regular check-in", known.toAsk(lobby, 110_000).equals(lobby) && !known.hasUnknown(lobby, 110_000));
         check("only the new one", known.toAsk(List.of("Amy", "Cat"), 1).equals(List.of("Cat")));
-        check("still counts", known.isOnline("Ben", 299_999));
-        check("forgotten", !known.isOnline("Ben", 300_000) && known.hasUnknown(lobby, 300_000));
-        known.answered(List.of("Ben"), List.of(), 10);
-        check("went offline", !known.isOnline("Ben", 11));
+        check("still counts", known.lookOf("Ben", 299_999) != null);
+        check("forgotten", known.lookOf("Ben", 300_000) == null && known.hasUnknown(lobby, 300_000));
+        known.answered(List.of("Ben"), Map.of(), 10);
+        check("went offline", known.lookOf("Ben", 11) == null);
         List<String> crowd = new ArrayList<>();
         for (int i = 0; i < 150; i++) crowd.add("P" + i);
         check("at most 100", known.toAsk(crowd, 20).size() == 100);
-        known.answered(crowd.subList(0, 100), List.of(), 20);
+        known.answered(crowd.subList(0, 100), Map.of(), 20);
         check("then the rest", known.toAsk(crowd, 21).equals(crowd.subList(100, 150)));
+    }
+
+    private static void looks() {
+        check("sent and read back", PlayerLook.of(new PlayerLook(0x0043FF, true, 50).hex(), true, 50).equals(new PlayerLook(0x0043FF, true, 50)));
+        check("black is a color", PlayerLook.of("#000000", false, 100).rgbOr(5) == 0);
+        check("the speed has limits", PlayerLook.of("#000000", true, 9_999).speed() == 200 && PlayerLook.of("#000000", true, -5).speed() == 10);
+        check("no color", PlayerLook.UNKNOWN.rgbOr(5) == 5);
+        for (String bad : new String[]{null, "", "4300FF", "#4300F", "#4300FFF", "#43 0FF"}) {
+            check("unreadable: " + bad, PlayerLook.of(bad, true, 100) == PlayerLook.UNKNOWN);
+        }
     }
 
     private static void timer() {

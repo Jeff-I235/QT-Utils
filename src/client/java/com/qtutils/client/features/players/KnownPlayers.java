@@ -21,14 +21,15 @@ public final class KnownPlayers {
     private static final long FORGET_MS = 300_000;
     private static final int CLEAN_ABOVE = 1_000;
 
-    private record Answer(boolean online, long at) {}
+    //The look is null for a player who was not online
+    private record Answer(PlayerLook look, long at) {}
 
     private final Map<String, Answer> answers = new HashMap<>();
 
-    //Whether a player was online with the mod, as far as is known
-    public boolean isOnline(String name, long now) {
+    //How to show a player who is online with the mod, or null for one who is not as far as is known
+    public PlayerLook lookOf(String name, long now) {
         Answer answer = answers.get(key(name));
-        return answer != null && answer.online() && now - answer.at() < FORGET_MS;
+        return answer != null && now - answer.at() < FORGET_MS ? answer.look() : null;
     }
 
     //Whether any of the names was never asked about, or too long ago to count
@@ -56,13 +57,13 @@ public final class KnownPlayers {
      * Keeps an answer of the server.
      *
      * @param asked  the names it was asked about
-     * @param online the ones that are online with the mod
+     * @param online the ones that are online with the mod, and their looks
      * @param now    the time
      */
-    public void answered(Collection<String> asked, Collection<String> online, long now) {
+    public void answered(Collection<String> asked, Map<String, PlayerLook> online, long now) {
         if (answers.size() > CLEAN_ABOVE) answers.values().removeIf(answer -> now - answer.at() >= FORGET_MS);
-        for (String name : asked) answers.put(key(name), new Answer(false, now));
-        for (String name : online) answers.put(key(name), new Answer(true, now));
+        for (String name : asked) answers.put(key(name), new Answer(null, now));
+        online.forEach((name, look) -> answers.put(key(name), new Answer(look, now)));
     }
 
     private static String key(String name) {

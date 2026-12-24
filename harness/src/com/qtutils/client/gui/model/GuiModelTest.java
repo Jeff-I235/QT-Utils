@@ -509,6 +509,7 @@ public final class GuiModelTest {
         check(ChromaMath.color(0, 0) == ChromaMath.color(ChromaMath.PERIOD_MS * 7, 0), "chroma repeats after many periods");
         check(ChromaMath.color(0, 0) != ChromaMath.color(ChromaMath.PERIOD_MS / 3, 0), "chroma moves with time");
         check(ChromaMath.color(1000, 0) != ChromaMath.color(1000, 5), "characters get different colors");
+        check(ChromaMath.color(1000, 3, 200) == ChromaMath.color(2000, 3, 100), "a rainbow with its own speed");
         check(ChromaMath.color(1000, 3) == ChromaMath.color(1000 - (long) (ChromaMath.PERIOD_MS * 3 * ChromaMath.STEP), 0), "later characters are the same wave, behind");
         check((ChromaMath.color(123456789L, 42) >>> 24) == 0xFF, "chroma is opaque");
         check(ChromaMath.color(-500, 2) == ChromaMath.color(ChromaMath.PERIOD_MS - 500, 2), "negative time wraps");

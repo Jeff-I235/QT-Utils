@@ -220,7 +220,7 @@ editor (`/qt gui`).
 
 Auction House:
 
-- **Lowest BIN:** the cheapest Buy It Now listing. A stack also shows the price of the whole stack.
+- **Lowest BIN:** the cheapest Buy It Now listing. A stack shows the price of the whole stack, then of one.
 - **Usual Price:** the middle price of recent BIN sales, with how many sold and over how long. A `~` means
   fewer than 10 sold, so it is only a hint.
 - **Odd Price Warning:** says when the lowest BIN is under half or over double the usual price. If only one
@@ -234,8 +234,8 @@ Auction House:
 
 Bazaar:
 
-- **Bazaar Prices:** the insta-buy and insta-sell price of a bazaar item, for one and for the whole stack. Enchanted
-  books are included.
+- **Bazaar Prices:** the insta-buy and insta-sell price of a bazaar item. A stack shows the price of the whole stack, then
+  of one. Enchanted books are included.
 
 Prices ignore stars, reforges and other upgrades, and pets are told apart by type and rarity but not level, so an
 upgraded item or a high-level pet can be worth much more than shown. Items that are on neither the auction house nor
@@ -246,13 +246,20 @@ feature sends nothing about you or your items. A line in the tooltip says so if 
 
 ## Render & World
 
-**QTUtils Players.** Colors the names of players who also use QTUtils in the tab list on SkyBlock, your own included.
-Pick the color with **Name Color**. New players in your lobby can take up to 30 seconds to show.
+**QTUtils Players.** Shows the names of players who also use QTUtils in color in the tab list on SkyBlock, your own included.
+Each player picks their own color, and everyone with QTUtils sees it. New players in your lobby can take up to 30
+seconds to show.
 
-For this, your name and the names in your tab list are sent to the QTUtils server while you play SkyBlock, and other
+- **Name Color:** the color of your name. It follows your theme's primary color until you pick one.
+- **Chroma:** shows your name as a moving rainbow instead.
+- **Chroma Speed:** how fast your rainbow moves, from 10% to 200%. It is separate from the Theme page's Chroma Speed.
+
+Others can take a few minutes to see a change.
+
+For this, your name, its color and the names in your tab list are sent to the QTUtils server while you play SkyBlock, and other
 QTUtils players see you too. That is always on: switching the feature off only hides the colors. The names are never
-saved to disk; the [README](../README.md#what-the-mod-sends) has the details. Mods that draw their own tab list may not
-show the color.
+saved to disk; the [README](../README.md#what-the-mod-sends) has the details. In another mod's tab list, such as
+SkyHanni's, names get the closest of Minecraft's 16 text colors without chroma, or no color.
 
 **Performance HUD.** Small on-screen readouts, each with its own switch and movable in the GUI editor:
 

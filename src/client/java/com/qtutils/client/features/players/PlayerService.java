@@ -13,9 +13,10 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
@@ -50,14 +51,15 @@ final class PlayerService {
      *
      * @param player the player's name
      * @param joiner confirms the player with Mojang
+     * @param look   how others should see the player's name
      * @param names  the names to ask about
-     * @param answer gets the ones that are online with the mod, on another thread; not called on a failure
+     * @param answer gets the ones that are online with the mod and their looks, on another thread; not called on a failure
      */
-    void checkIn(String player, Joiner joiner, List<String> names, Consumer<List<String>> answer) {
+    void checkIn(String player, Joiner joiner, PlayerLook look, List<String> names, Consumer<Map<String, PlayerLook>> answer) {
         busy = true;
         String known = token;
         CompletableFuture<String> login = known != null ? CompletableFuture.completedFuture(known) : login(player, joiner);
-        login.thenCompose(current -> QtServer.send(checkInRequest(current, names)))
+        login.thenCompose(current -> QtServer.send(checkInRequest(current, look, names)))
                 .thenAccept(response -> accept(response, answer))
                 .whenComplete((done, error) -> finish(error));
     }
@@ -68,10 +70,10 @@ final class PlayerService {
         if (known != null) QtServer.send(authorized(known).DELETE().build());
     }
 
-    private void accept(HttpResponse<byte[]> response, Consumer<List<String>> answer) {
+    private void accept(HttpResponse<byte[]> response, Consumer<Map<String, PlayerLook>> answer) {
         switch (response.statusCode()) {
             case 200 -> answer.accept(online(response));
-            case 204 -> answer.accept(List.of());
+            case 204 -> answer.accept(Map.of());
             case 401 -> {
                 //A day has passed or the server restarted; the next check-in logs in again
                 token = null;
@@ -135,11 +137,14 @@ final class PlayerService {
         }
     }
 
-    private static HttpRequest checkInRequest(String token, List<String> names) {
+    private static HttpRequest checkInRequest(String token, PlayerLook look, List<String> names) {
         JsonArray array = new JsonArray();
         names.forEach(array::add);
         JsonObject body = new JsonObject();
         body.add("names", array);
+        body.addProperty("color", look.hex());
+        body.addProperty("chroma", look.chroma());
+        body.addProperty("speed", look.speed());
         return authorized(token).POST(json(body)).build();
     }
 
@@ -151,10 +156,21 @@ final class PlayerService {
         return HttpRequest.BodyPublishers.ofString(body.toString());
     }
 
-    private static List<String> online(HttpResponse<byte[]> response) {
-        List<String> names = new ArrayList<>();
-        for (JsonElement name : object(response).getAsJsonArray("players")) names.add(name.getAsString());
-        return names;
+    private static Map<String, PlayerLook> online(HttpResponse<byte[]> response) {
+        JsonObject body = object(response);
+        JsonObject looks = body.has("looks") ? body.getAsJsonObject("looks") : new JsonObject();
+        Map<String, PlayerLook> online = new HashMap<>();
+        for (JsonElement player : body.getAsJsonArray("players")) {
+            String name = player.getAsString();
+            JsonObject look = looks.getAsJsonObject(name);
+            online.put(name, look == null ? PlayerLook.UNKNOWN : look(look));
+        }
+        return online;
+    }
+
+    private static PlayerLook look(JsonObject look) {
+        int speed = look.has("speed") ? look.get("speed").getAsInt() : PlayerLook.NORMAL_SPEED;
+        return PlayerLook.of(look.get("color").getAsString(), look.get("chroma").getAsBoolean(), speed);
     }
 
     private static String text(HttpResponse<byte[]> response, String step, String name) {

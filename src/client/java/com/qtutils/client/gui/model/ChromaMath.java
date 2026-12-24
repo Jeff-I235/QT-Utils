@@ -29,7 +29,22 @@ public final class ChromaMath {
      * @return the color as opaque ARGB
      */
     public static int color(long millis, int index) {
-        long scaled = scaled(millis);
+        return at(scaled(millis), index);
+    }
+
+    /**
+     * Returns the same for a rainbow with a speed of its own, whatever the theme's.
+     *
+     * @param millis  the time in milliseconds
+     * @param index   the character's place in the text, from 0
+     * @param percent the speed, 100 for normal
+     * @return the color as opaque ARGB
+     */
+    public static int color(long millis, int index, int percent) {
+        return at(millis * percent / 100, index);
+    }
+
+    private static int at(long scaled, int index) {
         float hue = (Math.floorMod(scaled, PERIOD_MS) / (float) PERIOD_MS) - (index * STEP);
         hue -= (float) Math.floor(hue);
         return new Hsv(hue, SATURATION, 1f).toRgb();
