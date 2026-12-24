@@ -12,6 +12,7 @@ import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.features.chat.history.CarryOver;
 import com.qtutils.client.features.chat.history.ChatLogRecord;
@@ -112,7 +113,7 @@ public class ChatHistoryFeature extends Feature {
      */
     public ChatHistoryFeature() {
         super("Chat History",
-                "Keeps more chat lines and restores them when you rejoin a server.",
+                "Keeps more chat lines, restores them when you rejoin a server, and lets you search them.",
                 Category.CHAT,
                 false);
         this.historyLines = registerSetting(new IntSetting(
@@ -126,6 +127,12 @@ public class ChatHistoryFeature extends Feature {
                 "Restore Sent Messages",
                 "Restore the messages and commands you sent to the up-arrow history.",
                 false));
+        registerSetting(new HeadingSetting("Search"));
+        BooleanSetting searchOn = registerSetting(new BooleanSetting(
+                "Chat Search",
+                "Press Ctrl+F in chat to show only the messages containing what you type. Move the box with /qt gui.",
+                false).formerFeature("chat_search"));
+        registerHudWidget(new ChatSearch(() -> isEnabled() && searchOn.getValue()).place());
         ChatHistoryHooks.bind(this);
         ClientReceiveMessageEvents.GAME_CANCELED.register(this::onHidden);
     }

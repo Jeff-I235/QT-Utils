@@ -7,6 +7,6 @@ out="$here/harness/out/price"
 rm -rf "$out"
 mkdir -p "$out"
 price="$here/src/client/java/com/qtutils/client/features/price"
-javac -d "$out" "$price"/PriceKey.java "$price"/Price.java "$price"/PriceTable.java "$price"/AuctionMenu.java \
+javac -d "$out" "$price"/PriceKey.java "$price"/Price.java "$price"/PriceTable.java "$price"/AuctionMenu.java "$price"/BazaarPrice.java \
   "$here"/harness/src/com/qtutils/client/features/price/PriceTest.java
 java -cp "$out" com.qtutils.client.features.price.PriceTest

@@ -1,5 +1,6 @@
 package com.qtutils.client.hud;
 
+import com.qtutils.client.chat.QtChat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -14,8 +15,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The big notice for a rare drop: the item's name in bold in its rarity's color, between two
  * runs of scrambled characters in the same color, for a few seconds, with the challenge-complete
- * sound and, if there is an icon, the totem of undying animation with that item in its place. The
- * golem and the dragons share it.
+ * sound, a line in the player's own chat and, if there is an icon, the totem of undying animation
+ * with that item in its place. The golem and the dragons share it.
  */
 public final class RareDropAlert {
 
@@ -38,7 +39,7 @@ public final class RareDropAlert {
     }
 
     /**
-     * Shows the notice and plays the sound.
+     * Shows the notice, prints the chat line and plays the sound.
      *
      * @param itemName the item's name
      * @param color    its rarity's color as RGB
@@ -49,7 +50,7 @@ public final class RareDropAlert {
     }
 
     /**
-     * Shows the notice, plays the sound and runs the totem animation with an item.
+     * Shows the notice, prints the chat line, plays the sound and runs the totem animation with an item.
      *
      * @param itemName the item's name
      * @param color    its rarity's color as RGB
@@ -62,6 +63,8 @@ public final class RareDropAlert {
         chroma = rainbow;
         shownAt = System.currentTimeMillis();
         Minecraft client = Minecraft.getInstance();
+        QtChat.send(QtChat.line(client.getUser().getName() + " has obtained ").append(part(itemName))
+                .append(Component.literal("!").withStyle(QtChat.TEXT_COLOR)));
         client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f));
         if (icon != null && client.player != null) {
             //The same two calls the game makes when a totem of undying pops

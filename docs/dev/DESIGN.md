@@ -33,7 +33,7 @@ Update in the same change as the code. Describe what is there now, with no histo
    neither (`EndServices`).
 6. **Off costs nothing.** Rules check their switch once a tick, and unread data is never read. Hooks that run per
    entity per frame do a few field checks at most.
-7. **Everything starts off,** and settings are never renamed in a way that loses the player's choice.
+7. **Everything starts off,** except QTUtils Players, and settings are never renamed in a way that loses the player's choice.
 8. **Unknown is not a guess.** If ownership or a value can't be worked out, leave it alone or mark it (`~`).
    If it is not known how something in SkyBlock works, check the wiki, then ask the project owner.
 
@@ -79,7 +79,7 @@ Everything is registered in the constructor. Hooks run only while the feature is
 
 - Call `getValue()` at the time of use; never cache it.
 - The config key is the name in snake_case. To rename: `.key("old_key")` on a setting, `getLegacyConfigKey()` on
-  a feature.
+  a feature. A feature that became a setting: `.formerFeature("old_feature")` on the setting.
 - `markAyor()` tags anything that acts for the player.
 - `ConfigManager` owns `config/qtutils.json`. Register a feature before `ConfigManager.load`.
 
@@ -133,6 +133,7 @@ Extend `HudWidget`, call `registerHudWidget`. Build the lines in `measure`, draw
 - The id is saved, so it never changes.
 - Keys in the primary color, values in the secondary: `HudText.keyValue`. No fixed colors, apart from rarities.
 - `isShown()` hides it in game. The editor always draws it, so `measure` needs sample text.
+- `onlyMoves()` is for a marker of where something of the game's own goes: no scale and no look.
 - `HealthBarWidget` is the boss bar; `RareDropAlert.show(...)` is the rare drop notice.
 
 ### Chat output: `chat/`
@@ -155,10 +156,14 @@ A line printed while a message is being read lands above it. To print below, kee
 `ServerClock` counts server ticks and `TickCountdown` counts down in them, so lag does not end a timer early.
 `TpsMeter` measures TPS. Use these for anything the server times.
 
-### Price server: `features/price/PriceService`
+### QTUtils server: `server/`
 
-The only code that uses the internet outside Minecraft's own connection. It downloads and sends nothing about the
-player. Never wait for it on the game thread: read `table()`, which is null until the first download.
+`QtServer` is the only way to `api.qtutils.win`: `request(path)`, then `send`. Answers arrive on other threads, so keep
+them in a volatile field or hand them over with `client.execute`. Never wait for one on the game thread. `Backoff` says
+how long to leave a failing server alone. Start the game with `-Dqtutils.server=http://localhost:8080` to use a local one.
+
+What the mod sends is listed in the README under "What the mod sends". Anything new that is sent goes there, and
+players are told in game before it is sent the first time.
 
 ### Menus: `features/util/MenuWatcher`
 

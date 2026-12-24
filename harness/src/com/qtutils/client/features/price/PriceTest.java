@@ -18,6 +18,7 @@ public final class PriceTest {
         verdicts();
         listing();
         sign();
+        bazaar();
         age();
         System.out.println((passed + failed) + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -67,8 +68,16 @@ public final class PriceTest {
         check("the player's own sign", !AuctionMenu.isPriceSign(new String[]{"", "", "", ""}));
     }
 
+    private static void bazaar() {
+        check("a decimal is kept", BazaarPrice.coins(346.6).equals("346.6"));
+        check("no needless decimal", BazaarPrice.coins(1_234.0).equals("1,234"));
+        check("rounded to a tenth", BazaarPrice.coins(0.04 + 2.7).equals("2.7"));
+        check("rounded up to a whole", BazaarPrice.coins(999.96).equals("1,000"));
+        check("billions", BazaarPrice.coins(1_250_000_000.5).equals("1,250,000,000.5"));
+    }
+
     private static void age() {
-        PriceTable table = new PriceTable(Map.of("A", new Price(1, 0, 0, 0, 0)), -5_000);
+        PriceTable<Price> table = new PriceTable<>(Map.of("A", new Price(1, 0, 0, 0, 0)), -5_000);
         check("finds a price", table.get("A").low() == 1);
         check("unknown item", table.get("B") == null);
         check("new prices", table.minutesOld(0) == 0);

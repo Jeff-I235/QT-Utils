@@ -58,14 +58,26 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 - **Rare drop alerts:** notifies you when you get a rare drop from the golem or a dragon.
 - **Warp Cooldown:** holds back a warp that Hypixel would refuse right after joining a lobby, and can
   send it for you once the wait is over.
-- **Chat History:** keeps your last 5,000 chat lines and brings them back when you rejoin a server.
-- **Chat Search:** press Ctrl+F in chat to show only the messages containing what you type.
-- **Item Prices:** shows the lowest BIN and the usual sale price in an item's tooltip.
+- **Chat History:** keeps your last 5,000 chat lines, brings them back when you rejoin a server, and lets you
+  search them with Ctrl+F.
+- **Item Prices:** shows the lowest BIN, the usual sale price and the bazaar prices in an item's tooltip.
+- **QTUtils Players:** colors the names of other QTUtils players in the tab list.
 - **Custom Hand and HUD FPS Limit:** change how your hand looks in first person, and save processor
   time on busy HUDs.
 - **Performance HUD:** FPS, coordinates, server TPS and server day.
 - **Hide Other Players' Arrows:** hides their arrows everywhere, or only during boss fights.
 - **GUI editor and themes:** move, resize and recolor every on-screen element.
+
+## What the mod sends
+
+While you play SkyBlock, QTUtils sends your name and the player names in your tab list to the QTUtils server
+(`api.qtutils.win`), so that QTUtils players can see each other. This is always on. The server confirms who you are
+with Mojang, the way a Minecraft server does, and never gets access to your account. It keeps who is online in
+memory only, forgets the other names as soon as it has answered, and writes none of them to disk or logs. Any player
+who asks about your name can learn that you are on SkyBlock with QTUtils.
+
+Item Prices only downloads price lists. As with any website, the server and Cloudflare in front of it can see your IP
+address. Nothing else leaves your computer.
 
 ## License
 

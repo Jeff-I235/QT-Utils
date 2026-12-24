@@ -5,6 +5,8 @@ package com.qtutils.client.featuremanager.settings;
  */
 public class BooleanSetting extends Setting<Boolean> {
 
+    private String formerFeature;
+
     /**
      * Constructs a boolean toggle sub-setting.
      *
@@ -33,5 +35,21 @@ public class BooleanSetting extends Setting<Boolean> {
     public BooleanSetting key(String key) {
         setKeyOverride(key);
         return this;
+    }
+
+    /**
+     * Names the feature this setting used to be, so the player's switch for it carries over once.
+     *
+     * @param configKey the feature's config key
+     * @return this setting
+     */
+    public BooleanSetting formerFeature(String configKey) {
+        formerFeature = configKey;
+        return this;
+    }
+
+    //The config key of the feature this setting used to be, or null
+    public String getFormerFeature() {
+        return formerFeature;
     }
 }

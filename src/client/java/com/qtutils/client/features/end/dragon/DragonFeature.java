@@ -3,6 +3,7 @@ package com.qtutils.client.features.end.dragon;
 import com.qtutils.client.features.end.boss.BossEvents;
 import com.qtutils.client.features.end.boss.BossEvents.Boss;
 import com.qtutils.client.features.end.boss.LootScan;
+import com.qtutils.client.features.end.golem.GolemLootItem;
 import com.qtutils.client.visibility.EntityVisibility;
 import com.qtutils.client.data.TabList;
 import com.qtutils.client.data.Sidebar;
@@ -64,7 +65,7 @@ import java.util.UUID;
  * that dragon, and the fight time with your damage per second after the dragon dies, highlights
  * the dragon and its end crystals, makes the names on the leaderboard open the profile viewer when
  * clicked, drops a queued warp when the dragon spawns or an eye goes in, and shows a rare drop
- * notice when an Ender Dragon pet or a dye drops for you. Everything is read from chat, the world
+ * notice when an Ender Dragon pet, a Power VII book or a dye drops for you. Everything is read from chat, the world
  * and the server's ticks; nothing is sent.
  */
 public final class DragonFeature extends Feature implements WarpRule {
@@ -170,7 +171,7 @@ public final class DragonFeature extends Feature implements WarpRule {
                 "Chat results, highlights, a rare drop alert and warp protection.");
         registerSetting(new HeadingSetting("Alerts"));
         this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
-                "Show a notice and play a sound when a rare pet or dye drops.", false));
+                "Show a notice and play a sound when a rare pet, book or dye drops.", false));
         registerSetting(new HeadingSetting("Boss Bar"));
         this.cleanBossBar = registerSetting(new BooleanSetting("Remove Stuck Boss Bar",
                 "Hide the dragon boss bar when it is stuck with no dragon alive.", false));
@@ -326,12 +327,15 @@ public final class DragonFeature extends Feature implements WarpRule {
         watchDragons(client);
     }
 
-    //Shows the rare drop notice for an Ender Dragon pet or a dye
+    //Shows the rare drop notice for an Ender Dragon pet, a Power VII book or a dye
     private void showRareDrop(DragonDrops.Drop drop) {
         if (!isEnabled() || !isPartOn(utilities) || !rareDropAlert.getValue()) return;
         if (drop.item().group() == DragonDrops.Group.PET) {
             DragonLoot.Pet pet = drop.item() == DragonDrops.LEGENDARY_PET ? DragonLoot.Pet.LEGENDARY : DragonLoot.Pet.EPIC;
             RareDropAlert.show(pet.display(), pet.rgb(), false, RareDropIcons.dragonPet());
+        } else if (drop.item() == DragonDrops.POWER_VII) {
+            //The same rainbow as the golem's Protection VII book
+            RareDropAlert.show(drop.item().display(), GolemLootItem.Rarity.CHROMA.rgb(), true, RareDropIcons.enchantedBook());
         } else if (drop.item() == DragonDrops.PEARLESCENT_DYE) {
             RareDropAlert.show(drop.item().display(), DYE_RGB, false, RareDropIcons.dye());
         }

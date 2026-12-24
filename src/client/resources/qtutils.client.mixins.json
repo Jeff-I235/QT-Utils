@@ -18,6 +18,7 @@
 		"LevelExtractorMixin",
 		"LivingEntityMixin",
 		"MinecraftMixin",
+		"PlayerTabOverlayMixin",
 		"ScreenEffectRendererMixin"
 	],
 	"injectors": {

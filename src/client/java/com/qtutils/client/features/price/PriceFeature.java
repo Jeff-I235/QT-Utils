@@ -7,9 +7,11 @@ import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.ColorSetting;
+import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.mixin.AbstractSignEditScreenAccessor;
+import com.qtutils.client.server.QtServer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.ChatFormatting;
@@ -29,7 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Adds an item's lowest BIN and usual sale price to its tooltip, from the QTUtils price server.
+ * Adds an item's lowest BIN, usual sale price and bazaar prices to its tooltip, from the QTUtils server.
  */
 public final class PriceFeature extends Feature {
 
@@ -37,21 +39,16 @@ public final class PriceFeature extends Feature {
     private static final int LIGHT_GRAY = 0xFFD3D3D3;
     private static final int RGB = 0xFFFFFF;
 
-    private final PriceService service = new PriceService();
-    private final BooleanSetting usualPrice = registerSetting(new BooleanSetting("Usual Price",
-            "Show the middle price of recent BIN sales under the lowest BIN.", true));
-    private final BooleanSetting oddPrices = registerSetting(new BooleanSetting("Odd Price Warning",
-            "Say when the lowest BIN is under half or over double the usual price.", true));
-    private final ColorSetting labelColor = registerSetting(new ColorSetting("Label Color",
-            "The color of the labels, such as Lowest BIN.", GuiTheme.current()::accent));
-    private final ColorSetting valueColor = registerSetting(new ColorSetting("Value Color",
-            "The color of the prices.", () -> LIGHT_GRAY));
-    private final BooleanSetting copyLowest = registerSetting(new BooleanSetting("Copy Lowest BIN",
-            "Copy the item's lowest BIN when you open the price sign of a BIN auction.", false));
-    private final BooleanSetting fillSign = registerSetting(new BooleanSetting("Auto Paste Price",
-            "Type the price on the sign for you. You still confirm the sign and the auction.", false));
-    private final IntSetting copyOffset = registerSetting(new IntSetting("Copy Offset",
-            "How many coins below the lowest BIN your price is.", -1, -250_000, -1, 1, " coins"));
+    private final PriceList<Price> auctions = PriceList.auctions();
+    private final PriceList<BazaarPrice> bazaar = PriceList.bazaar();
+    private final ColorSetting labelColor;
+    private final ColorSetting valueColor;
+    private final BooleanSetting usualPrice;
+    private final BooleanSetting oddPrices;
+    private final BooleanSetting copyLowest;
+    private final BooleanSetting fillSign;
+    private final IntSetting copyOffset;
+    private final BooleanSetting bazaarPrices;
 
     //The item in the auction menu that was just open, or empty
     private ItemStack forSale = ItemStack.EMPTY;
@@ -62,7 +59,25 @@ public final class PriceFeature extends Feature {
     private record KeyedItem(CustomData data, String key) {}
 
     public PriceFeature() {
-        super("Item Prices", "Show the lowest BIN of an item in its tooltip.", Category.ITEMS, false);
+        super("Item Prices", "Show the lowest BIN and bazaar prices of an item in its tooltip.", Category.ITEMS, false);
+        this.labelColor = registerSetting(new ColorSetting("Label Color",
+                "The color of the labels, such as Lowest BIN.", GuiTheme.current()::accent));
+        this.valueColor = registerSetting(new ColorSetting("Value Color",
+                "The color of the prices.", () -> LIGHT_GRAY));
+        registerSetting(new HeadingSetting("Auction House"));
+        this.usualPrice = registerSetting(new BooleanSetting("Usual Price",
+                "Show the middle price of recent BIN sales under the lowest BIN.", true));
+        this.oddPrices = registerSetting(new BooleanSetting("Odd Price Warning",
+                "Say when the lowest BIN is under half or over double the usual price.", true));
+        this.copyLowest = registerSetting(new BooleanSetting("Copy Lowest BIN",
+                "Copy the item's lowest BIN when you open the price sign of a BIN auction.", false));
+        this.fillSign = registerSetting(new BooleanSetting("Auto Paste Price",
+                "Type the price on the sign for you. You still confirm the sign and the auction.", false));
+        this.copyOffset = registerSetting(new IntSetting("Copy Offset",
+                "How many coins below the lowest BIN your price is.", -1, -250_000, -1, 1, " coins"));
+        registerSetting(new HeadingSetting("Bazaar"));
+        this.bazaarPrices = registerSetting(new BooleanSetting("Bazaar Prices",
+                "Show what a bazaar item costs to buy and gives when sold, right away.", true));
         fillSign.markAyor();
         observeSidebar(this::refresh);
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> addPrice(stack, lines));
@@ -86,14 +101,14 @@ public final class PriceFeature extends Feature {
         forSale = ItemStack.EMPTY;
         if (stack.isEmpty() || !isEnabled() || !(copyLowest.getValue() || fillSign.getValue())) return;
         if (!AuctionMenu.isPriceSign(sign.qtutils$getMessages())) return;
-        PriceTable table = service.table();
+        PriceTable<Price> table = auctions.table();
         String key = keyOf(stack.get(DataComponents.CUSTOM_DATA));
         Price price = table == null || key == null ? null : table.get(key);
         if (price == null) {
             QtChat.info("No lowest BIN is known for this item.");
             return;
         }
-        offerPrice(sign, price, stack.getCount(), table.minutesOld(PriceService.now()));
+        offerPrice(sign, price, stack.getCount(), table.minutesOld(QtServer.now()));
     }
 
     //Copies the price and types it on the sign, whichever is on. The player still confirms the sign
@@ -121,27 +136,47 @@ public final class PriceFeature extends Feature {
     }
 
     private void refresh(Sidebar sidebar) {
-        if (service.isDue(PriceService.now()) && sidebar.isSkyBlock()) service.fetch();
+        long now = QtServer.now();
+        boolean auctionsDue = auctions.isDue(now);
+        boolean bazaarDue = bazaarPrices.getValue() && bazaar.isDue(now);
+        if (!(auctionsDue || bazaarDue) || !sidebar.isSkyBlock()) return;
+        if (auctionsDue) auctions.fetch();
+        if (bazaarDue) bazaar.fetch();
     }
 
     private void addPrice(ItemStack stack, List<Component> lines) {
         if (!isEnabled()) return;
-        PriceTable table = service.table();
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        if (table == null) return;
-        String key = keyOf(data);
+        String key = keyOf(stack.get(DataComponents.CUSTOM_DATA));
         if (key == null) return;
         if (DebugMode.isEnabled()) lines.add(Component.literal("Price key: " + key).withStyle(ChatFormatting.DARK_GRAY));
-        Price price = table.get(key);
-        if (price == null) return;
+        long minutesOld = Math.max(addAuction(key, stack.getCount(), lines), addBazaar(key, stack.getCount(), lines));
+        if (minutesOld > 0) lines.add(warning("Prices are " + minutesOld + " minutes old"));
+    }
 
-        String lowest = coins(price.low());
-        if (stack.getCount() > 1) lowest += " each, " + coins(price.low() * stack.getCount()) + " for " + stack.getCount();
-        lines.add(line("Lowest BIN", lowest));
+    //Adds the auction house lines, if the item is there. Returns how many minutes old they are if that is worth a warning
+    private long addAuction(String key, int count, List<Component> lines) {
+        PriceTable<Price> table = auctions.table();
+        Price price = table == null ? null : table.get(key);
+        if (price == null) return 0;
+        lines.add(line("Lowest BIN", perStack(price.low(), count)));
         if (usualPrice.getValue() && price.median() > 0) lines.add(line("Usual price", usual(price)));
         if (oddPrices.getValue()) addWarning(price, lines);
-        long minutes = table.minutesOld(PriceService.now());
-        if (minutes > 0) lines.add(warning("Prices are " + minutes + " minutes old"));
+        return table.minutesOld(QtServer.now());
+    }
+
+    //The same for the bazaar
+    private long addBazaar(String key, int count, List<Component> lines) {
+        PriceTable<BazaarPrice> table = bazaarPrices.getValue() ? bazaar.table() : null;
+        BazaarPrice price = table == null ? null : table.get(key);
+        if (price == null) return 0;
+        if (price.buy() > 0) lines.add(line("Bazaar insta-buy", perStack(price.buy(), count)));
+        if (price.sell() > 0) lines.add(line("Bazaar insta-sell", perStack(price.sell(), count)));
+        return table.minutesOld(QtServer.now());
+    }
+
+    private static String perStack(double price, int count) {
+        String each = BazaarPrice.coins(price);
+        return count == 1 ? each : each + " each, " + BazaarPrice.coins(price * count) + " for " + count;
     }
 
     private static void addWarning(Price price, List<Component> lines) {

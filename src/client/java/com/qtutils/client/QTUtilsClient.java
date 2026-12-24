@@ -6,6 +6,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.qtutils.client.features.hud.HudInfoFeature;
+import com.qtutils.client.features.players.PlayersFeature;
 import com.qtutils.client.features.price.PriceFeature;
 import com.qtutils.client.features.render.HideArrowsFeature;
 import com.qtutils.client.chat.QtChat;
@@ -20,7 +21,6 @@ import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
 import com.qtutils.client.features.chat.ChatHistoryFeature;
-import com.qtutils.client.features.chat.ChatSearchFeature;
 import com.qtutils.client.features.chat.DadJokeFeature;
 import com.qtutils.client.features.end.dragon.DragonFeature;
 import com.qtutils.client.features.end.dragon.DragonTrackerFeature;
@@ -72,7 +72,6 @@ public class QTUtilsClient implements ClientModInitializer {
 
         ChatHistoryFeature chatHistoryFeature = new ChatHistoryFeature();
         FEATURES.register(chatHistoryFeature);
-        FEATURES.register(new ChatSearchFeature());
 
         CustomHandFeature customHandFeature = new CustomHandFeature();
         FEATURES.register(customHandFeature);
@@ -84,6 +83,7 @@ public class QTUtilsClient implements ClientModInitializer {
         FEATURES.register(hudInfoFeature);
 
         FEATURES.register(new PriceFeature());
+        FEATURES.register(new PlayersFeature());
 
         FEATURES.register(new HideArrowsFeature());
 

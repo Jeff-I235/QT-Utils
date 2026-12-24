@@ -13,9 +13,9 @@ Paths are under `src/client/java/com/qtutils/client/features/`.
 | Dragon Tools | `end/dragon/DragonFeature` | `dragon-test.sh` |
 | Dragon Tracker | `end/dragon/DragonTrackerFeature` | `dragon-test.sh` |
 | Warp Cooldown | `warp/WarpCooldownFeature` | `tracker-test.sh` |
-| Chat History | `chat/ChatHistoryFeature` | `chat-test.sh` |
-| Chat Search | `chat/ChatSearchFeature` | `search-test.sh` |
+| Chat History | `chat/ChatHistoryFeature` | `chat-test.sh`, `search-test.sh` |
 | Item Prices | `price/PriceFeature` | `price-test.sh` |
+| QTUtils Players | `players/PlayersFeature` | `players-test.sh` |
 | Performance HUD | `hud/HudInfoFeature` | `data-test.sh` (TPS) |
 | Hide Other Players' Arrows | `render/HideArrowsFeature` | `arrow-test.sh`, `rules-test.sh` |
 | Custom Hand | `render/CustomHandFeature` | `hand-test.sh` |
@@ -101,7 +101,8 @@ in `DragonTally`, saved to `qtutils-dragon-tracker.properties`.
 ## Rare drop alerts
 
 The golem and dragon tools each listen to their loot scan and call `RareDropAlert.show`. `ScreenEffectRendererMixin`
-slows the totem animation it plays.
+slows the totem animation it plays. `show` also prints "<player> has obtained <item>!" through `QtChat`, so it is
+local, and `/qt raredroptest` prints it too. The dragon alert is for the two pets, the Power VII Book and the dye.
 
 ## Warp Cooldown
 
@@ -121,21 +122,21 @@ slows the totem animation it plays.
 - `CarryOver` spots a Hypixel server switch, which keeps the window, so nothing is restored on top of it.
 - `SentFilter` keeps password commands out.
 
-## Chat Search
+**Chat Search** (`ChatSearch`), a setting of Chat History:
 
 - Fabric's screen events catch Ctrl+F on a `ChatScreen` and add the box. Keys typed in it don't reach the chat
   screen, apart from Escape and the page keys.
 - `ChatComponentMixin` leaves messages `ChatFilter` doesn't match out of the drawn lines. The stored messages are
   untouched, so clearing the filter and redrawing brings them back.
-- With Chat History off, there are only Minecraft's 100 messages to search.
+- The box goes where its `HudWidget`, a marker drawn only in the GUI editor, is placed.
 
 ## Item Prices
 
-- **Download** (`PriceService`): the whole list from `api.qtutils.win/v1/lowestbin` once a minute while on SkyBlock,
-  on the HTTP client's threads. The ETag makes an unchanged list a tiny reply. After failures it waits up to 5
-  minutes and keeps the old prices.
+- **Download** (`PriceList`): `/v1/lowestbin` and `/v1/bazaar` whole, once a minute while on SkyBlock, off the game
+  thread. The ETag makes an unchanged list a tiny reply. After failures it waits up to 5 minutes and keeps the old
+  prices. The bazaar is only downloaded while Bazaar Prices is on.
 - **Key** (`PriceKey`): the SkyBlock id, plus what tells pets, books, runes and potions apart. It must match
-  `Item.java` in the server project; change both together. In debug mode the tooltip shows the key.
+  `Item.java` and `Bazaar.key` in the server project; change them together. In debug mode the tooltip shows the key.
 - **Tooltip** (`PriceFeature`): Fabric's `ItemTooltipCallback`, looked up in memory. The last item's key is kept,
   since a tooltip asks every frame.
 - **Odd prices** (`Price.verdict`): under half or over double the median, with at least 10 sales.
@@ -144,6 +145,22 @@ slows the totem animation it plays.
   (`AbstractSignEditScreenAccessor`). The offset is taken once from the stack's price (`Price.listingPrice`).
 - **Age** (`PriceTable`): measured with the server's clock, so a wrong computer clock does not matter.
 - **Limits:** stars, reforges, attributes and pet levels are not in the key, so a warning can be about an upgrade.
+
+## QTUtils Players
+
+Checks in with the server whether the feature is on or off; the switch only decides about the colors.
+
+- **Names** (`PlayerRow`): the tab list rows that start with a level, `[508] Name`. SkyBlock's rows are placeholders
+  without the player's UUID, so names are all there is.
+- **When** (`CheckInTimer`): 2 s after a lobby change, at most every 10 s then, every 30 s for players who join the
+  lobby, and every 2 minutes regardless. `KnownPlayers` keeps each answer, so a name is asked about again only after
+  about 2 minutes.
+- **Login** (`PlayerService`): the server sends a challenge, the mod joins through Mojang with the SHA-1 of `qtutils:`
+  and the challenge, and gets a token for a day. The mod makes the id itself so that the server can't have the player
+  join somewhere else. A 401 later means logging in again.
+- **Notice:** the first check-in waits until the chat message about what is sent was shown once.
+- **Colors:** `PlayerTabOverlayMixin` passes each row to `TabNameHooks`. Other mods' own tab lists don't go through it.
+- In debug mode chat says how many names each check-in asked about.
 
 ## Performance HUD
 

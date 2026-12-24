@@ -1,7 +1,7 @@
 package com.qtutils.client.mixin;
 
 import com.qtutils.client.features.chat.ChatHistoryHooks;
-import com.qtutils.client.features.chat.ChatSearchFeature;
+import com.qtutils.client.features.chat.ChatSearch;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import org.spongepowered.asm.mixin.Mixin;
@@ -49,7 +49,7 @@ public class ChatComponentMixin {
      */
     @Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"), cancellable = true)
     private void qtutils$searchFilter(GuiMessage message, CallbackInfo ci) {
-        if (!ChatSearchFeature.shows(message)) ci.cancel();
+        if (!ChatSearch.shows(message)) ci.cancel();
     }
 
     /**

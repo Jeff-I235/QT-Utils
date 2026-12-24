@@ -83,6 +83,7 @@ public final class ConfigManager {
                     }
 
                     for (Feature feature : manager.getFeatures()) {
+                        loadFormerFeatures(root, feature);
                         loadFeature(root, feature);
                     }
                 } else {
@@ -123,6 +124,16 @@ public final class ConfigManager {
             }
         } catch (RuntimeException e) {
             QTUtils.LOGGER.warn("Skipped the saved state of {}: {}", feature.getName(), e.getMessage());
+        }
+    }
+
+    //Gives a setting that used to be a feature that feature's switch. Its own saved value, read after this, wins
+    private static void loadFormerFeatures(JsonObject root, Feature feature) {
+        for (Setting<?> setting : feature.getSettings()) {
+            if (!(setting instanceof BooleanSetting flag) || flag.getFormerFeature() == null) continue;
+            JsonElement former = root.get(flag.getFormerFeature());
+            Boolean enabled = former != null && former.isJsonObject() ? readFlag(former.getAsJsonObject(), "enabled") : null;
+            if (enabled != null) flag.setValue(enabled);
         }
     }
 

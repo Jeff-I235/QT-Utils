@@ -1,13 +1,16 @@
 package com.qtutils.client.features.chat;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.qtutils.client.featuremanager.core.Category;
-import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.features.chat.search.ChatFilter;
+import com.qtutils.client.gui.model.Rect;
+import com.qtutils.client.hud.HudRenderer;
+import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -16,32 +19,38 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 
+import java.util.function.BooleanSupplier;
+
 /**
- * A search box for the open chat window, opened with Ctrl+F. Only the drawn lines are filtered:
- * the messages the chat window keeps are never touched, so closing the chat brings everything back.
+ * Chat History's search box for the open chat window, opened with Ctrl+F. Only the drawn lines are
+ * filtered: the messages the chat window keeps are never touched, so closing the chat brings
+ * everything back.
  */
-public class ChatSearchFeature extends Feature {
+public final class ChatSearch {
 
     private static final int BOX_WIDTH = 150;
     private static final int BOX_HEIGHT = 14;
-    //Distance from the bottom of the screen, just above the chat input
-    private static final int BOX_BOTTOM = 30;
+    //Right side, just above the chat input at any window size
+    private static final double DEFAULT_X = 1.0;
+    private static final double DEFAULT_Y = 0.88;
     private static final int MAX_QUERY = 64;
+    private static final Component LABEL = Component.literal("Search chat");
 
     private static final ChatFilter FILTER = new ChatFilter();
 
+    private final BooleanSupplier on;
+    private final HudWidget place = new Place();
     //The chat screen the box is open on, null while closed
     private Screen openScreen;
     private EditBox box;
 
     /**
-     * Creates the feature and watches for chat screens.
+     * Creates the search and watches for chat screens.
+     *
+     * @param on whether the player has it switched on
      */
-    public ChatSearchFeature() {
-        super("Chat Search",
-                "Press Ctrl+F in chat to show only the messages containing what you type.",
-                Category.CHAT,
-                false);
+    ChatSearch(BooleanSupplier on) {
+        this.on = on;
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof ChatScreen) watch(screen);
         });
@@ -57,10 +66,9 @@ public class ChatSearchFeature extends Feature {
         return FILTER.matches(message.content().getString());
     }
 
-    @Override
-    protected void onDisable() {
-        if (openScreen != null) Screens.getWidgets(openScreen).remove(box);
-        close();
+    //Stands for the box in the GUI editor
+    HudWidget place() {
+        return place;
     }
 
     private void watch(Screen screen) {
@@ -81,7 +89,7 @@ public class ChatSearchFeature extends Feature {
      * @return {@code false} if the chat screen should not get the key
      */
     private boolean onKey(Screen screen, KeyEvent event) {
-        if (!isEnabled()) return true;
+        if (!on.getAsBoolean()) return true;
         if (event.key() == InputConstants.KEY_F && event.hasControlDownWithQuirk() && !event.hasAltDown()) {
             if (screen == openScreen) screen.setFocused(box);
             else open(screen, "");
@@ -100,11 +108,11 @@ public class ChatSearchFeature extends Feature {
             //Minecraft keeps the chat input focused for good; let the focus move to the box
             if (widget instanceof EditBox input) input.setCanLoseFocus(true);
         }
-        Component label = Component.literal("Search chat");
-        box = new EditBox(Screens.getFont(screen), screen.width - BOX_WIDTH - 4, screen.height - BOX_BOTTOM,
-                BOX_WIDTH, BOX_HEIGHT, label);
+        Font font = Screens.getFont(screen);
+        Rect bounds = HudRenderer.measure(place, font, screen.width, screen.height);
+        box = new EditBox(font, bounds.x(), bounds.y(), bounds.w(), bounds.h(), LABEL);
         box.setMaxLength(MAX_QUERY);
-        box.setHint(label);
+        box.setHint(LABEL);
         box.setValue(text);
         box.setResponder(this::search);
         Screens.getWidgets(screen).add(box);
@@ -120,5 +128,44 @@ public class ChatSearchFeature extends Feature {
 
     private void search(String text) {
         if (FILTER.set(text)) Minecraft.getInstance().gui.hud.getChat().rescaleChat();
+    }
+
+    //Where the box goes. The game draws the real one, so this draws only in the GUI editor
+    private final class Place extends HudWidget {
+
+        private static final int BACKGROUND = 0xFF000000;
+        private static final int BORDER = 0xFFA0A0A0;
+        private static final int HINT = 0xFF707070;
+
+        private Place() {
+            super("chat_search", "Chat Search", DEFAULT_X, DEFAULT_Y);
+        }
+
+        @Override
+        public boolean isShown() {
+            return false;
+        }
+
+        @Override
+        public boolean isSwitchedOn() {
+            return on.getAsBoolean();
+        }
+
+        @Override
+        public boolean onlyMoves() {
+            return true;
+        }
+
+        @Override
+        public Size measure(Font font) {
+            return new Size(BOX_WIDTH, BOX_HEIGHT);
+        }
+
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font) {
+            graphics.fill(0, 0, BOX_WIDTH, BOX_HEIGHT, BACKGROUND);
+            graphics.outline(0, 0, BOX_WIDTH, BOX_HEIGHT, BORDER);
+            graphics.text(font, LABEL, 4, (BOX_HEIGHT - font.lineHeight) / 2 + 1, HINT, true);
+        }
     }
 }
