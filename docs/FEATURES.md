@@ -287,9 +287,17 @@ feature sends nothing about you or your items. A line in the tooltip says so if 
 - **Server TPS:** how fast the server is ticking. 20 is full speed.
 - **Server Day:** how many in-game days old the server is.
 
-**Dark Mode.** Turns the bright blocks in The End dark grey, such as end stone and sandstone. Your
-resource pack's textures are kept, and items look the same as always. The Brightness slider sets how
-dark it gets. Turning it on reloads your textures once, like changing a resource pack.
+**Dark Mode.** Turns bright blocks dark grey in the areas you choose. Your resource pack's textures are
+kept, and items look the same as always. Each area has its own switch and brightness:
+
+- **The End:** end stone, sandstone, birch and more.
+- **Crimson Isle:** netherrack, red sand, terracotta and more.
+- **The Rift:** snow, clay and iron blocks.
+- **The Mist:** white carpet and glass, anywhere in the Dwarven Mines.
+- **Glacite:** snow, anywhere in the Dwarven Mines and in Mineshafts.
+- **Jerry's Workshop:** snow, diorite and quartz slabs.
+
+Turning Dark Mode on reloads your textures once, like changing a resource pack.
 
 **Hide Other Players' Arrows.** Hides arrows shot by other players everywhere, not only during
 the golem and dragon fights.

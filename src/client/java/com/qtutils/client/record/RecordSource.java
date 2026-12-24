@@ -15,6 +15,7 @@ public enum RecordSource {
     BOSS_BARS(Group.VIEW, "Boss Bars", "Boss bar names and fill."),
     MENUS(Group.VIEW, "Screens & Menus", "Each screen opened, with the items in menus."),
     INVENTORY(Group.VIEW, "Inventory", "Your items and held slot whenever they change."),
+    BLOCKS_AROUND(Group.VIEW, "Blocks Around You", "Which blocks you can see near you, as you move."),
 
     ENTITY_SPAWNS(Group.PACKETS, "Entity Spawns", "Entities added, removed and picked up."),
     ENTITY_MOVES(Group.PACKETS, "Entity Movement", "Moves, teleports and velocity. Large."),

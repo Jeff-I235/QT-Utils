@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * A block's model that is drawn with the grey copies of its textures while Dark Mode is active, and
- * is the original model otherwise. Only blocks in the world use it: items have models of their own.
+ * A block's model that is drawn with the grey copies of its textures while Dark Mode covers the block,
+ * and is the original model otherwise. Only blocks in the world use it: items have models of their own.
  * Sodium and the game's own renderer both draw blocks through {@link #emitQuads}.
  */
 final class DarkBlockModel implements BlockStateModel {
@@ -34,10 +34,12 @@ final class DarkBlockModel implements BlockStateModel {
     //What tells two shades of the same block apart
     private record Key(Object model, int brightness) {}
 
+    private final String block;
     private final BlockStateModel model;
     private final GreySprites.Palette palette;
 
-    private DarkBlockModel(BlockStateModel model, GreySprites.Palette palette) {
+    private DarkBlockModel(String block, BlockStateModel model, GreySprites.Palette palette) {
+        this.block = block;
         this.model = model;
         this.palette = palette;
     }
@@ -51,16 +53,16 @@ final class DarkBlockModel implements BlockStateModel {
     private static BlockStateModel wrap(BlockStateModel model, ModelModifier.AfterBakeBlock.Context context) {
         Identifier block = BuiltInRegistries.BLOCK.getKey(context.state().getBlock());
         if (!block.getNamespace().equals(Identifier.DEFAULT_NAMESPACE)) return model;
-        if (!DarkBlocks.THE_END.contains(block.getPath())) return model;
+        if (!DarkArea.allBlocks().contains(block.getPath())) return model;
         GreySprites.Palette palette = GreySprites.palette(context.baker().materials());
-        return palette == null ? model : new DarkBlockModel(model, palette);
+        return palette == null ? model : new DarkBlockModel(block.getPath(), model, palette);
     }
 
     @Override
     public void emitQuads(QuadEmitter emitter, BlockAndTintGetter level, BlockPos pos, BlockState state,
                           RandomSource random, Predicate<Direction> cullTest) {
-        int brightness = DarkBlocks.brightness();
-        if (brightness == ShadeSwitch.OFF) {
+        int brightness = DarkBlocks.brightness(block);
+        if (brightness == DarkBlocks.OFF) {
             model.emitQuads(emitter, level, pos, state, random, cullTest);
             return;
         }
@@ -93,8 +95,8 @@ final class DarkBlockModel implements BlockStateModel {
     @Override
     public Object createGeometryKey(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random) {
         Object key = model.createGeometryKey(level, pos, state, random);
-        int brightness = DarkBlocks.brightness();
-        return key == null || brightness == ShadeSwitch.OFF ? key : new Key(key, brightness);
+        int brightness = DarkBlocks.brightness(block);
+        return key == null || brightness == DarkBlocks.OFF ? key : new Key(key, brightness);
     }
 
     @Override

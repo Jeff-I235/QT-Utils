@@ -11,6 +11,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
@@ -37,11 +38,15 @@ public final class ViewRecorder {
 
     //Positions are written twice a second
     private static final int POSITION_TICKS = 10;
+    //The blocks around the player are counted at most every 2 seconds, and only after moving this far
+    private static final int SURVEY_TICKS = 40;
+    private static final double SURVEY_DISTANCE = 15;
     //How many of the nearest players are listed for a new projectile
     private static final int NEAR_PLAYERS = 3;
 
     private final Map<Integer, Seen> seen = new HashMap<>();
     private final Map<Integer, String> slots = new HashMap<>();
+    private BlockPos surveyed;
     private ClientLevel level;
     private String tabText = "";
     private String sidebarText = "";
@@ -93,10 +98,12 @@ public final class ViewRecorder {
         if (recorder.isOn(RecordSource.BOSS_BARS)) bossBars(recorder, client);
         if (recorder.isOn(RecordSource.MENUS)) screen(recorder, client.gui.screen());
         if (recorder.isOn(RecordSource.INVENTORY)) inventory(recorder, player);
+        if (recorder.isOn(RecordSource.BLOCKS_AROUND) && ticks % SURVEY_TICKS == 0) blocks(recorder, player);
     }
 
     private void forget() {
         level = null;
+        surveyed = null;
         seen.clear();
         slots.clear();
         tabText = "";
@@ -195,6 +202,15 @@ public final class ViewRecorder {
 
     private static String at(Entity entity) {
         return String.format(Locale.ROOT, "%.1f,%.1f,%.1f", entity.getX(), entity.getY(), entity.getZ());
+    }
+
+    //What the place is built from, with the area it is in
+    private void blocks(Recorder recorder, LocalPlayer player) {
+        BlockPos here = player.blockPosition();
+        if (surveyed != null && surveyed.closerThan(here, SURVEY_DISTANCE)) return;
+        surveyed = here;
+        recorder.log(Recorder.now(), "VIEWBLOCKS", "area=\"" + GameData.shared().tabList().area() + "\" at=" + at(player)
+                + " " + BlockSurvey.around(level, here));
     }
 
     private void bossBars(Recorder recorder, Minecraft client) {

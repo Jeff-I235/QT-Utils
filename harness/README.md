@@ -72,7 +72,7 @@ exits non-zero on a failure.
 | `harness/highlight-test.sh` | Highlight modes, settings, theme-following colors | 39 |
 | `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 369 |
 | `harness/hand-test.sh` | Custom Hand math | 39 |
-| `harness/dark-mode-test.sh` | Dark Mode colors, brightness and when the world is drawn again | 36 |
+| `harness/dark-mode-test.sh` | Dark Mode colors, brightness, areas and when the world is drawn again | 57 |
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |
 | `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects | 36 |
 | `harness/price-test.sh` | Item price keys, odd price warnings, the listing price, the auction price sign, bazaar prices as text, price age | 37 |

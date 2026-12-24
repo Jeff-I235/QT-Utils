@@ -86,8 +86,8 @@ public final class WarpIslands {
         return words.length == 2 && words[0].equals("warp") ? words[1] : "";
     }
 
-    //"The End" and "the end" both become "end"
-    private static String areaKey(String area) {
+    //One spelling for each area: "The End" and "the end" both become "end"
+    public static String areaKey(String area) {
         if (area == null) return "";
         String text = area.trim().toLowerCase(Locale.ROOT).replace('\u2019', '\'');
         return text.startsWith("the ") ? text.substring(4) : text;

@@ -129,7 +129,7 @@ public final class GreySprites implements SpriteSource {
     private static void addCopies(ResourceManager resources, Output output, Batch made) {
         BlockTextures finder = new BlockTextures(id -> readJson(resources, id, "blockstates/"),
                 id -> readJson(resources, id, "models/"));
-        for (String block : DarkBlocks.THE_END) finder.addBlock(block);
+        for (String block : DarkArea.allBlocks()) finder.addBlock(block);
         for (String texture : finder.textures()) {
             Identifier original = Identifier.tryParse(texture);
             if (original == null) continue;

@@ -1,25 +1,19 @@
 package com.qtutils.client.features.render.dark;
 
-import java.util.Set;
+import java.util.Map;
 
 /**
- * The blocks Dark Mode covers, and how bright they are drawn right now. Chunks are built on other
- * threads, so the brightness is read from there.
+ * How bright each darkened block is drawn right now. Chunks are built on other threads, so it is
+ * read from there.
  */
-public final class DarkBlocks {
+final class DarkBlocks {
 
-    //What The End is built from
-    static final Set<String> THE_END = Set.of(
-            "end_stone", "end_stone_bricks", "end_stone_brick_slab", "end_stone_brick_stairs",
-            "end_stone_brick_wall", "end_portal_frame",
-            "sand", "sandstone", "chiseled_sandstone", "cut_sandstone", "sandstone_slab", "sandstone_stairs",
-            "andesite", "polished_andesite", "stone_bricks", "stone_brick_slab", "smooth_stone_slab",
-            "birch_planks", "birch_slab", "glass", "ladder", "light_gray_carpet");
-
+    //The brightness of a block that keeps its own look
+    static final int OFF = -1;
     //Kept in color and only darkened, so the placed eyes can still be told apart
     private static final String COLORED_TEXTURES = "block/end_portal_frame";
 
-    private static volatile int brightness = ShadeSwitch.OFF;
+    private static volatile Map<String, Integer> shades = Map.of();
 
     private DarkBlocks() {
     }
@@ -29,12 +23,12 @@ public final class DarkBlocks {
         return texture.startsWith(COLORED_TEXTURES);
     }
 
-    //The brightness blocks are drawn with, or ShadeSwitch.OFF
-    static int brightness() {
-        return brightness;
+    //The brightness a block is drawn with, or OFF
+    static int brightness(String block) {
+        return shades.getOrDefault(block, OFF);
     }
 
-    static void setBrightness(int value) {
-        brightness = value;
+    static void setShades(Map<String, Integer> value) {
+        shades = value;
     }
 }
