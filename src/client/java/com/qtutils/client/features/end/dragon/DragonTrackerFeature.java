@@ -73,16 +73,16 @@ public final class DragonTrackerFeature extends Feature {
      */
     public DragonTrackerFeature(BossEvents bosses, LootScan<DragonDrops.Drop> drops) {
         super("Dragon Tracker",
-                "Tracks your dragon kills and drops.",
+                "Counts even while this is off. See everything with /qt dragonstats.",
                 Category.END, false);
         observeTabList(tab -> inTheEnd = AREA_THE_END.equals(tab.area()));
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",
-                "Show the element only while you are in The End.", false));
+                "", false));
         registerSetting(new HeadingSetting("Stats"));
         this.showKills = registerSetting(new BooleanSetting("Dragon Kills", "", false));
         registerSetting(new HeadingSetting("Loot"));
         this.showDropRate = registerSetting(new BooleanSetting("Show Droprate",
-                "Show the share of your kills each pet came from.", false));
+                "", false));
         this.showEpic = registerSetting(new BooleanSetting(DragonDrops.EPIC_PET.display(), "", false));
         this.showLegendary = registerSetting(new BooleanSetting(DragonDrops.LEGENDARY_PET.display(), "", false));
         registerHudWidget(new TrackerCard());

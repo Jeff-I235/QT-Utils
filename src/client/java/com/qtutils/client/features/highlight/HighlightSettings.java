@@ -23,12 +23,11 @@ public final class HighlightSettings {
     /**
      * Creates the settings.
      *
-     * @param subject      what is highlighted, in words that fit "how ... is highlighted"
      * @param followColor  the color it follows until the player picks one
      * @param defaultMode  the mode at first
      */
-    public HighlightSettings(String subject, IntSupplier followColor, HighlightMode defaultMode) {
-        this("", subject, followColor, defaultMode);
+    public HighlightSettings(IntSupplier followColor, HighlightMode defaultMode) {
+        this("", followColor, defaultMode);
     }
 
     /**
@@ -36,24 +35,23 @@ public final class HighlightSettings {
      * things and so needs two sets whose names differ.
      *
      * @param prefix       the word, such as "Crystal", or empty for none
-     * @param subject      what is highlighted, in words that fit "how ... is highlighted"
      * @param followColor  the color it follows until the player picks one
      * @param defaultMode  the mode at first
      */
-    public HighlightSettings(String prefix, String subject, IntSupplier followColor, HighlightMode defaultMode) {
+    public HighlightSettings(String prefix, IntSupplier followColor, HighlightMode defaultMode) {
         String lead = prefix.isEmpty() ? "" : prefix + " ";
         List<ChoiceSetting.Option> options = new ArrayList<>();
         for (HighlightMode each : HighlightMode.values()) {
             options.add(new ChoiceSetting.Option(each.id(), each.label()));
         }
         this.mode = new ChoiceSetting(lead + "Highlight",
-                "How " + subject + " is highlighted.",
+                "",
                 options, defaultMode.id());
         this.color = new ColorSetting(lead + "Highlight Color",
-                "The color of the hitbox and the glow.",
+                "",
                 followColor);
         this.throughWalls = new BooleanSetting(lead + "Hitbox Through Walls",
-                "Show the hitbox through blocks.", false);
+                "", false);
     }
 
     /**

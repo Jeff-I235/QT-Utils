@@ -149,6 +149,15 @@ public abstract class Feature {
     }
 
     /**
+     * Returns the name of the switch at the top of this feature's page.
+     *
+     * @return the name
+     */
+    public String getSwitchName() {
+        return "Enabled";
+    }
+
+    /**
      * Returns the parts of this feature, each with its own page, in order.
      *
      * @return the parts; empty for a feature with a single page
@@ -234,14 +243,15 @@ public abstract class Feature {
 
     /**
      * Starts a new part of this feature: settings registered after this go on the part's own
-     * page. Settings registered before the first part go on the first part's page.
+     * page. Settings registered before the first part are shared: they are at the end of every
+     * part's page.
      *
-     * @param title       the page title, also the switch's saved name
-     * @param description the line under the title
+     * @param title       the page title, also the switch's saved name unless it is given a key
+     * @param description the line under the title, may be empty
      * @return the part
      */
     protected Part startPart(String title, String description) {
-        BooleanSetting on = new BooleanSetting(title, "Turns " + title + " on or off.", false);
+        BooleanSetting on = new BooleanSetting(title, "", false);
         settings.add(on);
         Part part = new Part(title, description, on, new ArrayList<>());
         parts.add(part);

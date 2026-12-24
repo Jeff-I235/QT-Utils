@@ -18,6 +18,7 @@ import com.qtutils.client.features.end.boss.BossHealth;
 import com.qtutils.client.features.end.boss.FightClock;
 import com.qtutils.client.features.end.boss.LeaderboardLinks;
 import com.qtutils.client.features.end.boss.LabelRules;
+import com.qtutils.client.features.end.boss.RareStreak;
 import com.qtutils.client.features.end.golem.GolemTracker.Alert;
 import com.qtutils.client.features.highlight.HighlightMode;
 import com.qtutils.client.features.highlight.HighlightSettings;
@@ -104,8 +105,14 @@ public class GolemFeature extends Feature implements WarpRule {
     private static final int BANNER_SCALE = 4;
     private static final int BANNER_COLOR = 0xFFFFFFFF;
 
-    private final Part helperGuis;
-    private final Part utilities;
+    //The config key of the page Alerts & Chat, Visuals & Sound and Warps used to be
+    private static final String FORMER_PART = "utilities";
+
+    private final Part hud;
+    private final Part alerts;
+    private final Part visuals;
+    private final Part warps;
+    private final RareStreak rareStreak = new RareStreak();
     private final BooleanSetting alert;
     private final BooleanSetting alertSound;
     private final BooleanSetting alertBanner;
@@ -173,66 +180,53 @@ public class GolemFeature extends Feature implements WarpRule {
      */
     public GolemFeature(BossEvents bosses, LootScan<GolemLootParser.Drop> loot) {
         super("Golem Tools",
-                "Golem stage, location, spawn timer, highlight, waypoint and fight results.",
+                "",
                 Category.END, false);
-        this.helperGuis = startPart("Helper GUIs",
-                "The on-screen elements: stage, location, timers and health bar.");
-        this.showStage = registerSetting(new BooleanSetting("Show Stage",
-                "Show the Golem Stage element.", false));
-        this.showLocation = registerSetting(new BooleanSetting("Show Location",
-                "Show the Golem Loc element.", false));
-        this.showSpawn = registerSetting(new BooleanSetting("Show Spawn Timer",
-                "Show the Golem Spawn element.", false));
-        this.showS4Timer = registerSetting(new BooleanSetting("Show S4 Timer",
-                "Show how long the golem has been at stage 4.", false));
-        this.showHealthBar = registerSetting(new BooleanSetting("Show Health Bar",
-                "Show a bar with the golem's health. You need to be close enough to see its name tag.", false));
+        this.hud = startPart("HUD", "");
+        hud.on().key("helper_guis");
+        this.showStage = registerSetting(new BooleanSetting("Stage", "", false).key("show_stage"));
+        this.showLocation = registerSetting(new BooleanSetting("Location", "", false).key("show_location"));
+        this.showSpawn = registerSetting(new BooleanSetting("Spawn Timer", "", false).key("show_spawn_timer"));
+        this.showS4Timer = registerSetting(new BooleanSetting("Stage 4 Timer", "", false).key("show_s4_timer"));
+        this.showHealthBar = registerSetting(new BooleanSetting("Health Bar",
+                "Only works close to the golem.", false).key("show_health_bar"));
 
-        this.utilities = startPart("Utilities",
-                "Alerts, a highlight, a waypoint, chat results and warp protection.");
+        this.alerts = startPart("Alerts & Chat", "");
+        alerts.on().key("alerts_chat").formerKey(FORMER_PART);
         registerSetting(new HeadingSetting("Alerts"));
-        this.alert = registerSetting(new BooleanSetting("S4 / S5 Alert",
-                "Alert when the golem reaches stage 4 or 5.",
-                false));
-        this.alertSound = registerSetting(new BooleanSetting("Alert Sound",
-                "Play a sound with the alert.", false));
-        this.alertBanner = registerSetting(new BooleanSetting("Alert Banner",
-                "Show a banner with the alert.", false));
+        this.alert = registerSetting(new BooleanSetting("Stage 4 / 5 Alert",
+                "Uses the sound, the banner or both.", false).key("s4_s5_alert"));
+        this.alertSound = registerSetting(new BooleanSetting("Alert Sound", "", false));
+        this.alertBanner = registerSetting(new BooleanSetting("Alert Banner", "", false));
         this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
-                "Show a notice and play a sound when a rare item drops.", false));
-        registerSetting(new HeadingSetting("Sound"));
-        this.muteExplosions = registerSetting(new BooleanSetting("Mute Explosions",
-                "Mute explosion sounds from stage 5 until the golem is dead.", false));
-        registerSetting(new HeadingSetting("Performance"));
-        this.hideDamage = registerSetting(new BooleanSetting("Hide Damage Numbers",
-                "Hide damage numbers from stage 5 until the golem is dead.", false));
-        this.hideArrows = registerSetting(new BooleanSetting("Hide Other Players' Arrows",
-                "Hide other players' arrows from stage 5 until the golem is dead.", false));
-        registerSetting(new HeadingSetting("Chat"));
-        this.lootWeight = registerSetting(new BooleanSetting("Loot Weight",
-                "Print your loot weight when the golem dies.",
-                false));
-        this.fightStats = registerSetting(new BooleanSetting("Fight Time & DPS",
-                "Print the fight time and your DPS when the golem dies.",
-                false));
-        this.s4Message = registerSetting(new BooleanSetting("S4 Time in Chat",
-                "Print how long stage 4 took when stage 5 is reached.", false));
-        registerSetting(new HeadingSetting("Highlight & Waypoint"));
-        this.highlight = new HighlightSettings("the spawned golem", GuiTheme.current()::accent, HighlightMode.OFF)
+                "Tier Boost Core, Protection VII and Pearlescent Dye.", false));
+        registerSetting(new HeadingSetting("Chat Messages"));
+        this.s4Message = registerSetting(new BooleanSetting("Stage 4 Time", "", false).key("s4_time_in_chat"));
+        this.lootWeight = registerSetting(new BooleanSetting("Loot Weight", "", false));
+        this.fightStats = registerSetting(new BooleanSetting("Fight Time & DPS", "", false));
+
+        this.visuals = startPart("Visuals & Sound", "");
+        visuals.on().key("visuals").formerKey(FORMER_PART);
+        registerSetting(new HeadingSetting("Highlight"));
+        this.highlight = new HighlightSettings(GuiTheme.current()::accent, HighlightMode.OFF)
                 .legacyColor(0xFFFF5555);
         for (Setting<?> setting : highlight.all()) registerSetting(setting);
-        Highlights.add(IronGolem.class, () -> isPartOn(utilities) && highlight.style().active(), this::highlightFor);
-        this.waypoint = registerSetting(new BooleanSetting("Waypoint",
-                "Show a beacon beam over the golem.",
-                false));
-        this.waypointColor = registerSetting(new ColorSetting("Waypoint Color",
-                "The color of the beacon beam.",
+        Highlights.add(IronGolem.class, () -> isPartOn(visuals) && highlight.style().active(), this::highlightFor);
+        registerSetting(new HeadingSetting("Waypoint"));
+        this.waypoint = registerSetting(new BooleanSetting("Waypoint", "", false));
+        this.waypointColor = registerSetting(new ColorSetting("Waypoint Color", "",
                 GuiTheme.current()::accent).legacyDefault(0xFFFFAA00));
-        registerSetting(new HeadingSetting("Warps"));
-        this.confirmWarp = registerSetting(new BooleanSetting("Confirm Warp at S4",
-                "At stage 4, a warp out of the lobby must be sent twice.", false));
-        this.cancelQueuedWarp = registerSetting(new BooleanSetting("Cancel Queued Warp at S4/S5",
-                "Cancel a queued warp when the golem reaches stage 4 or 5.", false));
+        registerSetting(new HeadingSetting("During the Fight"));
+        this.muteExplosions = registerSetting(new BooleanSetting("Mute Explosions", "", false));
+        this.hideDamage = registerSetting(new BooleanSetting("Hide Damage Numbers", "", false));
+        this.hideArrows = registerSetting(new BooleanSetting("Hide Other Players' Arrows", "", false));
+
+        this.warps = startPart("Warps", "");
+        warps.on().key("warps").formerKey(FORMER_PART);
+        this.confirmWarp = registerSetting(new BooleanSetting("Confirm Warp at Stage 4",
+                "Send a warp twice to leave the lobby.", false).key("confirm_warp_at_s4"));
+        this.cancelQueuedWarp = registerSetting(new BooleanSetting("Cancel Queued Warp at Stage 4 / 5",
+                "", false).key("cancel_queued_warp_at_s4_s5"));
         observeTabList(tab -> tabList = tab);
         observeEntities(entities -> nearby = entities);
         observeChat((text, now, hidden) -> onChat(text));
@@ -241,10 +235,10 @@ public class GolemFeature extends Feature implements WarpRule {
         bosses.onDeath(Boss.GOLEM, this::onGolemDied);
         loot.onDrop(this::showRareDrop);
         EntityVisibility.shared().hideEntities(AbstractArrow.class,
-                () -> isEnabled() && isPartOn(utilities) && hideArrows.getValue() && inFightWindow(),
+                () -> isEnabled() && isPartOn(visuals) && hideArrows.getValue() && inFightWindow(),
                 GameData.shared().arrows()::isOtherPlayers);
         EntityVisibility.shared().hideNameTags(ArmorStand.class,
-                () -> isEnabled() && isPartOn(utilities) && hideDamage.getValue() && inFightWindow(),
+                () -> isEnabled() && isPartOn(visuals) && hideDamage.getValue() && inFightWindow(),
                 GolemFeature::isDamageNumber);
         WorldGizmos.register(this::drawWaypoint);
         registerHudWidget(new StageCard());
@@ -252,7 +246,7 @@ public class GolemFeature extends Feature implements WarpRule {
         registerHudWidget(new SpawnCard());
         registerHudWidget(new S4Card());
         registerHudWidget(new HealthBarWidget("golem_health", "Golem Health", 0.37, 0.14,
-                () -> isPartOn(helperGuis) && showHealthBar.getValue(),
+                () -> isPartOn(hud) && showHealthBar.getValue(),
                 this::healthDisplay, () -> 0,
                 new HealthBarWidget.Display("End Stone Protector", 0.62, "3.1M / 5M (62%)")));
         WarpRules.register(this);
@@ -267,7 +261,7 @@ public class GolemFeature extends Feature implements WarpRule {
      */
     @Override
     public boolean holdsBack(String command) {
-        if (!isEnabled() || !isPartOn(utilities) || !confirmWarp.getValue()) return false;
+        if (!isEnabled() || !isPartOn(warps) || !confirmWarp.getValue()) return false;
         if (WarpIslands.staysOnIsland(command, END_AREA)) return false;
         if (!warpGuard.holdBack(command, stageIndex(), System.currentTimeMillis())) return false;
         String bare = command.trim().startsWith("/") ? command.trim().substring(1) : command.trim();
@@ -284,7 +278,7 @@ public class GolemFeature extends Feature implements WarpRule {
      */
     @Override
     public boolean blocksSound(Identifier soundId) {
-        return isPartOn(utilities) && muteExplosions.getValue() && soundId.equals(EXPLOSION_SOUND) && inFightWindow();
+        return isPartOn(visuals) && muteExplosions.getValue() && soundId.equals(EXPLOSION_SOUND) && inFightWindow();
     }
 
     private static boolean isDamageNumber(ArmorStand stand) {
@@ -307,7 +301,7 @@ public class GolemFeature extends Feature implements WarpRule {
     public QueuedWatch watchQueued() {
         int stageWhenQueued = stageIndex();
         return () -> {
-            if (!isEnabled() || !isPartOn(utilities) || !cancelQueuedWarp.getValue()) return null;
+            if (!isEnabled() || !isPartOn(warps) || !cancelQueuedWarp.getValue()) return null;
             int stage = stageIndex();
             return GolemWarpGuard.cancelsQueued(stageWhenQueued, stage) ? "the golem reached stage " + stage : null;
         };
@@ -404,6 +398,7 @@ public class GolemFeature extends Feature implements WarpRule {
 
     //Stops the fight clock at the kill and keeps the result for the next tick
     private void onGolemDied(BossEvents.Death death) {
+        if (death.result().damaged()) rareStreak.onKill();
         if (!isEnabled()) return;
         pendingReport = death;
         lastGolemPos = null;
@@ -614,15 +609,17 @@ public class GolemFeature extends Feature implements WarpRule {
         boolean fromStart = s4Clock.fromSpawn();
         s4Clock.reset();
         bosses.golemSpawnWaited(waited);
-        if (timed && isPartOn(utilities) && s4Message.getValue()) pendingS4Line = GolemReport.s4Line(waited, fromStart);
+        if (timed && isPartOn(alerts) && s4Message.getValue()) pendingS4Line = GolemReport.s4Line(waited, fromStart);
     }
 
     //Shows the rare drop notice for a Tier Boost Core, a Protection VII book or a dye
     private void showRareDrop(GolemLootParser.Drop drop) {
-        if (!isEnabled() || !isPartOn(utilities) || !rareDropAlert.getValue() || !drop.item().isRare()) return;
+        if (!drop.item().isRare()) return;
+        boolean streak = rareStreak.onRareDrop();
+        if (!isEnabled() || !isPartOn(alerts) || !rareDropAlert.getValue()) return;
         GolemLootItem item = drop.item();
         RareDropAlert.show(item.display(), item.rarity().rgb(), item.rarity() == GolemLootItem.Rarity.CHROMA,
-                iconFor(item));
+                iconFor(item), streak);
     }
 
     //The item the totem animation shows for a rare drop
@@ -648,7 +645,7 @@ public class GolemFeature extends Feature implements WarpRule {
         if (report == null) return;
         pendingReport = null;
         BossEvents.Fight fight = report.fight();
-        if (!report.result().damaged() || !isPartOn(utilities)) return;
+        if (!report.result().damaged() || !isPartOn(alerts)) return;
         if (lootWeight.getValue()) QtChat.send(GolemReport.weightLine(report.result()));
         if (fightStats.getValue() && fight.timed()) {
             QtChat.send(GolemReport.fightLine(report.result(), fight.elapsedMillis(), fight.fromSpawn()));
@@ -663,7 +660,7 @@ public class GolemFeature extends Feature implements WarpRule {
      * @param partialTick the fraction of a tick since the last one
      */
     private void drawWaypoint(Minecraft client, ClientLevel level, float partialTick) {
-        if (!isPartOn(utilities) || !waypoint.getValue() || client.player == null || level != lastLevel) return;
+        if (!isPartOn(visuals) || !waypoint.getValue() || client.player == null || level != lastLevel) return;
         Vec3 base = golemCentre(partialTick);
         if (base == null) return;
         double distance = client.player.getPosition(partialTick).distanceTo(base);
@@ -707,7 +704,7 @@ public class GolemFeature extends Feature implements WarpRule {
      */
     @Override
     public void onRenderHud(GuiGraphicsExtractor graphics, float partialTick) {
-        if (bannerTicks <= 0 || banner == Alert.NONE || HudRenderer.isEditing() || !isPartOn(utilities)) return;
+        if (bannerTicks <= 0 || banner == Alert.NONE || HudRenderer.isEditing() || !isPartOn(alerts)) return;
         Font font = Minecraft.getInstance().font;
         MutableComponent text = banner == Alert.STAGE_5
                 ? Component.literal("S5 SPAWNED").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)
@@ -720,7 +717,7 @@ public class GolemFeature extends Feature implements WarpRule {
     }
 
     private void announce(Minecraft client, Alert reached) {
-        if (!isPartOn(utilities) || !alert.getValue()) return;
+        if (!isPartOn(alerts) || !alert.getValue()) return;
         if (alertSound.getValue()) {
             //Stage 4 is the iron golem's death sound, stage 5 an anvil landing
             SoundEvent sound = reached == Alert.STAGE_5 ? SoundEvents.ANVIL_LAND : SoundEvents.IRON_GOLEM_DEATH;
@@ -837,7 +834,7 @@ public class GolemFeature extends Feature implements WarpRule {
 
         @Override
         boolean enabledBySetting() {
-            return isPartOn(helperGuis) && showStage.getValue();
+            return isPartOn(hud) && showStage.getValue();
         }
     }
 
@@ -866,7 +863,7 @@ public class GolemFeature extends Feature implements WarpRule {
 
         @Override
         boolean enabledBySetting() {
-            return isPartOn(helperGuis) && showLocation.getValue();
+            return isPartOn(hud) && showLocation.getValue();
         }
     }
 
@@ -894,7 +891,7 @@ public class GolemFeature extends Feature implements WarpRule {
 
         @Override
         boolean enabledBySetting() {
-            return isPartOn(helperGuis) && showS4Timer.getValue();
+            return isPartOn(hud) && showS4Timer.getValue();
         }
     }
 
@@ -923,7 +920,7 @@ public class GolemFeature extends Feature implements WarpRule {
 
         @Override
         boolean enabledBySetting() {
-            return isPartOn(helperGuis) && showSpawn.getValue();
+            return isPartOn(hud) && showSpawn.getValue();
         }
     }
 }

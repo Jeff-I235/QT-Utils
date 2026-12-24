@@ -1,6 +1,7 @@
 package com.qtutils.client.features.end.dragon;
 
 import com.qtutils.client.features.end.boss.BossLeaderboardReader;
+import com.qtutils.client.features.end.boss.RareStreak;
 
 /**
  * Checks the dragon logic with lines copied from real fights: eyes, spawns, the leaderboard,
@@ -16,6 +17,7 @@ public final class DragonTest {
     }
 
     public static void main(String[] args) {
+        rareStreak();
         tracker();
         leaderboard();
         quality();
@@ -299,6 +301,17 @@ public final class DragonTest {
         java.util.Set<Integer> seen = new java.util.HashSet<>();
         for (DragonType type : DragonType.values()) seen.add(type.rgb());
         check(seen.size() == DragonType.values().length, "every dragon has its own color");
+    }
+
+    private static void rareStreak() {
+        RareStreak streak = new RareStreak();
+        streak.onKill();
+        check(!streak.onRareDrop() && !streak.onRareDrop(), "two rare drops of one kill are no streak");
+        streak.onKill();
+        check(streak.onRareDrop() && streak.onRareDrop(), "the next kill's are");
+        streak.onKill();
+        streak.onKill();
+        check(!streak.onRareDrop(), "a kill without one ends it");
     }
 
     private static void check(boolean condition, String what) {

@@ -16,11 +16,14 @@ import net.minecraft.world.item.ItemStack;
  * The big notice for a rare drop: the item's name in bold in its rarity's color, between two
  * runs of scrambled characters in the same color, for a few seconds, with the challenge-complete
  * sound, a line in the player's own chat and, if there is an icon, the totem of undying animation
- * with that item in its place. The golem and the dragons share it.
+ * with that item in its place. A second rare drop soon after another, or on two kills in a row, adds
+ * the Ender Dragon's death sound. The golem and the dragons share it.
  */
 public final class RareDropAlert {
 
     private static final long SHOW_MILLIS = 3_500L;
+    //Rare drops this close together get the dragon's death sound
+    private static final long COMBO_MILLIS = 10_000L;
     //The largest the text gets; long names shrink to stay within MAX_WIDTH of the screen
     private static final float SCALE = 4.0f;
     private static final float MAX_WIDTH = 0.92f;
@@ -34,19 +37,10 @@ public final class RareDropAlert {
     private static boolean chroma;
     private static long shownAt = Long.MIN_VALUE;
     private static boolean slowTotem;
+    //When the last notice was, far enough back at first that nothing is close to it
+    private static long lastDropAt = Long.MIN_VALUE / 2;
 
     private RareDropAlert() {
-    }
-
-    /**
-     * Shows the notice, prints the chat line and plays the sound.
-     *
-     * @param itemName the item's name
-     * @param color    its rarity's color as RGB
-     * @param rainbow  whether to draw it as a moving rainbow, as the game does for Protection VII
-     */
-    public static void show(String itemName, int color, boolean rainbow) {
-        show(itemName, color, rainbow, null);
     }
 
     /**
@@ -56,16 +50,20 @@ public final class RareDropAlert {
      * @param color    its rarity's color as RGB
      * @param rainbow  whether to draw it as a moving rainbow, as the game does for Protection VII
      * @param icon     the item the totem animation shows, or {@code null} for no animation
+     * @param streak   whether the kill before this one had a rare drop too
      */
-    public static void show(String itemName, int color, boolean rainbow, ItemStack icon) {
+    public static void show(String itemName, int color, boolean rainbow, ItemStack icon, boolean streak) {
         name = itemName;
         rgb = color & 0xFFFFFF;
         chroma = rainbow;
         shownAt = System.currentTimeMillis();
+        boolean combo = shownAt - lastDropAt <= COMBO_MILLIS;
+        lastDropAt = shownAt;
         Minecraft client = Minecraft.getInstance();
         QtChat.send(QtChat.line(client.getUser().getName() + " has obtained ").append(part(itemName))
                 .append(Component.literal("!").withStyle(QtChat.TEXT_COLOR)));
         client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f));
+        if (combo || streak) client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ENDER_DRAGON_DEATH, 1.0f, 1.0f));
         if (icon != null && client.player != null) {
             //The same two calls the game makes when a totem of undying pops
             slowTotem = true;

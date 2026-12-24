@@ -54,16 +54,16 @@ public final class WarpCooldownFeature extends Feature {
      */
     public WarpCooldownFeature() {
         super("Warp Cooldown",
-                "Hold back a warp Hypixel would refuse right after joining a lobby.",
-                Category.CHAT, false);
+                "Holds back warps Hypixel would refuse right after joining a lobby.",
+                Category.GENERAL, false);
         observeSidebar(this::readSkyBlock);
         observeTabList(this::readArea);
         this.queueWarp = registerSetting(new BooleanSetting("Queue Warp",
-                "Send a held-back warp by itself once the wait is over.", false));
+                "Sends the warp once the wait is over.", false));
         //It sends a command without a key press, which is automation
         queueWarp.markAyor();
         this.showMessage = registerSetting(new BooleanSetting("Show Message",
-                "Tell you when a warp is held back or queued.", false));
+                "", false));
         instance = this;
     }
 

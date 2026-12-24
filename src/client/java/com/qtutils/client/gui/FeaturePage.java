@@ -35,8 +35,8 @@ final class FeaturePage extends Page {
     }
 
     /**
-     * Builds the page of one part of a feature. The first part's page also shows any setting
-     * registered before the first part, and the last part's page the feature's buttons.
+     * Builds the page of one part of a feature. It ends with the settings the parts share, and the
+     * last part's page with the feature's buttons.
      *
      * @param ui      the shared window state
      * @param feature the feature
@@ -47,14 +47,14 @@ final class FeaturePage extends Page {
         this.part = part;
         List<Setting<?>> settings;
         if (part == null) {
-            rows.add(new ToggleRow(ui, "Enabled", "Turns " + feature.getPageTitle() + " on or off.",
+            rows.add(new ToggleRow(ui, feature.getSwitchName(), "",
                     feature::isEnabled, value -> {
                         feature.setEnabled(value);
                         ui.save();
                     }));
             settings = feature.getSettings();
         } else {
-            rows.add(new ToggleRow(ui, "Enabled", "Turns " + part.title() + " on or off.",
+            rows.add(new ToggleRow(ui, feature.getSwitchName(), "",
                     () -> feature.isPartOn(part), value -> {
                         feature.setPartEnabled(part, value);
                         ui.save();
@@ -75,19 +75,17 @@ final class FeaturePage extends Page {
         }
     }
 
-    //A part's settings; the first part also takes those registered before any part
+    //A part's settings, then those registered before any part, which all parts share
     private static List<Setting<?>> settingsOf(Feature feature, Feature.Part part) {
-        if (part != feature.getParts().get(0)) return part.settings();
         Set<Setting<?>> inParts = new HashSet<>();
         for (Feature.Part other : feature.getParts()) {
             inParts.add(other.on());
             inParts.addAll(other.settings());
         }
-        List<Setting<?>> settings = new ArrayList<>();
+        List<Setting<?>> settings = new ArrayList<>(part.settings());
         for (Setting<?> setting : feature.getSettings()) {
             if (!inParts.contains(setting)) settings.add(setting);
         }
-        settings.addAll(part.settings());
         return settings;
     }
 

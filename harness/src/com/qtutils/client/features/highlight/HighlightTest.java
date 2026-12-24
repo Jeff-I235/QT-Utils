@@ -102,7 +102,7 @@ public final class HighlightTest {
     }
 
     private static void bundle() {
-        HighlightSettings bundle = new HighlightSettings("the golem", () -> 0xFFFF5555, HighlightMode.OFF);
+        HighlightSettings bundle = new HighlightSettings(() -> 0xFFFF5555, HighlightMode.OFF);
         List<Setting<?>> all = bundle.all();
         check(all.size() == 3, "three settings");
         check(all.get(0) instanceof ChoiceSetting && all.get(1) instanceof ColorSetting && all.get(2) instanceof BooleanSetting,
@@ -113,8 +113,7 @@ public final class HighlightTest {
         ((BooleanSetting) all.get(2)).setValue(false);
         HighlightStyle style = bundle.style();
         check(style.mode() == HighlightMode.BOTH && style.argb() == 0xFF336699 && !style.throughWalls(), "the style follows the settings");
-        check(all.get(0).getDescription().contains("the golem"), "the description names the subject");
-        HighlightSettings glow = new HighlightSettings("x", () -> 0, HighlightMode.GLOW);
+        HighlightSettings glow = new HighlightSettings(() -> 0, HighlightMode.GLOW);
         check(glow.style().mode() == HighlightMode.GLOW, "the default mode is kept");
     }
 

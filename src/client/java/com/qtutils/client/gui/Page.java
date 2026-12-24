@@ -92,7 +92,7 @@ abstract class Page {
     boolean matches(String query) {
         if (pageMatches(query)) return true;
         for (Row row : rows()) {
-            if (row.matches(query)) return true;
+            if (rowMatches(row, query)) return true;
         }
         return false;
     }
@@ -108,9 +108,15 @@ abstract class Page {
         if (pageMatches(query)) return rows();
         List<Row> shown = new ArrayList<>();
         for (Row row : rows()) {
-            if (row.matches(query)) shown.add(row);
+            if (rowMatches(row, query)) shown.add(row);
         }
         return shown;
+    }
+
+    //A row counts together with where it is, so "golem arrows" finds the arrows on the golem's page
+    private boolean rowMatches(Row row, String query) {
+        String subgroup = subgroup();
+        return SearchMatcher.matches(query, row.name(), row.description(), title(), group(), subgroup == null ? "" : subgroup);
     }
 
     private boolean pageMatches(String query) {

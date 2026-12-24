@@ -52,7 +52,7 @@ public class DadJokeFeature extends Feature {
         super(
                 "Dad Joke Responder",
                 "Highlights 'I'm <word>' in chat with a clickable reply.",
-                Category.CHAT,
+                Category.GENERAL,
                 false
         );
         //The reply link sends two messages for one click

@@ -4,7 +4,7 @@ Everything QTUtils does, with its settings and commands. Setup is in the [README
 
 Open the settings with `/qt`. Every on-screen element can be moved, resized and recolored with
 `/qt gui`. Each feature has its own switch, and most have switches for their parts. **Everything is
-off the first time you start the mod**, except [QTUtils Players](#render--world), so turn on only what you want.
+off the first time you start the mod**, except [QTUtils Players](#qtutils-players), so turn on only what you want.
 
 ## Use at your own risk
 
@@ -51,11 +51,10 @@ menu and chat.
 
 ### Golem Tools
 
-Follows the End Stone Protector in the Dragon's Nest. The settings have two pages under End, then
-Golem: **Helper GUIs** (the on-screen elements) and **Utilities** (alerts, highlight, waypoint, sound,
-chat lines and warp protection). Each page has its own switch.
+Follows the End Stone Protector in the Dragon's Nest. Its pages are under The End, then Golem, and each
+has its own switch.
 
-**On-screen elements**
+**HUD**
 
 - **Golem Stage:** the golem's current stage, read from the tab list.
 - **Golem Loc:** which of the six spots the golem is on once its body is in the ground (Left, Middle
@@ -69,15 +68,19 @@ chat lines and warp protection). Each page has its own switch.
 - **Golem S4 Timer:** counts up from stage 4 (Since S4: 3m 12s). It starts at Hypixel's tremor
   message, a couple of seconds before the tab list shows stage 4. When stage 5 is reached, the time
   stage 4 took is printed in chat. Joining during stage 4 starts the timer at 0.
-- **Golem health bar** (Show Health Bar): a bar for the spawned golem. Its name uses the element's
+- **Health Bar:** a bar for the spawned golem. Its name uses the element's
   primary color and the bar its secondary color, which you set in the GUI editor. The numbers come
   from the golem's name tag, so you need to be close, and they change in steps of about 0.1M. After
   the golem dies, the bar stays up at zero for 10 seconds.
 
-Reaching stage 4 or 5 plays a sound and shows a banner (**S4 Found**, **S5 SPAWNED**), also when you
-join a lobby where the golem is already there.
+**Alerts & Chat**
 
-**Utilities**
+- **Stage 4 / 5 Alert:** plays a sound, shows a banner (**S4 Found**, **S5 SPAWNED**) or both, also when
+  you join a lobby where the golem is already there.
+- **Rare Drop Alert:** see [Rare drop alerts](#rare-drop-alerts).
+- **Stage 4 Time**, **Loot Weight** and **Fight Time & DPS** are chat messages; see After the kill.
+
+**Visuals & Sound**
 
 - **Highlight:** marks the spawned golem. Hitbox draws a box around it, Glow outlines it through
   walls, and Both does both. **Highlight Color** sets the color. It is off until you pick a mode.
@@ -86,14 +89,18 @@ join a lobby where the golem is already there.
 - **Mute Explosions:** mutes explosion sounds from stage 5 until the golem is dead.
 - **Hide Damage Numbers:** hides damage numbers from stage 5 until the golem is dead.
 - **Hide Other Players' Arrows:** hides their arrows from stage 5 until the golem is dead.
-- **Confirm Warp at S4**: while the golem is at stage 4, a warp out of the lobby is held
+
+**Warps**
+
+- **Confirm Warp at Stage 4:** while the golem is at stage 4, a warp out of the lobby is held
   back once and only goes if you send the same command again within 5 seconds. Warps to other places
   in The End, such as `/warp drag`, go at once.
-- **Cancel Queued Warp at S4/S5**: a warp queued by the Warp Cooldown is dropped if the
+- **Cancel Queued Warp at Stage 4 / 5:** a warp queued by the Warp Cooldown is dropped if the
   golem reaches stage 4 or 5 while it waits. A warp you queue when the golem is already at stage 4 is
   kept.
-- **Click a name for the profile viewer:** on the golem's and the dragons' leaderboards, a click on a
-  player's name runs `/pv <name>`. It is always on.
+
+**Clickable names.** On the golem's and the dragons' leaderboards, a click on a
+player's name runs `/pv <name>`. It is always on.
 
 **After the kill.** QTUtils reads the leaderboard and prints your **Golem Loot Weight**: your damage
 placement, plus the Zealots you contributed (up to 100), plus 50 × your damage divided by first
@@ -134,35 +141,43 @@ counted even while the tracker is switched off.
 
 ### Dragon Tools
 
-Follows the Ender Dragon fights in the Dragon's Nest, with two pages under End, then Dragon.
+Follows the Ender Dragon fights in the Dragon's Nest. Its pages are under The End, then Dragon.
 
-**Helper GUIs**
+**HUD**
 
 - **Dragon Spawn:** counts down the 10 seconds to the spawn once the eighth Summoning Eye goes in.
-- **Show Health Bar:** a bar with the dragon's health. Its name uses the element's primary color and
+- **Health Bar:** a bar with the dragon's health. Its name uses the element's primary color and
   the bar its secondary color, which you set in the GUI editor. **Match Health Bar to Dragon** colors
   both by dragon type instead. The bar stays up at zero for 10 seconds after the dragon dies.
 - **Hide Vanilla Boss Bar:** hides the game's own boss bar for dragons. Other boss bars are not
   touched.
 
-**Utilities**
+**Alerts & Chat**
 
-- **Highlight:** marks the dragon with a box, a glow or both. **Match Highlight to Dragon** colors it
-  by dragon type. **End Crystal Highlight** does the same for the end crystals on the pillars.
-- **Remove Stuck Boss Bar:** hides the dragon's boss bar when it is left on screen with no dragon
-  alive. A bar the server is still updating is shown again.
-- **Warps:** **Cancel Queued Warp on Dragon Spawn** drops a queued warp when the dragon starts to spawn
-  (the eighth eye) or spawns. **Cancel Queued Warp on Eye Placed** drops it when an eye is placed while
-  it waits, or when 5 or more eyes are in. A warp queued when the dragon was already spawning or up
-  is kept. The eyes and the dragon are read from the tab list as well as chat, so a lobby joined with a
-  dragon already up is known too.
-- **Hide Egg Explosion:** hides the flying blocks when the dragon egg explodes.
-- **Hide Other Players' Arrows:** hides their arrows during the dragon fight.
+- **Rare Drop Alert:** see [Rare drop alerts](#rare-drop-alerts).
 - **Loot Quality:** prints your loot quality when the dragon dies, with the drops it reaches and your
   chance of each. Hover over it to see how it adds up. Eyes are counted from chat, so eyes placed
   before you joined the lobby are not yours.
 - **Fight Time & DPS:** prints the fight time and your DPS, with the top three damagers' on hover.
-- The names on the dragon leaderboard are clickable (`/pv <name>`), like the golem's.
+
+**Visuals**
+
+- **Highlight:** marks the dragon with a box, a glow or both. **Match Highlight to Dragon** colors it
+  by dragon type. **End Crystal Highlight** does the same for the end crystals on the pillars.
+- **Hide Other Players' Arrows:** hides their arrows during the dragon fight.
+- **Hide Egg Explosion:** hides the flying blocks when the dragon egg explodes.
+- **Remove Stuck Boss Bar:** hides the dragon's boss bar when it is left on screen with no dragon
+  alive. A bar the server is still updating is shown again.
+
+**Warps**
+
+- **Cancel Queued Warp on Dragon Spawn** drops a queued warp when the dragon starts to spawn
+  (the eighth eye) or spawns. **Cancel Queued Warp on Eye Placed** drops it when an eye is placed while
+  it waits, or when 5 or more eyes are in. A warp queued when the dragon was already spawning or up
+  is kept. The eyes and the dragon are read from the tab list as well as chat, so a lobby joined with a
+  dragon already up is known too.
+
+The names on the dragon leaderboard are clickable (`/pv <name>`), like the golem's.
 
 ### Dragon Tracker
 
@@ -179,7 +194,10 @@ while the tracker is switched off.
 ### Rare drop alerts
 
 Notifies you on screen and in chat when you get a rare drop from the golem or a dragon. Each has its own
-**Rare Drop Alert** switch under Utilities. Only you see the chat message.
+**Rare Drop Alert** switch under Alerts & Chat. Only you see the chat message.
+
+A dragon death sound is added if you get another rare drop within 10 seconds, or if the same boss gives you one on two
+kills in a row.
 
 ## Warp Cooldown
 
@@ -211,14 +229,25 @@ back in the up-arrow history.
 show only the messages containing that text. Closing chat brings everything back. Move the search box in the GUI
 editor (`/qt gui`).
 
+## QTUtils Players
+
+Shows a bold **QT** behind the names of players who also use QTUtils in the tab list on SkyBlock, your own included.
+New players in your lobby can take up to 30 seconds to show.
+
+- **Show Online Players:** turns the QTs on or off for you.
+- **QT Color:** the color of your own QT, which everyone with QTUtils sees. It follows your theme's primary color until
+  you pick one. Others can take a few minutes to see a change.
+
+For this, your name, how your QT looks and the names in your tab list are sent to the QTUtils server while you play
+SkyBlock, and other QTUtils players see you too. That is always on, even with the QTs switched off. The names are never
+saved to disk; the [README](../README.md#what-the-mod-sends) has the details. In another mod's tab list, such as
+SkyHanni's, the QT gets the closest of Minecraft's 16 text colors, or is not shown.
+
 ## Items
 
-**Item Prices.** Adds prices to an item's tooltip while you are on SkyBlock:
+Prices in an item's tooltip while you are on SkyBlock. The two pages are under Items, then Prices.
 
-- **Label Color** and **Value Color:** the colors of the labels (such as `Lowest BIN:`) and the prices. Labels
-  follow the theme's primary color until you pick one; prices start light gray.
-
-Auction House:
+**Auction House**
 
 - **Lowest BIN:** the cheapest Buy It Now listing. A stack shows the price of the whole stack, then of one.
 - **Usual Price:** the middle price of recent BIN sales, with how many sold and over how long. A `~` means
@@ -232,10 +261,15 @@ Auction House:
   below usual. Closing the sign, with Escape too, sets the price; you still create the auction yourself.
 - **Copy Offset** (-1 to -250,000 coins) is how far below the lowest BIN the price is.
 
-Bazaar:
+**Bazaar**
 
-- **Bazaar Prices:** the insta-buy and insta-sell price of a bazaar item. A stack shows the price of the whole stack, then
+- The insta-buy and insta-sell price of a bazaar item. A stack shows the price of the whole stack, then
   of one. Enchanted books are included.
+
+On both pages:
+
+- **Label Color** and **Value Color:** the colors of the labels (such as `Lowest BIN:`) and the prices. Labels
+  follow the theme's primary color until you pick one; prices start light gray.
 
 Prices ignore stars, reforges and other upgrades, and pets are told apart by type and rarity but not level, so an
 upgraded item or a high-level pet can be worth much more than shown. Items that are on neither the auction house nor
@@ -244,27 +278,9 @@ the bazaar show nothing.
 The prices come from the QTUtils server (`api.qtutils.win`), about once a minute while the feature is on. This
 feature sends nothing about you or your items. A line in the tooltip says so if the prices are over 10 minutes old.
 
-## Render & World
+## Visuals
 
-**QTUtils Players.** Shows a bold **QT** behind the names of players who also use QTUtils in the tab list on SkyBlock,
-your own included. Each player picks the colors of their own QT, and everyone with QTUtils sees them. New players in
-your lobby can take up to 30 seconds to show.
-
-- **Primary Color:** the color of your QT. It follows your theme's primary color until you pick one.
-- **Secondary Color:** your QT fades between this and the primary color. It is the same as the primary color until you
-  pick one, which keeps your QT still.
-- **Chroma:** shows your QT as a moving rainbow instead.
-- **Chroma Speed:** how fast the fade or the rainbow moves, from 10% to 200%. It is separate from the Theme page's Chroma
-  Speed.
-
-Others can take a few minutes to see a change.
-
-For this, your name, your QT colors and the names in your tab list are sent to the QTUtils server while you play SkyBlock, and other
-QTUtils players see you too. That is always on: switching the feature off only hides the QTs. The names are never
-saved to disk; the [README](../README.md#what-the-mod-sends) has the details. In another mod's tab list, such as
-SkyHanni's, the QT gets the closest of Minecraft's 16 text colors and does not move, or is not shown.
-
-**Performance HUD.** Small on-screen readouts, each with its own switch and movable in the GUI editor:
+**Info Display.** Small on-screen readouts, each with its own switch and movable in the GUI editor:
 
 - **FPS:** your frames per second.
 - **Coordinates:** the block you are standing in.
@@ -291,12 +307,12 @@ crosshair, hotbar, chat and health update at that rate. Menus are not affected.
 ## The settings window
 
 `/qt` opens it on the page you had open last, until the game is closed. After a restart it opens on
-About. The pages are grouped by End (Golem, Dragon and the Zealot Tracker), General Chat, Items,
-Render & World and Mod Settings, with a search box at the top. Under Mod Settings, the Theme page sets the
+About. The pages are grouped by The End (Golem, Dragon and Zealot), General, Items, Visuals and
+Mod Settings, with a search box at the top. Under Mod Settings, the Theme page sets the
 primary color, secondary color, background opacity, text size and chroma speed. On-screen elements, the golem
 highlight and the waypoint follow the theme's colors until you give them their own.
 
-- The feature list on the left folds. Click a heading (End) or a subheading (Golem) to hide what is
+- The feature list on the left folds. Click a heading (The End) or a subheading (Golem) to hide what is
   under it, and click again to open it. The **+** and **-** buttons on the first heading open or fold
   everything. Folds are ignored while you search, so a match is never hidden.
 - Color settings are a small swatch. Click it to open a picker (saturation and brightness square, hue

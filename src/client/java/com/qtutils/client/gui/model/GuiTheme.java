@@ -33,10 +33,10 @@ public final class GuiTheme {
     private int accent = DEFAULT_ACCENT;
     private int secondary = DEFAULT_SECONDARY;
     private final IntSetting backgroundOpacity = new IntSetting("Background Opacity",
-            "How solid the sidebar and page backgrounds are.",
+            "",
             100, 0, 100, 5, "%");
     private final IntSetting textSize = new IntSetting("Text Size",
-            "The size of the text and controls in this window.",
+            "In this window.",
             100, 70, 150, 5, "%");
 
     /**
@@ -105,7 +105,7 @@ public final class GuiTheme {
     }
 
     private final IntSetting chromaSpeed = new IntSetting("Chroma Speed",
-            "How fast chroma colors move.",
+            "",
             100, 25, 400, 25, "%");
 
     /**

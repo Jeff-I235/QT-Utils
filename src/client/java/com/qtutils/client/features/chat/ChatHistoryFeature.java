@@ -113,24 +113,24 @@ public class ChatHistoryFeature extends Feature {
      */
     public ChatHistoryFeature() {
         super("Chat History",
-                "Keeps more chat lines, restores them when you rejoin a server, and lets you search them.",
-                Category.CHAT,
+                "Keeps more chat and brings it back when you rejoin a server.",
+                Category.GENERAL,
                 false);
         this.historyLines = registerSetting(new IntSetting(
-                "History Lines", "How many chat lines are kept to scroll back through.",
+                "History Lines", "",
                 5000, 100, 20000, 100, " lines"));
         this.saveHidden = registerSetting(new BooleanSetting(
                 "Save Hidden Messages",
-                "Also save messages other mods removed from your chat.",
+                "Messages other mods removed.",
                 false));
         this.restoreSent = registerSetting(new BooleanSetting(
                 "Restore Sent Messages",
-                "Restore the messages and commands you sent to the up-arrow history.",
+                "For the up arrow.",
                 false));
         registerSetting(new HeadingSetting("Search"));
         BooleanSetting searchOn = registerSetting(new BooleanSetting(
                 "Chat Search",
-                "Press Ctrl+F in chat to show only the messages containing what you type. Move the box with /qt gui.",
+                "Ctrl+F in chat.",
                 false).formerFeature("chat_search"));
         registerHudWidget(new ChatSearch(() -> isEnabled() && searchOn.getValue()).place());
         ChatHistoryHooks.bind(this);

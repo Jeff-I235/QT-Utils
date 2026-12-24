@@ -104,11 +104,11 @@ public final class GolemTrackerFeature extends Feature {
      */
     public GolemTrackerFeature(BossEvents bosses, LootScan<GolemLootParser.Drop> drops) {
         super("Golem Tracker",
-                "Tracks your golem kills, DPS, times and loot.",
+                "Counts even while this is off.",
                 Category.END, false);
         observeTabList(tab -> inTheEnd = AREA_THE_END.equals(tab.area()));
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",
-                "Show the element only while you are in The End.", false));
+                "", false));
         registerSetting(new HeadingSetting("Stats"));
         stat("Golem Kills", () -> number(stats.kills()));
         stat("Average DPS", () -> dps(stats.averageDps()));
@@ -118,9 +118,9 @@ public final class GolemTrackerFeature extends Feature {
         stat("Highest Damage", () -> number(stats.highestDamage()));
         registerSetting(new HeadingSetting("Loot"));
         this.showDropRate = registerSetting(new BooleanSetting("Show Droprate",
-                "Show the share of your kills each rare drop came from.", false));
+                "", false));
         this.countCrystals = registerSetting(new BooleanSetting("Count Dragon Crystals",
-                "Count Crystal Fragments from end crystals in dragon fights.",
+                "Crystal Fragments from end crystals you break.",
                 false));
         for (GolemLootItem item : GolemLootItem.values()) {
             lootShown.put(item, registerSetting(new BooleanSetting(item.display(), "", false)));

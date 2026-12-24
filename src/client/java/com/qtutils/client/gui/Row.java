@@ -1,7 +1,6 @@
 package com.qtutils.client.gui;
 
 import com.qtutils.client.gui.model.Rect;
-import com.qtutils.client.gui.model.SearchMatcher;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
@@ -122,15 +121,5 @@ abstract class Row {
      * @param event the position in content coordinates
      */
     void mouseReleased(MouseButtonEvent event) {
-    }
-
-    /**
-     * Tells whether the row fits what was typed in the search box.
-     *
-     * @param query the search text
-     * @return {@code true} if it matches
-     */
-    boolean matches(String query) {
-        return SearchMatcher.matches(query, name(), description());
     }
 }

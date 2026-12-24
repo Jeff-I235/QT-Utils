@@ -23,12 +23,17 @@ public class HudFpsLimiterFeature extends Feature {
      */
     public HudFpsLimiterFeature() {
         super("HUD FPS Limit",
-                "Redraw the HUD only this many times a second to save processor time.",
-                Category.RENDER, false);
+                "Redraws the HUD less often for better performance.",
+                Category.VISUALS, false);
         this.hudFps = registerSetting(new IntSetting("HUD FPS",
-                "How often the HUD is redrawn. The top value is no limit.",
+                "",
                 DEFAULT_FPS, HudCacheMath.MIN_FPS, HudCacheMath.UNLIMITED_FPS, FPS_STEP, " fps").unlimitedAtMax());
         instance = this;
+    }
+
+    @Override
+    public String getSubgroup() {
+        return "HUD";
     }
 
     /**

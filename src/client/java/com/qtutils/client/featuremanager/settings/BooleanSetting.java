@@ -6,6 +6,7 @@ package com.qtutils.client.featuremanager.settings;
 public class BooleanSetting extends Setting<Boolean> {
 
     private String formerFeature;
+    private String formerKey;
 
     /**
      * Constructs a boolean toggle sub-setting.
@@ -46,6 +47,23 @@ public class BooleanSetting extends Setting<Boolean> {
     public BooleanSetting formerFeature(String configKey) {
         formerFeature = configKey;
         return this;
+    }
+
+    /**
+     * Names another setting of the same feature this one was split from. Until this one is saved
+     * itself, it starts with that one's value.
+     *
+     * @param key the other setting's config key
+     * @return this setting
+     */
+    public BooleanSetting formerKey(String key) {
+        formerKey = key;
+        return this;
+    }
+
+    //The config key of the setting this one was split from, or null
+    public String getFormerKey() {
+        return formerKey;
     }
 
     //The config key of the feature this setting used to be, or null

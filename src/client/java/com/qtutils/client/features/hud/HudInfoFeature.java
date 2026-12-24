@@ -29,15 +29,26 @@ public final class HudInfoFeature extends Feature {
     private ClientLevel lastLevel;
 
     public HudInfoFeature() {
-        super("Performance HUD", "Show your FPS, coordinates, server TPS and server day.", Category.RENDER, false);
-        add("hud_fps", "FPS", "Show your frames per second.", 0.02, List.of("FPS"),
+        super("Performance HUD", "", Category.VISUALS, false);
+        add("hud_fps", "FPS", "", 0.02, List.of("FPS"),
                 () -> List.of(String.valueOf(Minecraft.getInstance().getFps())), List.of("120"));
-        add("hud_coords", "Coordinates", "Show the block you are standing in.", 0.09, List.of("X", "Y", "Z"),
+        add("hud_coords", "Coordinates", "", 0.09, List.of("X", "Y", "Z"),
                 HudInfoFeature::coordinates, List.of("-640", "9", "-270"));
-        add("hud_tps", "Server TPS", "Show how fast the server is ticking; 20 is full speed.", 0.16, List.of("TPS"),
+        add("hud_tps", "Server TPS", "20 is full speed.", 0.16, List.of("TPS"),
                 HudInfoFeature::serverTps, List.of("20.0"));
-        add("hud_day", "Server Day", "Show how many in-game days old the server is.", 0.23, List.of("Day"),
+        add("hud_day", "Server Day", "", 0.23, List.of("Day"),
                 HudInfoFeature::serverDay, List.of("12"));
+    }
+
+    @Override
+    public String getSubgroup() {
+        return "HUD";
+    }
+
+    //The config keeps the feature's own name
+    @Override
+    public String getPageTitle() {
+        return "Info Display";
     }
 
     //Registers one readout: its switch and its element. Each key is shown with the value at the same place

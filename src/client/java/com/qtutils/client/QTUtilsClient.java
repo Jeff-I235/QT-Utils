@@ -7,6 +7,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.qtutils.client.features.hud.HudInfoFeature;
 import com.qtutils.client.features.players.PlayersFeature;
+import com.qtutils.client.features.players.TagStyleFeature;
 import com.qtutils.client.features.price.PriceFeature;
 import com.qtutils.client.features.render.HideArrowsFeature;
 import com.qtutils.client.chat.QtChat;
@@ -73,17 +74,16 @@ public class QTUtilsClient implements ClientModInitializer {
         ChatHistoryFeature chatHistoryFeature = new ChatHistoryFeature();
         FEATURES.register(chatHistoryFeature);
 
-        CustomHandFeature customHandFeature = new CustomHandFeature();
-        FEATURES.register(customHandFeature);
+        HudInfoFeature hudInfoFeature = new HudInfoFeature();
+        FEATURES.register(hudInfoFeature);
 
         HudFpsLimiterFeature hudFpsLimiterFeature = new HudFpsLimiterFeature();
         FEATURES.register(hudFpsLimiterFeature);
 
-        HudInfoFeature hudInfoFeature = new HudInfoFeature();
-        FEATURES.register(hudInfoFeature);
+        CustomHandFeature customHandFeature = new CustomHandFeature();
+        FEATURES.register(customHandFeature);
 
         FEATURES.register(new PriceFeature());
-        FEATURES.register(new PlayersFeature());
 
         FEATURES.register(new HideArrowsFeature());
 
@@ -107,6 +107,10 @@ public class QTUtilsClient implements ClientModInitializer {
 
         WarpCooldownFeature warpCooldownFeature = new WarpCooldownFeature();
         FEATURES.register(warpCooldownFeature);
+
+        PlayersFeature playersFeature = new PlayersFeature();
+        FEATURES.register(playersFeature);
+        FEATURES.register(new TagStyleFeature(playersFeature));
 
         ConfigManager.load(FEATURES);
 

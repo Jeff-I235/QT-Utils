@@ -4,10 +4,10 @@ package com.qtutils.client.featuremanager.core;
  * The groups the settings window lists features under, in this order.
  */
 public enum Category {
-    END("End"),
-    CHAT("General Chat"),
+    END("The End"),
+    GENERAL("General"),
     ITEMS("Items"),
-    RENDER("Render & World");
+    VISUALS("Visuals");
 
     private final String displayName;
 

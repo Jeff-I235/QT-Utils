@@ -54,21 +54,21 @@ public final class RareDropTest {
         if (key.equals(EPIC_PET)) return pet(DragonLoot.Pet.EPIC);
         if (key.equals(LEGENDARY_PET)) return pet(DragonLoot.Pet.LEGENDARY);
         if (key.equals(DragonDrops.POWER_VII.key())) {
-            RareDropAlert.show(DragonDrops.POWER_VII.display(), GolemLootItem.Rarity.CHROMA.rgb(), true, RareDropIcons.enchantedBook());
+            RareDropAlert.show(DragonDrops.POWER_VII.display(), GolemLootItem.Rarity.CHROMA.rgb(), true, RareDropIcons.enchantedBook(), false);
             return true;
         }
         for (GolemLootItem item : GolemLootItem.values()) {
             if (!item.isRare() || !item.name().toLowerCase(Locale.ROOT).equals(key)) continue;
             int rgb = item == GolemLootItem.PEARLESCENT_DYE ? DYE_RGB : item.rarity().rgb();
             ItemStack icon = GolemFeature.iconFor(item);
-            RareDropAlert.show(item.display(), rgb, item.rarity() == GolemLootItem.Rarity.CHROMA, icon);
+            RareDropAlert.show(item.display(), rgb, item.rarity() == GolemLootItem.Rarity.CHROMA, icon, false);
             return true;
         }
         return false;
     }
 
     private static boolean pet(DragonLoot.Pet pet) {
-        RareDropAlert.show(pet.display(), pet.rgb(), false, RareDropIcons.dragonPet());
+        RareDropAlert.show(pet.display(), pet.rgb(), false, RareDropIcons.dragonPet(), false);
         return true;
     }
 }

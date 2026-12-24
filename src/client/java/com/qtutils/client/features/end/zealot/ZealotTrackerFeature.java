@@ -152,33 +152,33 @@ public class ZealotTrackerFeature extends Feature {
     //Initializes the feature and its settings
     public ZealotTrackerFeature() {
         super("Zealot Tracker",
-                "Counts your Zealot kills in the End and shows them on screen.",
+                "Counts Zealot and Bruiser kills.",
                 Category.END, false);
         observeSidebar(shown -> sidebar = shown);
         observeTabList(shown -> tabList = shown);
         observeEntities(entities -> nearby = entities);
         //Pet bonuses are not settings: they are read from the Pets menu and the Kill Combo messages
         this.endOnly = registerSetting(new BooleanSetting(
-                "Only in End Areas",
-                "Show the HUD only in the Dragon's Nest and Zealot Bruiser Hideout.",
-                false));
+                "Only in Zealot Areas",
+                "Dragon's Nest and Zealot Bruiser Hideout.",
+                false).key("only_in_end_areas"));
         registerSetting(new HeadingSetting("Lines"));
         this.showLobbyKills = registerSetting(new BooleanSetting(
-                "Show Lobby Kills", "Add a line with the kills since you joined this lobby.", false));
+                "Lobby Kills", "", false).key("show_lobby_kills"));
         this.showZealotsPerEye = registerSetting(new BooleanSetting(
-                "Show Zealots per Eye", "Add a line with kills per Summoning Eye.",
-                false));
+                "Zealots per Eye", "",
+                false).key("show_zealots_per_eye"));
         this.showEyesPerHour = registerSetting(new BooleanSetting(
-                "Show Eyes per Hour", "Add a line with Summoning Eyes per hour.", false));
+                "Eyes per Hour", "", false).key("show_eyes_per_hour"));
         registerSetting(new HeadingSetting("Counting"));
         this.pityCorrect = registerSetting(new BooleanSetting(
                 "Correct with Pity Widget",
-                "Use the pity widget to correct missed kills.",
+                "Fixes missed kills. Needs the pity widget on the tab list.",
                 false));
         registerHudWidget(new ZealotHud());
         this.eventPercent = registerSetting(new IntSetting(
                 "Event XP Bonus",
-                "Extra skill XP from events, in percent.",
+                "",
                 30, 0, 200, 1, "%"));
 
         bestiaryScreen.register();
@@ -237,6 +237,26 @@ public class ZealotTrackerFeature extends Feature {
 
             dispatcher.register(ClientCommands.literal(root).then(eventXpCommand));
         }
+    }
+
+    /**
+     * Lists the tracker's page under Zealot, beside the Golem and Dragon pages.
+     *
+     * @return the subgroup
+     */
+    @Override
+    public String getSubgroup() {
+        return "Zealot";
+    }
+
+    /**
+     * Names the page like the golem's and dragon's. The config keeps the feature's own name.
+     *
+     * @return the page title
+     */
+    @Override
+    public String getPageTitle() {
+        return "Stats Tracker";
     }
 
     /**

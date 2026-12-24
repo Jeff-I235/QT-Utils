@@ -48,7 +48,8 @@ public final class PriceFeature extends Feature {
     private final BooleanSetting copyLowest;
     private final BooleanSetting fillSign;
     private final IntSetting copyOffset;
-    private final BooleanSetting bazaarPrices;
+    private final Part auctionHouse;
+    private final Part bazaarPage;
 
     //The item in the auction menu that was just open, or empty
     private ItemStack forSale = ItemStack.EMPTY;
@@ -59,25 +60,27 @@ public final class PriceFeature extends Feature {
     private record KeyedItem(CustomData data, String key) {}
 
     public PriceFeature() {
-        super("Item Prices", "Show the lowest BIN and bazaar prices of an item in its tooltip.", Category.ITEMS, false);
-        this.labelColor = registerSetting(new ColorSetting("Label Color",
-                "The color of the labels, such as Lowest BIN.", GuiTheme.current()::accent));
-        this.valueColor = registerSetting(new ColorSetting("Value Color",
-                "The color of the prices.", () -> LIGHT_GRAY));
-        registerSetting(new HeadingSetting("Auction House"));
+        super("Item Prices", "", Category.ITEMS, false);
+        //Shared by both pages
+        registerSetting(new HeadingSetting("Colors"));
+        this.labelColor = registerSetting(new ColorSetting("Label Color", "", GuiTheme.current()::accent));
+        this.valueColor = registerSetting(new ColorSetting("Value Color", "", () -> LIGHT_GRAY));
+
+        this.auctionHouse = startPart("Auction House", "Show the lowest BIN in item tooltips.");
         this.usualPrice = registerSetting(new BooleanSetting("Usual Price",
-                "Show the middle price of recent BIN sales under the lowest BIN.", true));
+                "The middle price of recent sales.", true));
         this.oddPrices = registerSetting(new BooleanSetting("Odd Price Warning",
-                "Say when the lowest BIN is under half or over double the usual price.", true));
+                "When the lowest BIN is far from the usual price.", true));
+        registerSetting(new HeadingSetting("Creating a BIN"));
         this.copyLowest = registerSetting(new BooleanSetting("Copy Lowest BIN",
-                "Copy the item's lowest BIN when you open the price sign of a BIN auction.", false));
+                "When you open the price sign.", false));
         this.fillSign = registerSetting(new BooleanSetting("Auto Paste Price",
-                "Type the price on the sign for you. You still confirm the sign and the auction.", false));
+                "You still confirm the sign.", false));
         this.copyOffset = registerSetting(new IntSetting("Copy Offset",
-                "How many coins below the lowest BIN your price is.", -1, -250_000, -1, 1, " coins"));
-        registerSetting(new HeadingSetting("Bazaar"));
-        this.bazaarPrices = registerSetting(new BooleanSetting("Bazaar Prices",
-                "Show what a bazaar item costs to buy and gives when sold, right away.", true));
+                "How far to undercut the lowest BIN.", -1, -250_000, -1, 1, " coins"));
+
+        this.bazaarPage = startPart("Bazaar", "Show buy and sell prices on bazaar sellable items.");
+        bazaarPage.on().key("bazaar_prices");
         fillSign.markAyor();
         observeSidebar(this::refresh);
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> addPrice(stack, lines));
@@ -87,10 +90,15 @@ public final class PriceFeature extends Feature {
         });
     }
 
+    @Override
+    public String getSubgroup() {
+        return "Prices";
+    }
+
     //Remembers the item being sold when its menu makes way for the price sign
     private void leaveMenu(AbstractContainerScreen<?> screen) {
         forSale = ItemStack.EMPTY;
-        if (!isEnabled() || !screen.getTitle().getString().equals(AuctionMenu.TITLE)) return;
+        if (!isPartOn(auctionHouse) || !screen.getTitle().getString().equals(AuctionMenu.TITLE)) return;
         List<Slot> slots = screen.getMenu().slots;
         if (slots.size() > AuctionMenu.ITEM_SLOT) forSale = slots.get(AuctionMenu.ITEM_SLOT).getItem().copy();
     }
@@ -99,7 +107,7 @@ public final class PriceFeature extends Feature {
         ItemStack stack = forSale;
         //Used once, because resizing the window opens the same sign again
         forSale = ItemStack.EMPTY;
-        if (stack.isEmpty() || !isEnabled() || !(copyLowest.getValue() || fillSign.getValue())) return;
+        if (stack.isEmpty() || !isPartOn(auctionHouse) || !(copyLowest.getValue() || fillSign.getValue())) return;
         if (!AuctionMenu.isPriceSign(sign.qtutils$getMessages())) return;
         PriceTable<Price> table = auctions.table();
         String key = keyOf(stack.get(DataComponents.CUSTOM_DATA));
@@ -137,8 +145,8 @@ public final class PriceFeature extends Feature {
 
     private void refresh(Sidebar sidebar) {
         long now = QtServer.now();
-        boolean auctionsDue = auctions.isDue(now);
-        boolean bazaarDue = bazaarPrices.getValue() && bazaar.isDue(now);
+        boolean auctionsDue = isPartOn(auctionHouse) && auctions.isDue(now);
+        boolean bazaarDue = isPartOn(bazaarPage) && bazaar.isDue(now);
         if (!(auctionsDue || bazaarDue) || !sidebar.isSkyBlock()) return;
         if (auctionsDue) auctions.fetch();
         if (bazaarDue) bazaar.fetch();
@@ -155,7 +163,7 @@ public final class PriceFeature extends Feature {
 
     //Adds the auction house lines, if the item is there. Returns how many minutes old they are if that is worth a warning
     private long addAuction(String key, int count, List<Component> lines) {
-        PriceTable<Price> table = auctions.table();
+        PriceTable<Price> table = isPartOn(auctionHouse) ? auctions.table() : null;
         Price price = table == null ? null : table.get(key);
         if (price == null) return 0;
         lines.add(priceLine("Lowest BIN", price.low(), count));
@@ -166,7 +174,7 @@ public final class PriceFeature extends Feature {
 
     //The same for the bazaar
     private long addBazaar(String key, int count, List<Component> lines) {
-        PriceTable<BazaarPrice> table = bazaarPrices.getValue() ? bazaar.table() : null;
+        PriceTable<BazaarPrice> table = isPartOn(bazaarPage) ? bazaar.table() : null;
         BazaarPrice price = table == null ? null : table.get(key);
         if (price == null) return 0;
         if (price.buy() > 0) lines.add(priceLine("Bazaar Buy Price", price.buy(), count));

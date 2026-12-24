@@ -160,6 +160,9 @@ public final class ConfigManager {
     private static void loadFeatureSettings(Feature feature, JsonObject settingsObj) {
         for (Setting<?> setting : feature.getSettings()) {
             String settingKey = setting.getKey();
+            if (!settingsObj.has(settingKey) && setting instanceof BooleanSetting flag && flag.getFormerKey() != null) {
+                settingKey = flag.getFormerKey();
+            }
             if (!settingsObj.has(settingKey)) continue;
 
             JsonElement valElement = settingsObj.get(settingKey);

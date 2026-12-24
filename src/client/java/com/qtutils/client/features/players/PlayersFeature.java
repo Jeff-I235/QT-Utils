@@ -8,9 +8,7 @@ import com.qtutils.client.data.Sidebar;
 import com.qtutils.client.data.TabList;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
-import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.ColorSetting;
-import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.gui.model.ChromaMath;
 import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.server.QtServer;
@@ -25,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * Puts a QT tag behind the names of QTUtils players in the tab list, in the colors each of them
@@ -39,17 +38,8 @@ public final class PlayersFeature extends Feature {
 
     private static final String TAG = "QT";
 
-    private final ColorSetting primaryColor = registerSetting(new ColorSetting("Primary Color",
-            "The color of the QT behind your name, for you and other QTUtils players.",
-            GuiTheme.current()::accent).key("name_color"));
-    private final ColorSetting secondaryColor = registerSetting(new ColorSetting("Secondary Color",
-            "Your QT fades between this and the primary color. The same color keeps it still.",
-            () -> primaryColor.getValue()));
-    private final BooleanSetting chroma = registerSetting(new BooleanSetting("Chroma",
-            "Show your QT as a moving rainbow instead.", false));
-    private final IntSetting chromaSpeed = registerSetting(new IntSetting("Chroma Speed",
-            "How fast the colors of your QT move, for you and other QTUtils players.",
-            PlayerLook.NORMAL_SPEED, PlayerLook.MIN_SPEED, PlayerLook.MAX_SPEED, 10, "%"));
+    private final ColorSetting color = registerSetting(new ColorSetting("QT Color",
+            "What everyone sees behind your name.", GuiTheme.current()::accent).key("name_color"));
 
     private final PlayerService service = new PlayerService();
     private final KnownPlayers known = new KnownPlayers();
@@ -60,15 +50,31 @@ public final class PlayersFeature extends Feature {
     private boolean checkedIn;
     //The look the server was last sent, or null
     private PlayerLook sentLook;
+    //Changes the plain one-color look before it is used
+    private UnaryOperator<PlayerLook> style = UnaryOperator.identity();
 
     public PlayersFeature() {
         super("QTUtils Players",
-                "Show a QT behind the names of QTUtils players in the tab list. Turning this off only hides it for you.",
-                Category.RENDER, true);
+                "Shows a QT behind the names of QTUtils players in the tab list. Turning this off only hides it for you.",
+                Category.GENERAL, true);
         //Handed over before the tab list, and read only when a check-in is possible
         observeSidebar(current -> sidebar = current);
         observeTabList(this::readTabList);
         TabNameHooks.bind(this);
+    }
+
+    @Override
+    public String getSwitchName() {
+        return "Show Online Players";
+    }
+
+    //The player's own color, as RGB
+    int color() {
+        return color.getValue() & RGB;
+    }
+
+    void styleWith(UnaryOperator<PlayerLook> style) {
+        this.style = style;
     }
 
     @Override
@@ -106,8 +112,7 @@ public final class PlayersFeature extends Feature {
     }
 
     private PlayerLook ownLook() {
-        return new PlayerLook(primaryColor.getValue() & RGB, secondaryColor.getValue() & RGB,
-                chroma.getValue(), chromaSpeed.getValue());
+        return style.apply(new PlayerLook(color(), color(), false, PlayerLook.NORMAL_SPEED));
     }
 
     private void checkIn(Minecraft client, User user, List<String> asked, long now) {
@@ -129,7 +134,7 @@ public final class PlayersFeature extends Feature {
     private static boolean noticeShown() {
         if (QtChat.dismissedPrompts().contains(NOTICE)) return true;
         boolean shown = QtChat.tipOnce(NOTICE,
-                "QTUtils players can see each other in the tab list. For that, your name, your QT colors and the names "
+                "QTUtils players can see each other in the tab list. For that, your name, how your QT looks and the names "
                         + "in your tab list are sent to the QTUtils server while you play SkyBlock. They are never saved to disk.",
                 "Open /qt", "/qt", "Open the QTUtils settings");
         if (shown) ConfigManager.save(QTUtilsClient.FEATURES);
