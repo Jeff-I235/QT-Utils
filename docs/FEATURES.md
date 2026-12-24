@@ -244,6 +244,15 @@ saved to disk; the [README](../README.md#what-the-mod-sends) has the details. Sk
 list shows the QTs too, unless its option to hide emblems is on. In other mods' tab lists the QT gets the closest of
 Minecraft's 16 text colors, or is not shown.
 
+## Sounds
+
+Both work on SkyBlock only, and start off.
+
+- **Mute Portal Sounds:** the hum near a portal, the whirl while you stand in it and the sound of going through.
+- **Mute Enderman Sounds:** ambient, scream, stare and death. You still hear endermen being hit and teleporting.
+
+If Hypixel uses one of these sounds for something else, that is muted too.
+
 ## Items
 
 Prices in an item's tooltip while you are on SkyBlock. The two pages are under Items, then Prices.

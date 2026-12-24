@@ -107,7 +107,7 @@ public class FeatureManager {
     }
 
     /**
-     * Asks the enabled features whether a sound the server sent should not be played.
+     * Asks the enabled features whether a sound should not be played.
      *
      * @param soundId the sound event identifier
      * @return {@code true} if one of them mutes it

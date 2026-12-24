@@ -35,6 +35,9 @@ public final class PlayersFeature extends Feature {
     //Id of the message that says what is sent, saved with the dismissed prompts
     private static final String NOTICE = "qtutils_players";
     private static final int RGB = 0xFFFFFF;
+    //Changing lobbies drops the connection for a moment too
+    private static final long LEFT_AFTER_MS = 10_000;
+    private static final long CONNECTED = -1;
 
     private final ColorSetting color = registerSetting(new ColorSetting("QT Color",
             "What everyone sees behind your name.", GuiTheme.current()::accent).key("name_color"));
@@ -47,6 +50,8 @@ public final class PlayersFeature extends Feature {
     private Sidebar sidebar;
     //Whether the server was told the player is online, so it can be told when they leave
     private boolean checkedIn;
+    //When the connection was gone first, or CONNECTED
+    private long goneSince = CONNECTED;
     //The look the server was last sent, or null
     private PlayerLook sentLook;
     //Changes the plain one-color look before it is used
@@ -83,11 +88,16 @@ public final class PlayersFeature extends Feature {
 
     @Override
     public void onClientTick(Minecraft client) {
+        long now = QtServer.now();
         if (client.level != lastLevel) {
             lastLevel = client.level;
-            timer.lobbyChanged(QtServer.now());
+            timer.lobbyChanged(now);
         }
-        if (checkedIn && client.getConnection() == null) {
+        if (client.getConnection() != null) {
+            goneSince = CONNECTED;
+        } else if (goneSince == CONNECTED) {
+            goneSince = now;
+        } else if (checkedIn && now - goneSince >= LEFT_AFTER_MS) {
             checkedIn = false;
             service.leave();
         }

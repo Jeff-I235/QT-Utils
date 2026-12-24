@@ -377,8 +377,8 @@ public abstract class Feature {
     public void onSoundEvent(Identifier soundId, double x, double y, double z, float volume, float pitch) {}
 
     /**
-     * Asks whether a sound the server sent should not be played. Features still hear the sound
-     * through {@link #onSoundEvent}; only the game is kept from playing it.
+     * Asks whether a sound should not be played, whether the server sent it or the game plays it on
+     * its own. Features still hear the server's sounds through {@link #onSoundEvent}.
      *
      * @param soundId the sound event identifier
      * @return {@code true} to mute it

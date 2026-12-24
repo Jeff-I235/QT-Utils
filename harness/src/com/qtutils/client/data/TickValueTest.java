@@ -24,6 +24,7 @@ public final class TickValueTest {
         empty.get();
         check(reads == 3, "a missing value is remembered too");
         tps();
+        presence();
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) System.exit(1);
     }
@@ -42,6 +43,22 @@ public final class TickValueTest {
         check(meter.tps(9 * second) < 0, "another server starts again");
         meter.onSync(5_020, 9 * second + second / 2);
         check(meter.tps(9 * second + second / 2) == 20.0, "never more than 20");
+    }
+
+    private static void presence() {
+        SkyBlockPresence presence = new SkyBlockPresence();
+        check(!presence.isOnSkyBlock(), "not on SkyBlock at first");
+        presence.update(true, true, 1_000);
+        check(presence.isOnSkyBlock(), "the sidebar says SkyBlock");
+        presence.update(false, false, 15_999);
+        check(presence.isOnSkyBlock(), "still so while the next lobby loads");
+        presence.update(false, false, 16_000);
+        check(!presence.isOnSkyBlock(), "but not for long");
+        presence.update(true, true, 17_000);
+        presence.update(true, false, 17_050);
+        check(!presence.isOnSkyBlock(), "another game's sidebar counts at once");
+        presence.update(false, false, 17_100);
+        check(!presence.isOnSkyBlock(), "and stays the answer");
     }
 
     private static void check(boolean passed, String what) {

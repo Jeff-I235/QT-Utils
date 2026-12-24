@@ -9,6 +9,7 @@ import com.qtutils.client.features.hud.HudInfoFeature;
 import com.qtutils.client.features.players.PlayersFeature;
 import com.qtutils.client.features.players.TagStyleFeature;
 import com.qtutils.client.features.price.PriceFeature;
+import com.qtutils.client.features.sound.MuteSoundsFeature;
 import com.qtutils.client.features.render.HideArrowsFeature;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
@@ -116,6 +117,9 @@ public class QTUtilsClient implements ClientModInitializer {
         PlayersFeature playersFeature = new PlayersFeature();
         FEATURES.register(playersFeature);
         FEATURES.register(new TagStyleFeature(playersFeature));
+
+        FEATURES.register(MuteSoundsFeature.portals());
+        FEATURES.register(MuteSoundsFeature.endermen());
 
         ConfigManager.load(FEATURES);
 

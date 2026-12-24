@@ -67,6 +67,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
   time on busy HUDs.
 - **Info Display:** FPS, coordinates, server TPS and server day.
 - **Dark Mode:** turns bright blocks dark grey in The End and five other areas. Works with your resource pack.
+- **Mute Portal Sounds and Mute Enderman Sounds:** on SkyBlock only.
 - **Hide Other Players' Arrows:** hides their arrows everywhere, or only during boss fights.
 - **GUI editor and themes:** move, resize and recolor every on-screen element.
 
