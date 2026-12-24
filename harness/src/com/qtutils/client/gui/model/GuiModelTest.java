@@ -510,6 +510,12 @@ public final class GuiModelTest {
         check(ChromaMath.color(0, 0) != ChromaMath.color(ChromaMath.PERIOD_MS / 3, 0), "chroma moves with time");
         check(ChromaMath.color(1000, 0) != ChromaMath.color(1000, 5), "characters get different colors");
         check(ChromaMath.color(1000, 3, 200) == ChromaMath.color(2000, 3, 100), "a rainbow with its own speed");
+        check(ChromaMath.gradient(0x102030, 0xFFFFFF, 0, 0, 100) == 0xFF102030, "a gradient starts with the first color");
+        check(ChromaMath.gradient(0x102030, 0xFFEEDD, 2000, 0, 100) == 0xFFFFEEDD, "and reaches the second halfway");
+        check(ChromaMath.gradient(0x102030, 0xFFEEDD, 4000, 0, 100) == 0xFF102030, "and comes back");
+        check(ChromaMath.gradient(0x102030, 0xFFEEDD, 1000, 0, 200) == 0xFFFFEEDD, "a gradient twice as fast");
+        check(ChromaMath.gradient(0, 0xFFFFFF, 500, 0, 100) != ChromaMath.gradient(0, 0xFFFFFF, 500, 1, 100), "its letters differ");
+        check(ChromaMath.gradient(0x4300FF, 0x4300FF, 1234, 1, 70) == 0xFF4300FF, "one color stays still");
         check(ChromaMath.color(1000, 3) == ChromaMath.color(1000 - (long) (ChromaMath.PERIOD_MS * 3 * ChromaMath.STEP), 0), "later characters are the same wave, behind");
         check((ChromaMath.color(123456789L, 42) >>> 24) == 0xFF, "chroma is opaque");
         check(ChromaMath.color(-500, 2) == ChromaMath.color(ChromaMath.PERIOD_MS - 500, 2), "negative time wraps");

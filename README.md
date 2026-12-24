@@ -61,7 +61,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 - **Chat History:** keeps your last 5,000 chat lines, brings them back when you rejoin a server, and lets you
   search them with Ctrl+F.
 - **Item Prices:** shows the lowest BIN, the usual sale price and the bazaar prices in an item's tooltip.
-- **QTUtils Players:** see who else uses QTUtils in the tab list, and pick the color of your own name.
+- **QTUtils Players:** see who else uses QTUtils in the tab list by the QT behind their name, and pick the colors of your own.
 - **Custom Hand and HUD FPS Limit:** change how your hand looks in first person, and save processor
   time on busy HUDs.
 - **Performance HUD:** FPS, coordinates, server TPS and server day.
@@ -70,7 +70,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 
 ## What the mod sends
 
-While you play SkyBlock, QTUtils sends your name, the color you chose for it and the player names in your tab list to
+While you play SkyBlock, QTUtils sends your name, the colors of your QT tag and the player names in your tab list to
 the QTUtils server (`api.qtutils.win`), so that QTUtils players can see each other. This is always on. The server confirms who you are
 with Mojang, the way a Minecraft server does, and never gets access to your account. It keeps who is online in
 memory only, forgets the other names as soon as it has answered, and writes none of them to disk or logs. Any player

@@ -246,20 +246,23 @@ feature sends nothing about you or your items. A line in the tooltip says so if 
 
 ## Render & World
 
-**QTUtils Players.** Shows the names of players who also use QTUtils in color in the tab list on SkyBlock, your own included.
-Each player picks their own color, and everyone with QTUtils sees it. New players in your lobby can take up to 30
-seconds to show.
+**QTUtils Players.** Shows a bold **QT** behind the names of players who also use QTUtils in the tab list on SkyBlock,
+your own included. Each player picks the colors of their own QT, and everyone with QTUtils sees them. New players in
+your lobby can take up to 30 seconds to show.
 
-- **Name Color:** the color of your name. It follows your theme's primary color until you pick one.
-- **Chroma:** shows your name as a moving rainbow instead.
-- **Chroma Speed:** how fast your rainbow moves, from 10% to 200%. It is separate from the Theme page's Chroma Speed.
+- **Primary Color:** the color of your QT. It follows your theme's primary color until you pick one.
+- **Secondary Color:** your QT fades between this and the primary color. It is the same as the primary color until you
+  pick one, which keeps your QT still.
+- **Chroma:** shows your QT as a moving rainbow instead.
+- **Chroma Speed:** how fast the fade or the rainbow moves, from 10% to 200%. It is separate from the Theme page's Chroma
+  Speed.
 
 Others can take a few minutes to see a change.
 
-For this, your name, its color and the names in your tab list are sent to the QTUtils server while you play SkyBlock, and other
-QTUtils players see you too. That is always on: switching the feature off only hides the colors. The names are never
+For this, your name, your QT colors and the names in your tab list are sent to the QTUtils server while you play SkyBlock, and other
+QTUtils players see you too. That is always on: switching the feature off only hides the QTs. The names are never
 saved to disk; the [README](../README.md#what-the-mod-sends) has the details. In another mod's tab list, such as
-SkyHanni's, names get the closest of Minecraft's 16 text colors without chroma, or no color.
+SkyHanni's, the QT gets the closest of Minecraft's 16 text colors and does not move, or is not shown.
 
 **Performance HUD.** Small on-screen readouts, each with its own switch and movable in the GUI editor:
 

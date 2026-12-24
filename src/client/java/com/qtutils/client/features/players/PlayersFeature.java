@@ -25,12 +25,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.IntUnaryOperator;
 
 /**
- * Shows the names of QTUtils players in the tab list in the color each of them chose. Checking in with the server goes on
- * while this is switched off, so that players with the mod always see each other; the switch only
- * hides the colors.
+ * Puts a QT tag behind the names of QTUtils players in the tab list, in the colors each of them
+ * chose. Checking in with the server goes on while this is switched off, so that players with the
+ * mod always see each other; the switch only hides the tags.
  */
 public final class PlayersFeature extends Feature {
 
@@ -38,12 +37,18 @@ public final class PlayersFeature extends Feature {
     private static final String NOTICE = "qtutils_players";
     private static final int RGB = 0xFFFFFF;
 
-    private final ColorSetting nameColor = registerSetting(new ColorSetting("Name Color",
-            "The color of your name, for you and other QTUtils players.", GuiTheme.current()::accent));
+    private static final String TAG = "QT";
+
+    private final ColorSetting primaryColor = registerSetting(new ColorSetting("Primary Color",
+            "The color of the QT behind your name, for you and other QTUtils players.",
+            GuiTheme.current()::accent).key("name_color"));
+    private final ColorSetting secondaryColor = registerSetting(new ColorSetting("Secondary Color",
+            "Your QT fades between this and the primary color. The same color keeps it still.",
+            () -> primaryColor.getValue()));
     private final BooleanSetting chroma = registerSetting(new BooleanSetting("Chroma",
-            "Show your name as a moving rainbow instead.", false));
+            "Show your QT as a moving rainbow instead.", false));
     private final IntSetting chromaSpeed = registerSetting(new IntSetting("Chroma Speed",
-            "How fast your name's rainbow moves, for you and other QTUtils players.",
+            "How fast the colors of your QT move, for you and other QTUtils players.",
             PlayerLook.NORMAL_SPEED, PlayerLook.MIN_SPEED, PlayerLook.MAX_SPEED, 10, "%"));
 
     private final PlayerService service = new PlayerService();
@@ -58,7 +63,7 @@ public final class PlayersFeature extends Feature {
 
     public PlayersFeature() {
         super("QTUtils Players",
-                "See QTUtils players in the tab list by their name color. Turning this off only hides the colors for you.",
+                "Show a QT behind the names of QTUtils players in the tab list. Turning this off only hides it for you.",
                 Category.RENDER, true);
         //Handed over before the tab list, and read only when a check-in is possible
         observeSidebar(current -> sidebar = current);
@@ -101,7 +106,8 @@ public final class PlayersFeature extends Feature {
     }
 
     private PlayerLook ownLook() {
-        return new PlayerLook(nameColor.getValue() & RGB, chroma.getValue(), chromaSpeed.getValue());
+        return new PlayerLook(primaryColor.getValue() & RGB, secondaryColor.getValue() & RGB,
+                chroma.getValue(), chromaSpeed.getValue());
     }
 
     private void checkIn(Minecraft client, User user, List<String> asked, long now) {
@@ -123,19 +129,19 @@ public final class PlayersFeature extends Feature {
     private static boolean noticeShown() {
         if (QtChat.dismissedPrompts().contains(NOTICE)) return true;
         boolean shown = QtChat.tipOnce(NOTICE,
-                "QTUtils players can see each other in the tab list. For that, your name, its color and the names in "
-                        + "your tab list are sent to the QTUtils server while you play SkyBlock. They are never saved to disk.",
+                "QTUtils players can see each other in the tab list. For that, your name, your QT colors and the names "
+                        + "in your tab list are sent to the QTUtils server while you play SkyBlock. They are never saved to disk.",
                 "Open /qt", "/qt", "Open the QTUtils settings");
         if (shown) ConfigManager.save(QTUtilsClient.FEATURES);
         return shown;
     }
 
     /**
-     * Colors the name in a tab list row if that player uses the mod, the way that player chose. The
-     * player's own name counts.
+     * Puts the tag behind the name in a tab list row if that player uses the mod, the way that
+     * player chose. The player's own name counts.
      *
      * @param row      the row as the game would draw it
-     * @param standard whether to use the closest of Minecraft's 16 colors, and no rainbow
+     * @param standard whether to use the closest of Minecraft's 16 colors, without movement
      * @return the row to draw
      */
     Component decorate(Component row, boolean standard) {
@@ -144,40 +150,48 @@ public final class PlayersFeature extends Feature {
         if (found == null) return row;
         boolean self = found.name().equalsIgnoreCase(Minecraft.getInstance().getUser().getName());
         PlayerLook look = self ? ownLook() : known.lookOf(found.name(), QtServer.now());
-        if (look == null) return row;
-        int color = look.rgbOr(GuiTheme.current().accent() & RGB);
-        if (standard) return recolor(row, found, index -> StandardColor.nearest(color), false);
-        if (!look.chroma()) return recolor(row, found, index -> color, false);
-        long millis = System.currentTimeMillis();
-        return recolor(row, found, index -> ChromaMath.color(millis, index, look.speed()) & RGB, true);
+        return look == null ? row : withTag(row, found.end(), look, standard);
     }
 
-    /**
-     * Rebuilds a row with its name in other colors. The rest keeps its look.
-     *
-     * @param row       the row
-     * @param name      where the name is
-     * @param color     gives the color of a letter from its place in the name
-     * @param perLetter whether the letters differ
-     * @return the new row
-     */
-    private static Component recolor(Component row, PlayerRow.Found name, IntUnaryOperator color, boolean perLetter) {
+    //Rebuilds a row with the tag at a place in its text. The rest keeps its look
+    private static Component withTag(Component row, int place, PlayerLook look, boolean standard) {
         MutableComponent rebuilt = Component.empty();
-        int[] position = {0};
+        //How much of the text is still before the tag, negative once it is in
+        int[] before = {place};
         row.visit((style, text) -> {
-            int from = Math.clamp(name.start() - position[0], 0, text.length());
-            int to = Math.clamp(name.end() - position[0], 0, text.length());
-            int first = position[0] + from - name.start();
-            position[0] += text.length();
-            append(rebuilt, text.substring(0, from), style);
-            int step = perLetter ? 1 : Math.max(1, to - from);
-            for (int at = from; at < to; at += step) {
-                append(rebuilt, text.substring(at, at + step), style.withColor(color.applyAsInt(first + at - from)));
+            if (before[0] < 0 || before[0] > text.length()) {
+                append(rebuilt, text, style);
+                before[0] -= text.length();
+                return Optional.empty();
             }
-            append(rebuilt, text.substring(to), style);
+            append(rebuilt, text.substring(0, before[0]), style);
+            appendTag(rebuilt, look, standard);
+            append(rebuilt, text.substring(before[0]), style);
+            before[0] = -1;
             return Optional.empty();
         }, Style.EMPTY);
         return rebuilt;
+    }
+
+    private static void appendTag(MutableComponent line, PlayerLook look, boolean standard) {
+        append(line, " ", Style.EMPTY);
+        long millis = System.currentTimeMillis();
+        for (int i = 0; i < TAG.length(); i++) {
+            int color = (standard ? standardColor(look, i) : exactColor(look, i, millis)) & RGB;
+            append(line, TAG.substring(i, i + 1), Style.EMPTY.withColor(color).withBold(true));
+        }
+    }
+
+    private static int exactColor(PlayerLook look, int index, long millis) {
+        if (look.isUnknown()) return GuiTheme.current().accent();
+        if (look.chroma()) return ChromaMath.color(millis, index, look.speed());
+        return ChromaMath.gradient(look.rgb(), look.secondary(), millis, index, look.speed());
+    }
+
+    //One letter in each color, since these do not move
+    private static int standardColor(PlayerLook look, int index) {
+        if (look.isUnknown()) return StandardColor.nearest(GuiTheme.current().accent());
+        return StandardColor.nearest(index == 0 ? look.rgb() : look.secondary());
     }
 
     private static void append(MutableComponent line, String text, Style style) {

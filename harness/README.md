@@ -70,7 +70,7 @@ exits non-zero on a failure.
 | `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint, the rough spawn countdown, health reading from name tags and scoreboard lines, inferring the last spot | 320 |
 | `harness/tracker-test.sh` | Golem Tracker stats and spawn waits, loot labels, boss events, once-per-kill loot counting, older labels left out, drop rates, `/qt golemstats set`, Warp Cooldown gate, queue and same-island warps, the golem's stage 4 warp confirmation and queued-warp cancel, the warp rule registry, the menu path to the Combat Wisdom and pity tab widgets, the missing-widget counter | 152 + 18 |
 | `harness/highlight-test.sh` | Highlight modes, settings, theme-following colors | 40 |
-| `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 363 |
+| `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 369 |
 | `harness/hand-test.sh` | Custom Hand math | 39 |
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |
 | `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects | 36 |

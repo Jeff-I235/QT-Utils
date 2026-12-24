@@ -51,7 +51,7 @@ final class PlayerService {
      *
      * @param player the player's name
      * @param joiner confirms the player with Mojang
-     * @param look   how others should see the player's name
+     * @param look   how others should see the player's tag
      * @param names  the names to ask about
      * @param answer gets the ones that are online with the mod and their looks, on another thread; not called on a failure
      */
@@ -142,7 +142,8 @@ final class PlayerService {
         names.forEach(array::add);
         JsonObject body = new JsonObject();
         body.add("names", array);
-        body.addProperty("color", look.hex());
+        body.addProperty("color", PlayerLook.hex(look.rgb()));
+        body.addProperty("secondary", PlayerLook.hex(look.secondary()));
         body.addProperty("chroma", look.chroma());
         body.addProperty("speed", look.speed());
         return authorized(token).POST(json(body)).build();
@@ -170,7 +171,8 @@ final class PlayerService {
 
     private static PlayerLook look(JsonObject look) {
         int speed = look.has("speed") ? look.get("speed").getAsInt() : PlayerLook.NORMAL_SPEED;
-        return PlayerLook.of(look.get("color").getAsString(), look.get("chroma").getAsBoolean(), speed);
+        String secondary = look.has("secondary") ? look.get("secondary").getAsString() : null;
+        return PlayerLook.of(look.get("color").getAsString(), secondary, look.get("chroma").getAsBoolean(), speed);
     }
 
     private static String text(HttpResponse<byte[]> response, String step, String name) {

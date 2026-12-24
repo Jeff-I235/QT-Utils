@@ -49,7 +49,7 @@ public final class PlayersTest {
         List<String> lobby = List.of("Amy", "Ben");
         check("nobody known", known.hasUnknown(lobby, 0) && known.toAsk(lobby, 0).equals(lobby));
         check("empty lobby", !known.hasUnknown(List.of(), 0) && known.toAsk(List.of(), 0).isEmpty());
-        PlayerLook look = new PlayerLook(0x4300FF, true, 100);
+        PlayerLook look = new PlayerLook(0x4300FF, 0xFFFFFF, true, 100);
         known.answered(lobby, Map.of("BEN", look), 0);
         check("online, any case", look.equals(known.lookOf("ben", 1)) && known.lookOf("Amy", 1) == null && known.lookOf("Cat", 1) == null);
         check("not asked twice", !known.hasUnknown(lobby, 1) && known.toAsk(lobby, 109_999).isEmpty());
@@ -67,12 +67,14 @@ public final class PlayersTest {
     }
 
     private static void looks() {
-        check("sent and read back", PlayerLook.of(new PlayerLook(0x0043FF, true, 50).hex(), true, 50).equals(new PlayerLook(0x0043FF, true, 50)));
-        check("black is a color", PlayerLook.of("#000000", false, 100).rgbOr(5) == 0);
-        check("the speed has limits", PlayerLook.of("#000000", true, 9_999).speed() == 200 && PlayerLook.of("#000000", true, -5).speed() == 10);
-        check("no color", PlayerLook.UNKNOWN.rgbOr(5) == 5);
+        PlayerLook look = new PlayerLook(0x0043FF, 0xAB, true, 50);
+        check("sent and read back", PlayerLook.of(PlayerLook.hex(look.rgb()), PlayerLook.hex(look.secondary()), true, 50).equals(look));
+        check("black is a color", !PlayerLook.of("#000000", null, false, 100).isUnknown());
+        check("the speed has limits", PlayerLook.of("#000000", null, true, 9_999).speed() == 200 && PlayerLook.of("#000000", null, true, -5).speed() == 10);
+        check("no color", PlayerLook.UNKNOWN.isUnknown());
         for (String bad : new String[]{null, "", "4300FF", "#4300F", "#4300FFF", "#43 0FF"}) {
-            check("unreadable: " + bad, PlayerLook.of(bad, true, 100) == PlayerLook.UNKNOWN);
+            check("unreadable: " + bad, PlayerLook.of(bad, "#FFFFFF", true, 100) == PlayerLook.UNKNOWN
+                    && PlayerLook.of("#123456", bad, true, 100).secondary() == 0x123456);
         }
     }
 

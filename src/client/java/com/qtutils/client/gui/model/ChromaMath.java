@@ -11,6 +11,8 @@ public final class ChromaMath {
     public static final float STEP = 0.035f;
     //Color strength; below 1 keeps the rainbow readable on a bright background
     public static final float SATURATION = 0.75f;
+    //How far, in rounds, a gradient is behind from one character to the next
+    private static final double GRADIENT_STEP = 0.12;
 
     private ChromaMath() {}
 
@@ -42,6 +44,28 @@ public final class ChromaMath {
      */
     public static int color(long millis, int index, int percent) {
         return at(millis * percent / 100, index);
+    }
+
+    /**
+     * Returns the color of one character of text that fades from one color to another and back.
+     *
+     * @param from    the color it starts with, as RGB
+     * @param to      the other color, as RGB
+     * @param millis  the time in milliseconds
+     * @param index   the character's place in the text, from 0
+     * @param percent the speed, 100 for as fast as the rainbow
+     * @return the color as opaque ARGB
+     */
+    public static int gradient(int from, int to, long millis, int index, int percent) {
+        double turn = Math.floorMod(millis * percent / 100, PERIOD_MS) / (double) PERIOD_MS - index * GRADIENT_STEP;
+        double share = (1 - Math.cos(2 * Math.PI * turn)) / 2;
+        return 0xFF000000 | mix(from, to, share, 16) | mix(from, to, share, 8) | mix(from, to, share, 0);
+    }
+
+    private static int mix(int from, int to, double share, int shift) {
+        int start = from >> shift & 0xFF;
+        int end = to >> shift & 0xFF;
+        return (int) Math.round(start + (end - start) * share) << shift;
     }
 
     private static int at(long scaled, int index) {
