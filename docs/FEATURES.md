@@ -313,10 +313,12 @@ every value at Minecraft's own, and only changes how things look.
 - 1.7 Block Hit shows the old sword blocking pose while you hold right-click with a sword. Nothing
   actually blocks.
 
-**Smooth Autostep.** Smooths the first person camera when the Autostep Talisman walks you up a block, instead of
-jumping up with it. Jumps, stairs, slabs and teleports look as always, and so does third person.
+**Smooth Steps.** Smooths the first person camera when you walk up something without jumping, instead of jolting up
+with it. Jumps, going down and teleports look as always, and so does third person.
 
-- **Smoothing Time** (100 to 400 ms) is how long the camera takes for one block.
+- **Autostep Talisman:** full blocks, which the talisman walks you up.
+- **Slabs & Stairs:** starts off, and works without the talisman.
+- **Smoothing Time** (100 to 400 ms) is how long the camera takes for one step.
 - Only the camera moves: you walk, aim and hit exactly as without it. While you hold attack or use, nothing is
   smoothed, so that you see what you aim at.
 

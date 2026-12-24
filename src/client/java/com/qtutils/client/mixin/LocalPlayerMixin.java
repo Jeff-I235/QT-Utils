@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-//Tells Smooth Autostep how each move of the player went. It only looks and changes nothing
+//Tells Smooth Steps how each move of the player went. It only looks and changes nothing
 @Mixin(LocalPlayer.class)
 public class LocalPlayerMixin {
 

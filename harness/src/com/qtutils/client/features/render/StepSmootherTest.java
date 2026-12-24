@@ -1,7 +1,7 @@
 package com.qtutils.client.features.render;
 
 /**
- * Checks what counts as an autostep and how the camera glides after one.
+ * Checks what counts as a step up and how the camera glides after one.
  */
 public final class StepSmootherTest {
 
@@ -23,15 +23,22 @@ public final class StepSmootherTest {
     }
 
     private static void detection() {
-        check("a full block", StepSmoother.isAutostep(true, true, 1.0));
-        check("a block and a trapdoor", StepSmoother.isAutostep(true, true, 1.1875));
-        check("a slab is normal", !StepSmoother.isAutostep(true, true, 0.5));
-        check("the highest normal step", !StepSmoother.isAutostep(true, true, 0.6000000238418579));
-        check("walking down or level", !StepSmoother.isAutostep(true, true, -1.0) && !StepSmoother.isAutostep(true, true, 0));
-        check("a jump", !StepSmoother.isAutostep(true, false, 0.42));
-        check("a jump with a boost", !StepSmoother.isAutostep(true, false, 1.02));
-        check("a jump against a block", !StepSmoother.isAutostep(true, false, 1.0));
-        check("landing on a block", !StepSmoother.isAutostep(false, true, 1.0));
+        check("a full block", kind(true, true, 1.0) == StepSmoother.Kind.FULL);
+        check("a block and a trapdoor", kind(true, true, 1.1875) == StepSmoother.Kind.FULL);
+        check("a slab or a stair", kind(true, true, 0.5) == StepSmoother.Kind.HALF);
+        check("the highest normal step", kind(true, true, 0.6000000238418579) == StepSmoother.Kind.HALF);
+        check("a carpet", kind(true, true, 0.0625) == StepSmoother.Kind.NONE);
+        check("a trapdoor", kind(true, true, 0.1875) == StepSmoother.Kind.NONE);
+        check("level", kind(true, true, 0) == StepSmoother.Kind.NONE);
+        check("down a slab or a block", kind(true, true, -0.5) == StepSmoother.Kind.NONE && kind(true, true, -1.0) == StepSmoother.Kind.NONE);
+        check("a jump", kind(true, false, 0.42) == StepSmoother.Kind.NONE);
+        check("a jump with a boost", kind(true, false, 1.02) == StepSmoother.Kind.NONE);
+        check("a jump against a block", kind(true, false, 1.0) == StepSmoother.Kind.NONE);
+        check("landing on a slab or a block", kind(false, true, 0.5) == StepSmoother.Kind.NONE && kind(false, true, 1.0) == StepSmoother.Kind.NONE);
+    }
+
+    private static StepSmoother.Kind kind(boolean groundBefore, boolean groundAfter, double rise) {
+        return StepSmoother.kindOf(groundBefore, groundAfter, rise);
     }
 
     private static void oneStep() {
@@ -64,16 +71,18 @@ public final class StepSmootherTest {
     private static void hills() {
         for (int gap = 1; gap <= 6; gap++) {
             for (double duration : new double[]{2, 3, 5, 8}) {
-                StepSmoother smoother = new StepSmoother();
-                boolean inRange = true;
-                for (int tick = 0; tick < 60; tick++) {
-                    if (tick % gap == 0) smoother.add(1.0, tick);
-                    for (float partial = 0; partial < 1; partial += 0.1f) {
-                        double below = smoother.below(tick, partial, duration);
-                        inRange &= below >= 0 && below <= 1.0;
+                for (double rise : new double[]{0.5, 1.0}) {
+                    StepSmoother smoother = new StepSmoother();
+                    boolean inRange = true;
+                    for (int tick = 0; tick < 60; tick++) {
+                        if (tick % gap == 0) smoother.add(rise, tick);
+                        for (float partial = 0; partial < 1; partial += 0.1f) {
+                            double below = smoother.below(tick, partial, duration);
+                            inRange &= below >= 0 && below <= 1.0;
+                        }
                     }
+                    check("a step every " + gap + " ticks over " + duration + ", " + rise + " high", inRange);
                 }
-                check("a step every " + gap + " ticks over " + duration, inRange);
             }
         }
     }

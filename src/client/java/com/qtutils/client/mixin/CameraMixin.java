@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-//Lowers the first person camera for Smooth Autostep, right after the game has placed it
+//Lowers the first person camera for Smooth Steps, right after the game has placed it
 @Mixin(Camera.class)
 public abstract class CameraMixin {
 

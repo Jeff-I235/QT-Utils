@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks what counts as an autostep and how the camera glides after one (no game code).
+# Checks what counts as a step up and how the camera glides after one (no game code).
 # Needs JDK 21 or newer. Run from the project folder: harness/step-test.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"

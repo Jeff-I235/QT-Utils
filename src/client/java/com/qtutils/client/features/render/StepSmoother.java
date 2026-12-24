@@ -4,33 +4,46 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
- * Works out how far below its real place to draw the camera after the player was stepped up a
- * block, so that it glides up instead. Times are in ticks, whole ones plus the part of a tick
+ * Works out how far below its real place to draw the camera after the player stepped up a
+ * block or a slab, so that it glides up instead. Times are in ticks, whole ones plus the part of a tick
  * already drawn.
  */
 public final class StepSmoother {
 
-    //Slabs and stairs are stepped up without any help and stay as they are
+    //Everyone steps up this high; more takes a raised step height, such as the Autostep Talisman's
     private static final double HIGHEST_NORMAL_STEP = 0.6;
+    //Slabs and stairs are 0.5. Lower things, such as carpets and thin snow, are hardly felt
+    private static final double LOWEST_HALF_STEP = 0.4;
     private static final double ROUNDING = 1.0E-4;
     //Keeps the camera well above the ground when steps follow each other faster than they are smoothed
     private static final double MOST_BELOW = 1.0;
+
+    //What a move was
+    public enum Kind {
+        //Not a step, or too small to matter
+        NONE,
+        //Up a slab or a stair
+        HALF,
+        //Up a block, which only a raised step height allows
+        FULL
+    }
 
     private record Step(double rise, int tick) {}
 
     private final Deque<Step> steps = new ArrayDeque<>();
 
     /**
-     * Tells whether a move was a step up a block. A jump never is, because it ends its first tick
-     * in the air.
+     * Tells whether a move was a step up. A jump never is, because it ends its first tick in the
+     * air, and neither is going down.
      *
      * @param groundBefore whether the player stood on the ground before the move
      * @param groundAfter  whether they do after it
      * @param rise         how far up they went
-     * @return {@code true} for a step only a raised step height allows
+     * @return the kind of step
      */
-    public static boolean isAutostep(boolean groundBefore, boolean groundAfter, double rise) {
-        return groundBefore && groundAfter && rise > HIGHEST_NORMAL_STEP + ROUNDING;
+    public static Kind kindOf(boolean groundBefore, boolean groundAfter, double rise) {
+        if (!groundBefore || !groundAfter || rise < LOWEST_HALF_STEP) return Kind.NONE;
+        return rise > HIGHEST_NORMAL_STEP + ROUNDING ? Kind.FULL : Kind.HALF;
     }
 
     //Starts smoothing a step made in this tick

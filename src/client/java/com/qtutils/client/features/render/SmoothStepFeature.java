@@ -2,13 +2,15 @@ package com.qtutils.client.features.render;
 
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
+import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * Lets the first person camera glide up when the Autostep Talisman steps the player up a block.
+ * Lets the first person camera glide up when the player steps up a block with the Autostep Talisman,
+ * or up slabs and stairs. Going down and jumping stay as they are.
  * Only the camera is drawn lower for a moment: the player, what they aim at and what is sent to
  * the server stay as they are.
  */
@@ -18,16 +20,25 @@ public final class SmoothStepFeature extends Feature {
 
     private static SmoothStepFeature instance;
 
+    private final BooleanSetting autostep = registerSetting(new BooleanSetting("Autostep Talisman",
+            "Smooth the steps up full blocks that the talisman makes.", true));
+    private final BooleanSetting slabs = registerSetting(new BooleanSetting("Slabs & Stairs",
+            "Smooth walking up slabs and stairs, with or without the talisman.", false));
     private final IntSetting time = registerSetting(new IntSetting("Smoothing Time",
-            "How long the camera takes to glide up one block.", 150, 100, 400, 10, " ms"));
+            "How long the camera takes to glide up one step.", 150, 100, 400, 10, " ms"));
     private final StepSmoother smoother = new StepSmoother();
     //Whose steps are being smoothed, a new object after every world change
     private LocalPlayer stepping;
 
     public SmoothStepFeature() {
-        super("Smooth Autostep", "Smooths the first person camera when the Autostep Talisman walks you up a block.",
+        super("Smooth Steps", "Smooths the first person camera when you walk up blocks without jumping.",
                 Category.VISUALS, false);
         instance = this;
+    }
+
+    @Override
+    public String getLegacyConfigKey() {
+        return "smooth_autostep";
     }
 
     /**
@@ -40,7 +51,7 @@ public final class SmoothStepFeature extends Feature {
     public static void moved(LocalPlayer player, boolean groundBefore, double rise) {
         SmoothStepFeature feature = instance;
         if (feature == null || !feature.isEnabled()) return;
-        if (!StepSmoother.isAutostep(groundBefore, player.onGround(), rise)) return;
+        if (!feature.smooths(StepSmoother.kindOf(groundBefore, player.onGround(), rise))) return;
         if (feature.stepping != player) feature.smoother.clear();
         feature.stepping = player;
         feature.smoother.add(rise, player.tickCount);
@@ -55,6 +66,14 @@ public final class SmoothStepFeature extends Feature {
     public static double cameraBelow(float partialTick) {
         SmoothStepFeature feature = instance;
         return feature == null || !feature.smoother.isActive() ? 0 : feature.below(partialTick);
+    }
+
+    private boolean smooths(StepSmoother.Kind kind) {
+        return switch (kind) {
+            case FULL -> autostep.getValue();
+            case HALF -> slabs.getValue();
+            case NONE -> false;
+        };
     }
 
     private double below(float partialTick) {
