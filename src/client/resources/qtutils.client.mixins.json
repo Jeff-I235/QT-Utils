@@ -19,7 +19,9 @@
 		"LivingEntityMixin",
 		"MinecraftMixin",
 		"PlayerTabOverlayMixin",
-		"ScreenEffectRendererMixin"
+		"ScreenEffectRendererMixin",
+		"SpriteContentsAccessor",
+		"SpriteSourcesAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

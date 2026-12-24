@@ -30,6 +30,7 @@ import com.qtutils.client.features.end.golem.GolemTrackerFeature;
 import com.qtutils.client.features.end.zealot.ZealotTrackerFeature;
 import com.qtutils.client.features.render.CustomHandFeature;
 import com.qtutils.client.features.render.HudFpsLimiterFeature;
+import com.qtutils.client.features.render.dark.DarkModeFeature;
 import com.qtutils.client.features.util.RareDropTest;
 import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.features.warp.WarpCooldownFeature;
@@ -84,6 +85,8 @@ public class QTUtilsClient implements ClientModInitializer {
         FEATURES.register(customHandFeature);
 
         FEATURES.register(new PriceFeature());
+
+        FEATURES.register(new DarkModeFeature());
 
         FEATURES.register(new HideArrowsFeature());
 
