@@ -20,6 +20,7 @@ public final class PriceTest {
         sign();
         bazaar();
         age();
+        lastSeen();
         System.out.println((passed + failed) + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -77,12 +78,31 @@ public final class PriceTest {
     }
 
     private static void age() {
-        PriceTable<Price> table = new PriceTable<>(Map.of("A", new Price(1, 0, 0, 0, 0)), -5_000);
+        PriceTable<Price> table = new PriceTable<>(Map.of("A", new Price(1, 0, 0, 0, 0)), Map.of(), -5_000);
         check("finds a price", table.get("A").low() == 1);
         check("unknown item", table.get("B") == null);
         check("new prices", table.minutesOld(0) == 0);
         check("just under ten minutes", table.minutesOld(594_999) == 0);
         check("ten minutes", table.minutesOld(595_000) == 10);
+    }
+
+    private static void lastSeen() {
+        check("small prices stay whole", LastSeen.shortCoins(999).equals("999"));
+        check("thousands", LastSeen.shortCoins(1_000).equals("1.00k"));
+        check("cut off, not rounded", LastSeen.shortCoins(999_999).equals("999.99k"));
+        check("millions", LastSeen.shortCoins(1_239_999).equals("1.23m"));
+        check("a zero after the point is kept", LastSeen.shortCoins(4_050_000).equals("4.05m"));
+        check("billions", LastSeen.shortCoins(127_999_750_000L).equals("127.99b"));
+        check("just now", LastSeen.age(59_999).equals("0d 0h 0m"));
+        check("under an hour", LastSeen.age(3_599_999).equals("0d 0h 59m"));
+        check("days, hours and minutes", LastSeen.age(((2 * 24 + 23) * 60 + 5) * 60_000L).equals("2d 23h 5m"));
+        check("clock ahead", LastSeen.age(-5_000).equals("0d 0h 0m"));
+        LastSeen last = new LastSeen(1_000, -60_000, new Price(0, 0, 0, 0, 0));
+        check("one", last.text(1, 60_000).equals("Last seen 1.00k, 0d 0h 2m ago"));
+        check("whole stack", last.text(64, 60_000).equals("Last seen 64.00k, 0d 0h 2m ago"));
+        PriceTable<Price> table = new PriceTable<>(Map.of(), Map.of("A", last), 0);
+        check("not for sale", table.get("A") == null && table.lastSeen("A") == last);
+        check("never seen", table.lastSeen("B") == null);
     }
 
     private static Price.Verdict verdict(long low, long second, long median, int sales) {

@@ -260,6 +260,8 @@ Prices in an item's tooltip while you are on SkyBlock. The two pages are under I
 **Auction House**
 
 - **Lowest BIN:** the cheapest Buy It Now listing. A stack shows the price of the whole stack, then of one.
+  If nobody is selling the item it says `None (Last seen 4.50m, 0d 3h 12m ago)`: the last lowest BIN, for the whole
+  stack, and how long ago it was there. It is cut off after two decimals and shown for up to 30 days.
 - **Usual Price:** the middle price of recent BIN sales, with how many sold and over how long. A `~` means
   fewer than 10 sold, so it is only a hint.
 - **Odd Price Warning:** says when the lowest BIN is under half or over double the usual price. If only one
@@ -282,8 +284,8 @@ On both pages:
   follow the theme's primary color until you pick one; prices start light gray.
 
 Prices ignore stars, reforges and other upgrades, and pets are told apart by type and rarity but not level, so an
-upgraded item or a high-level pet can be worth much more than shown. Items that are on neither the auction house nor
-the bazaar show nothing.
+upgraded item or a high-level pet can be worth much more than shown. Items that are not on the bazaar and
+were not on the auction house in the last 30 days show nothing.
 
 The prices come from the QTUtils server (`api.qtutils.win`), about once a minute while the feature is on. This
 feature sends nothing about you or your items. A line in the tooltip says so if the prices are over 10 minutes old.

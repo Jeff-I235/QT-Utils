@@ -54,12 +54,16 @@ final class PriceList<T> {
 
     //The auction house
     static PriceList<Price> auctions() {
-        return new PriceList<>("/v1/lowestbin", item -> new Price((long) number(item, "low"), (long) number(item, "second"),
-                (long) number(item, "median"), (int) number(item, "sales"), (int) number(item, "hours")));
+        return new PriceList<>("/v1/lowestbin", PriceList::price);
     }
 
     static PriceList<BazaarPrice> bazaar() {
         return new PriceList<>("/v1/bazaar", item -> new BazaarPrice(number(item, "buy"), number(item, "sell")));
+    }
+
+    private static Price price(JsonObject item) {
+        return new Price((long) number(item, "low"), (long) number(item, "second"),
+                (long) number(item, "median"), (int) number(item, "sales"), (int) number(item, "hours"));
     }
 
     //The latest prices, or null before the first download
@@ -115,8 +119,21 @@ final class PriceList<T> {
             prices.put(entry.getKey(), reader.apply(entry.getValue().getAsJsonObject()));
         }
         if (prices.isEmpty()) throw new IllegalStateException("the price list is empty");
-        long age = Math.max(0, serverTime - root.get("updated").getAsLong());
-        return new PriceTable<>(prices, QtServer.now() - age);
+        //Added to one of the server's times, gives the same time on our own clock
+        long offset = QtServer.now() - serverTime;
+        long updated = Math.min(serverTime, root.get("updated").getAsLong());
+        return new PriceTable<>(prices, lastSeen(root.getAsJsonObject("gone"), offset), updated + offset);
+    }
+
+    //The bazaar list has none
+    private static Map<String, LastSeen> lastSeen(JsonObject items, long offset) {
+        Map<String, LastSeen> gone = new HashMap<>();
+        if (items == null) return gone;
+        for (Map.Entry<String, JsonElement> entry : items.entrySet()) {
+            JsonObject item = entry.getValue().getAsJsonObject();
+            gone.put(entry.getKey(), new LastSeen((long) number(item, "last"), (long) number(item, "seen") + offset, price(item)));
+        }
+        return gone;
     }
 
     //0 for a value the server left out

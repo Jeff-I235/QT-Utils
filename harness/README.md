@@ -76,7 +76,7 @@ exits non-zero on a failure.
 | `harness/dark-mode-test.sh` | Dark Mode colors, brightness, areas and when the world is drawn again | 57 |
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |
 | `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects | 36 |
-| `harness/price-test.sh` | Item price keys, odd price warnings, the listing price, the auction price sign, bazaar prices as text, price age | 37 |
+| `harness/price-test.sh` | Item price keys, odd price warnings, the listing price, the auction price sign, bazaar prices as text, last seen prices, price age | 51 |
 | `harness/players-test.sh` | Player names in the tab list, what is remembered about players, when to check in, waiting after failures | 61 |
 | `harness/arrow-test.sh` | Matching the extra arrows of a shot to their shooter, telling players from mobs built as players | 15 |
 | `harness/rules-test.sh` | The rules behind hiding and highlighting | 10 |

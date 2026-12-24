@@ -164,12 +164,22 @@ public final class PriceFeature extends Feature {
     //Adds the auction house lines, if the item is there. Returns how many minutes old they are if that is worth a warning
     private long addAuction(String key, int count, List<Component> lines) {
         PriceTable<Price> table = isPartOn(auctionHouse) ? auctions.table() : null;
-        Price price = table == null ? null : table.get(key);
-        if (price == null) return 0;
+        if (table == null) return 0;
+        Price price = table.get(key);
+        if (price == null) return addLastSeen(table, table.lastSeen(key), count, lines);
         lines.add(priceLine("Lowest BIN", price.low(), count));
         if (usualPrice.getValue() && price.median() > 0) lines.add(usualLine(price, count));
         if (oddPrices.getValue()) addWarning(price, count, lines);
         return table.minutesOld(QtServer.now());
+    }
+
+    //The same for an item nobody is selling. A price from back then is no reason for a warning
+    private long addLastSeen(PriceTable<Price> table, LastSeen last, int count, List<Component> lines) {
+        if (last == null) return 0;
+        long now = QtServer.now();
+        lines.add(line("Lowest BIN", "None", " (" + last.text(count, now) + ")"));
+        if (usualPrice.getValue() && last.usual().median() > 0) lines.add(usualLine(last.usual(), count));
+        return table.minutesOld(now);
     }
 
     //The same for the bazaar
