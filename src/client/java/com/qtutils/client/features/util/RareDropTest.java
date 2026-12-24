@@ -1,5 +1,6 @@
 package com.qtutils.client.features.util;
 
+import com.qtutils.client.features.end.dragon.DragonDrops;
 import com.qtutils.client.features.end.dragon.DragonLoot;
 import com.qtutils.client.features.end.golem.GolemFeature;
 import com.qtutils.client.features.end.golem.GolemLootItem;
@@ -35,6 +36,7 @@ public final class RareDropTest {
         for (GolemLootItem item : GolemLootItem.values()) {
             if (item.isRare()) ids.add(item.name().toLowerCase(Locale.ROOT));
         }
+        ids.add(DragonDrops.POWER_VII.key());
         ids.add(EPIC_PET);
         ids.add(LEGENDARY_PET);
         return ids;
@@ -51,6 +53,10 @@ public final class RareDropTest {
         String key = id.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
         if (key.equals(EPIC_PET)) return pet(DragonLoot.Pet.EPIC);
         if (key.equals(LEGENDARY_PET)) return pet(DragonLoot.Pet.LEGENDARY);
+        if (key.equals(DragonDrops.POWER_VII.key())) {
+            RareDropAlert.show(DragonDrops.POWER_VII.display(), GolemLootItem.Rarity.CHROMA.rgb(), true, RareDropIcons.enchantedBook());
+            return true;
+        }
         for (GolemLootItem item : GolemLootItem.values()) {
             if (!item.isRare() || !item.name().toLowerCase(Locale.ROOT).equals(key)) continue;
             int rgb = item == GolemLootItem.PEARLESCENT_DYE ? DYE_RGB : item.rarity().rgb();

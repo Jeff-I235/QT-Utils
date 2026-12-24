@@ -11,6 +11,7 @@ import net.minecraft.world.scores.Scoreboard;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The scoreboard on the right of the screen as plain text, shared by everything that reads it.
@@ -32,6 +33,11 @@ public final class Sidebar {
     public String title() {
         Objective sidebar = objective.get();
         return sidebar == null ? "" : plain(sidebar.getDisplayName());
+    }
+
+    //Whether the title says this is SkyBlock; false while no sidebar is showing
+    public boolean isSkyBlock() {
+        return title().toUpperCase(Locale.ROOT).contains("SKYBLOCK");
     }
 
     //The sidebar's rows

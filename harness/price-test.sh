@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Checks the item price keys, odd price rules and price age (no game code).
+# Needs JDK 21 or newer. Run from the project folder: harness/price-test.sh
+set -euo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+out="$here/harness/out/price"
+rm -rf "$out"
+mkdir -p "$out"
+price="$here/src/client/java/com/qtutils/client/features/price"
+javac -d "$out" "$price"/PriceKey.java "$price"/Price.java "$price"/PriceTable.java "$price"/AuctionMenu.java "$price"/BazaarPrice.java \
+  "$here"/harness/src/com/qtutils/client/features/price/PriceTest.java
+java -cp "$out" com.qtutils.client.features.price.PriceTest

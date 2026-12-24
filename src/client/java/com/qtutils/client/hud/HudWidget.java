@@ -117,6 +117,16 @@ public abstract class HudWidget {
     }
 
     /**
+     * Tells whether the GUI editor only moves this widget, for a place marker whose size and colors
+     * are the game's own.
+     *
+     * @return {@code true} to leave out its scale and look
+     */
+    public boolean onlyMoves() {
+        return false;
+    }
+
+    /**
      * Returns the part of the widget the resize handles sit on, as measured last, at 100% and
      * relative to the widget's top-left corner. Empty for a widget that cannot be resized.
      *

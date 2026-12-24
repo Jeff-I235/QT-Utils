@@ -218,7 +218,7 @@ public class HudEditScreen extends Screen {
     private Entry swatchAt(double x, double y) {
         for (int index = entries.size() - 1; index >= 0; index--) {
             Entry entry = entries.get(index);
-            if (swatchOf(entry).contains(x, y)) return entry;
+            if (!entry.widget.onlyMoves() && swatchOf(entry).contains(x, y)) return entry;
         }
         return null;
     }
@@ -281,7 +281,7 @@ public class HudEditScreen extends Screen {
             drawHandles(graphics, entry, mouseX, mouseY, !popupHovered);
         }
         for (Entry entry : entries) {
-            drawSwatch(graphics, entry, mouseX, mouseY, !popupHovered);
+            if (!entry.widget.onlyMoves()) drawSwatch(graphics, entry, mouseX, mouseY, !popupHovered);
         }
 
         if (showTips) drawHint(graphics);
@@ -301,7 +301,9 @@ public class HudEditScreen extends Screen {
 
     private void drawLabel(GuiGraphicsExtractor graphics, Entry entry) {
         StringBuilder label = new StringBuilder(entry.widget.title());
-        label.append("  ").append(HudLayout.current().get(entry.widget.id()).scale()).append('%');
+        if (!entry.widget.onlyMoves()) {
+            label.append("  ").append(HudLayout.current().get(entry.widget.id()).scale()).append('%');
+        }
         Rect part = entry.widget.resizeBox();
         if (entry.widget.resizableWidth()) label.append("  W ").append(part.w());
         if (entry.widget.resizableHeight()) label.append("  H ").append(part.h());
@@ -506,6 +508,7 @@ public class HudEditScreen extends Screen {
         refresh();
         Entry hit = dragging != null ? dragging : entryAt(mouseX, mouseY);
         if (resizing != null || hit == null || scrollY == 0) return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        if (hit.widget.onlyMoves()) return true;
         HudLayout.Placement place = HudLayout.current().get(hit.widget.id());
         int newScale = HudLayout.stepScale(place.scale(), scrollY > 0 ? 1 : -1);
         HudLayout.current().set(hit.widget.id(),

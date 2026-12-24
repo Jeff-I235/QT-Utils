@@ -141,7 +141,7 @@ public final class WarpCooldownFeature extends Feature {
     //Keeps whether the player is on SkyBlock; no sidebar yet means the lobby is still loading, so the last answer stands
     private void readSkyBlock(Sidebar sidebar) {
         if (!inWorld() || !sidebar.present()) return;
-        inSkyBlock = sidebar.title().toUpperCase(Locale.ROOT).contains("SKYBLOCK");
+        inSkyBlock = sidebar.isSkyBlock();
     }
 
     //Keeps the island the tab list names, once it comes from this lobby

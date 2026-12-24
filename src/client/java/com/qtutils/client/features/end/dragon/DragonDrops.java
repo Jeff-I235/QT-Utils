@@ -40,6 +40,7 @@ public final class DragonDrops {
 
     public static final Item EPIC_PET = new Item("epic_ender_dragon_pet", DragonLoot.Pet.EPIC.display(), Group.PET, null);
     public static final Item LEGENDARY_PET = new Item("legendary_ender_dragon_pet", DragonLoot.Pet.LEGENDARY.display(), Group.PET, null);
+    public static final Item POWER_VII = new Item("power_vii", "Power VII Book", Group.RARE, null);
     public static final Item PEARLESCENT_DYE = new Item("pearlescent_dye", "Pearlescent Dye", Group.RARE, null);
 
     private static final String[] ARMOR_PIECES = {"Fragment", "Helmet", "Chestplate", "Leggings", "Boots"};
@@ -56,7 +57,7 @@ public final class DragonDrops {
         items.add(new Item("dragon_horn", "Dragon Horn", Group.RARE, null));
         items.add(new Item("dragon_scale", "Dragon Scale", Group.RARE, null));
         items.add(new Item("travel_scroll", "Travel Scroll to Dragon's Nest", Group.RARE, null));
-        items.add(new Item("power_vii", "Power VII Book", Group.RARE, null));
+        items.add(POWER_VII);
         items.add(PEARLESCENT_DYE);
         for (DragonType type : DragonType.values()) {
             for (String piece : ARMOR_PIECES) {
@@ -73,8 +74,8 @@ public final class DragonDrops {
         }
         //The other names a label may use
         BY_NAME.put("travel scroll to the dragon's nest", BY_KEY.get("travel_scroll"));
-        BY_NAME.put("enchanted book", BY_KEY.get("power_vii"));
-        BY_NAME.put("power vii", BY_KEY.get("power_vii"));
+        BY_NAME.put("enchanted book", POWER_VII);
+        BY_NAME.put("power vii", POWER_VII);
     }
 
     private static final Pattern FORMATTING = Pattern.compile("\u00A7.");

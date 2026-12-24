@@ -4,7 +4,7 @@ Everything QTUtils does, with its settings and commands. Setup is in the [README
 
 Open the settings with `/qt`. Every on-screen element can be moved, resized and recolored with
 `/qt gui`. Each feature has its own switch, and most have switches for their parts. **Everything is
-off the first time you start the mod**, so turn on only what you want.
+off the first time you start the mod**, except [QTUtils Players](#render--world), so turn on only what you want.
 
 ## Use at your own risk
 
@@ -178,8 +178,8 @@ while the tracker is switched off.
 
 ### Rare drop alerts
 
-Notifies you when you get a rare drop from the golem or a dragon. Each has its own **Rare Drop Alert**
-switch under Utilities.
+Notifies you on screen and in chat when you get a rare drop from the golem or a dragon. Each has its own
+**Rare Drop Alert** switch under Utilities. Only you see the chat message.
 
 ## Warp Cooldown
 
@@ -207,7 +207,52 @@ back in the up-arrow history.
   saved.
 - `/qt clearchat` deletes it all.
 
+**Chat Search** is a switch on the same page and needs Chat History on. Press Ctrl+F while chat is open, then type to
+show only the messages containing that text. Closing chat brings everything back. Move the search box in the GUI
+editor (`/qt gui`).
+
+## Items
+
+**Item Prices.** Adds prices to an item's tooltip while you are on SkyBlock:
+
+- **Label Color** and **Value Color:** the colors of the labels (such as `Lowest BIN:`) and the prices. Labels
+  follow the theme's primary color until you pick one; prices start light gray.
+
+Auction House:
+
+- **Lowest BIN:** the cheapest Buy It Now listing. A stack also shows the price of the whole stack.
+- **Usual Price:** the middle price of recent BIN sales, with how many sold and over how long. A `~` means
+  fewer than 10 sold, so it is only a hint.
+- **Odd Price Warning:** says when the lowest BIN is under half or over double the usual price. If only one
+  listing is that cheap, it also shows the next cheapest.
+- **Copy Lowest BIN:** when you click the price in the Create BIN Auction menu, copies the item's lowest BIN, ready
+  to paste on the sign. A stack uses the price of the whole stack. Chat shows the price, and warns if it is far
+  below usual.
+- **Auto Paste Price** **[AYOR]** types that price on the sign for you. It leaves the sign empty if the price is far
+  below usual. Closing the sign, with Escape too, sets the price; you still create the auction yourself.
+- **Copy Offset** (-1 to -250,000 coins) is how far below the lowest BIN the price is.
+
+Bazaar:
+
+- **Bazaar Prices:** the insta-buy and insta-sell price of a bazaar item, for one and for the whole stack. Enchanted
+  books are included.
+
+Prices ignore stars, reforges and other upgrades, and pets are told apart by type and rarity but not level, so an
+upgraded item or a high-level pet can be worth much more than shown. Items that are on neither the auction house nor
+the bazaar show nothing.
+
+The prices come from the QTUtils server (`api.qtutils.win`), about once a minute while the feature is on. This
+feature sends nothing about you or your items. A line in the tooltip says so if the prices are over 10 minutes old.
+
 ## Render & World
+
+**QTUtils Players.** Colors the names of players who also use QTUtils in the tab list on SkyBlock, your own included.
+Pick the color with **Name Color**. New players in your lobby can take up to 30 seconds to show.
+
+For this, your name and the names in your tab list are sent to the QTUtils server while you play SkyBlock, and other
+QTUtils players see you too. That is always on: switching the feature off only hides the colors. The names are never
+saved to disk; the [README](../README.md#what-the-mod-sends) has the details. Mods that draw their own tab list may not
+show the color.
 
 **Performance HUD.** Small on-screen readouts, each with its own switch and movable in the GUI editor:
 
@@ -236,8 +281,8 @@ crosshair, hotbar, chat and health update at that rate. Menus are not affected.
 ## The settings window
 
 `/qt` opens it on the page you had open last, until the game is closed. After a restart it opens on
-About. The pages are grouped by End (Golem, Dragon and the Zealot Tracker), General Chat, Render &
-World and Mod Settings, with a search box at the top. Under Mod Settings, the Theme page sets the
+About. The pages are grouped by End (Golem, Dragon and the Zealot Tracker), General Chat, Items,
+Render & World and Mod Settings, with a search box at the top. Under Mod Settings, the Theme page sets the
 primary color, secondary color, background opacity, text size and chroma speed. On-screen elements, the golem
 highlight and the waypoint follow the theme's colors until you give them their own.
 
@@ -285,4 +330,4 @@ These only exist after `/qt debug` turns debug mode on, and are left out of `/qt
 
 | Command | What it does |
 | --- | --- |
-| `/qt raredroptest <item>` | Show the rare drop notice for `tier_boost_core`, `protection_vii`, `pearlescent_dye`, `epic_dragon_pet` or `legendary_dragon_pet`, without a kill |
+| `/qt raredroptest <item>` | Show the rare drop notice for `tier_boost_core`, `protection_vii`, `power_vii`, `pearlescent_dye`, `epic_dragon_pet` or `legendary_dragon_pet`, without a kill |
