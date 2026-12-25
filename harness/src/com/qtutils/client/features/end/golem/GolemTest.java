@@ -37,6 +37,7 @@ public final class GolemTest {
         tremor();
         labels();
         lobbyAge();
+        sharedS4();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -724,6 +725,50 @@ public final class GolemTest {
             if (lobby.update(age, inTheEnd)) return true;
         }
         return false;
+    }
+
+    private static void sharedS4() {
+        SharedS4 s4 = new SharedS4();
+        check(s4.best() == null && !s4.hasNews(), "shared stage 4: nothing at first");
+        s4.observe(3, 0, false);
+        check(!s4.hasNews() && s4.own() == null, "shared stage 4: not at stage 3");
+        s4.observe(4, 10_000, true);
+        check(s4.hasNews() && s4.own().equals(new SharedS4.Start(10_000, true)), "shared stage 4: seen from its start");
+        s4.told();
+        s4.observe(4, 10_000, true);
+        check(!s4.hasNews(), "shared stage 4: told once");
+        s4.hear(new SharedS4.Start(1_000, true));
+        check(!s4.isFromOthers() && s4.best().startedAt() == 10_000, "shared stage 4: what the player saw wins");
+        s4.observe(5, 0, false);
+        check(s4.hasNews() && s4.best() == null, "shared stage 4: over");
+        s4.hear(new SharedS4.Start(1_000, true));
+        s4.observe(4, 90_000, true);
+        check(!s4.isFromOthers(), "shared stage 4: nothing old is kept for the next golem");
+
+        s4.reset();
+        s4.hear(new SharedS4.Start(5_000, true));
+        check(s4.best() == null, "shared stage 4: waits until the tab list shows it");
+        s4.observe(SharedS4.UNKNOWN, 0, false);
+        s4.observe(4, 60_000, false);
+        check(s4.hasNews() && s4.isFromOthers() && s4.best().startedAt() == 5_000, "shared stage 4: joined later, heard from others");
+        check(s4.own().startedAt() == 60_000 && !s4.own().seen(), "shared stage 4: only tells its own");
+        s4.hear(new SharedS4.Start(30_000, false));
+        check(s4.best().seen(), "shared stage 4: an arrival does not replace a witness");
+        s4.hear(new SharedS4.Start(6_000, true));
+        check(s4.best().startedAt() == 6_000, "shared stage 4: a new answer counts");
+        s4.forgetOthers();
+        check(!s4.isFromOthers() && s4.best().startedAt() == 60_000, "shared stage 4: sharing switched off");
+        s4.hear(new SharedS4.Start(70_000, true));
+        check(!s4.isFromOthers(), "shared stage 4: cannot begin after the player found it going on");
+        s4.hear(new SharedS4.Start(64_000, true));
+        check(s4.isFromOthers(), "shared stage 4: apart from slow connections");
+        s4.forgetOthers();
+        s4.hear(new SharedS4.Start(61_000, false));
+        check(!s4.isFromOthers(), "shared stage 4: the longer of two arrivals");
+        s4.hear(new SharedS4.Start(20_000, false));
+        check(s4.isFromOthers() && !s4.best().seen(), "shared stage 4: the longer of two arrivals, from others");
+        s4.reset();
+        check(s4.stage() == SharedS4.UNKNOWN && s4.best() == null && !s4.hasNews(), "shared stage 4: a new lobby");
     }
 
     private static void labels() {

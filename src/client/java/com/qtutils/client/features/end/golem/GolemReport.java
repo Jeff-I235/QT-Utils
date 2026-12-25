@@ -97,12 +97,16 @@ public final class GolemReport {
      *
      * @param millis    the time from stage 4 to stage 5
      * @param fromStart whether stage 4 was seen from its start, rather than from joining the lobby
+     * @param shared    whether the time came from another player
      * @return the line
      */
-    static Component s4Line(long millis, boolean fromStart) {
+    static Component s4Line(long millis, boolean fromStart, boolean shared) {
         MutableComponent line = QtChat.line("S4 took ");
         line.append(Component.literal(FightClock.formatMinutes(millis)).withStyle(ChatFormatting.GOLD));
-        if (!fromStart) line.append(Component.literal(" (since you joined)").withStyle(ChatFormatting.GRAY));
+        if (!fromStart) {
+            String since = shared ? " (since another player joined)" : " (since you joined)";
+            line.append(Component.literal(since).withStyle(ChatFormatting.GRAY));
+        }
         return line;
     }
 

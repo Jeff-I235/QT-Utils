@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks reading players from the tab list, remembering them, and when to ask the server (no game code).
+# Checks reading players and the lobby from the tab list, remembering them, and when to ask the server (no game code).
 # Needs JDK 21 or newer. Run from the project folder: harness/players-test.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -8,6 +8,6 @@ rm -rf "$out"
 mkdir -p "$out"
 client="$here/src/client/java/com/qtutils/client"
 players="$client/features/players"
-javac -encoding UTF-8 -d "$out" "$players"/PlayerRow.java "$players"/KnownPlayers.java "$players"/CheckInTimer.java "$players"/StandardColor.java "$players"/PlayerLook.java \
+javac -encoding UTF-8 -d "$out" "$players"/PlayerRow.java "$players"/KnownPlayers.java "$players"/LobbyId.java "$players"/CheckInTimer.java "$players"/StandardColor.java "$players"/PlayerLook.java \
   "$client"/server/Backoff.java "$here"/harness/src/com/qtutils/client/features/players/PlayersTest.java
 java -cp "$out" com.qtutils.client.features.players.PlayersTest

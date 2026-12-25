@@ -147,6 +147,8 @@ public class GolemFeature extends Feature implements WarpRule {
     private final FightClock fightClock = new FightClock();
     //Times stage 4; started from 0 at the stage change, or when a lobby is joined during stage 4
     private final FightClock s4Clock = new FightClock();
+    //The same with what other players know, which is what is shown
+    private final SharedS4 sharedS4;
     //Whether each spot's chunks were loaded at the last look, so a spot is searched the tick they arrive
     private final boolean[] spotLoaded = new boolean[GolemSpot.values().length];
     //Which spots were searched and held no head
@@ -179,11 +181,13 @@ public class GolemFeature extends Feature implements WarpRule {
      *
      * @param bosses tells it when the golem dies, and is told how the fight went
      * @param loot   the golem's drops
+     * @param stage4 is told when stage 4 begins, and knows it from other players
      */
-    public GolemFeature(BossEvents bosses, LootScan<GolemLootParser.Drop> loot) {
+    public GolemFeature(BossEvents bosses, LootScan<GolemLootParser.Drop> loot, SharedS4 stage4) {
         super("Golem Tools",
                 "",
                 Category.END, false);
+        this.sharedS4 = stage4;
         this.hud = startPart("HUD", "");
         hud.on().key("helper_guis");
         this.showStage = registerSetting(new BooleanSetting("Stage", "", false).key("show_stage"));
@@ -359,6 +363,7 @@ public class GolemFeature extends Feature implements WarpRule {
         lobbyAge.reset();
         fightClock.reset();
         s4Clock.reset();
+        sharedS4.reset();
         lingerUntilTick = 0;
         bannerTicks = 0;
         headPos = null;
@@ -455,6 +460,8 @@ public class GolemFeature extends Feature implements WarpRule {
         if (reached == Alert.STAGE_4) s4Clock.start(nowMillis(), before != null);
         if (reached == Alert.STAGE_5) stage5Reached();
         if (s4Clock.isRunning() && tracker.stage() != GolemStage.AWAKENING) s4Clock.reset();
+        long now = nowMillis();
+        sharedS4.observe(stageIndex(), now - s4Clock.elapsed(now), s4Clock.fromSpawn());
         if (reached != Alert.NONE) announce(client, reached);
         findGolem(client);
         readHealth(client);
@@ -613,8 +620,9 @@ public class GolemFeature extends Feature implements WarpRule {
 
     /**
      * Stops the stage 4 timer when stage 5 is reached, hands the wait to the Golem Tracker and
-     * keeps the chat line for the next tick. With no stage 4 seen in this lobby the wait is 0 and
-     * nothing is printed.
+     * keeps the chat line for the next tick. The tracker counts the player's own wait, the line
+     * says how long stage 4 took as far as anyone knows. With no stage 4 seen in this lobby the
+     * wait is 0 and nothing is printed.
      */
     private void stage5Reached() {
         boolean timed = s4Clock.isRunning();
@@ -622,7 +630,11 @@ public class GolemFeature extends Feature implements WarpRule {
         boolean fromStart = s4Clock.fromSpawn();
         s4Clock.reset();
         bosses.golemSpawnWaited(waited);
-        if (timed && isPartOn(alerts) && s4Message.getValue()) pendingS4Line = GolemReport.s4Line(waited, fromStart);
+        if (!timed || !isPartOn(alerts) || !s4Message.getValue()) return;
+        boolean shared = sharedS4.isFromOthers();
+        SharedS4.Start best = sharedS4.best();
+        long took = shared ? nowMillis() - best.startedAt() : waited;
+        pendingS4Line = GolemReport.s4Line(took, shared ? best.seen() : fromStart, shared);
     }
 
     //Shows the rare drop notice for a Tier Boost Core, a Protection VII book or a dye
@@ -894,7 +906,10 @@ public class GolemFeature extends Feature implements WarpRule {
         @Override
         String liveValue() {
             if (!s4Clock.isRunning() || tracker.stage() != GolemStage.AWAKENING) return null;
-            return FightClock.formatMinutes(s4Clock.elapsed(nowMillis()));
+            if (!sharedS4.isFromOthers()) return FightClock.formatMinutes(s4Clock.elapsed(nowMillis()));
+            SharedS4.Start start = sharedS4.best();
+            //A ~ marks a time from another player who was not there from the start either
+            return (start.seen() ? "" : "~") + FightClock.formatMinutes(nowMillis() - start.startedAt());
         }
 
         @Override

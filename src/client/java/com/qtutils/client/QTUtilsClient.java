@@ -28,6 +28,7 @@ import com.qtutils.client.features.chat.DadJokeFeature;
 import com.qtutils.client.features.end.dragon.DragonFeature;
 import com.qtutils.client.features.end.dragon.DragonTrackerFeature;
 import com.qtutils.client.features.end.golem.GolemFeature;
+import com.qtutils.client.features.end.golem.GolemSharingFeature;
 import com.qtutils.client.features.end.golem.GolemTrackerFeature;
 import com.qtutils.client.features.end.zealot.ZealotTrackerFeature;
 import com.qtutils.client.features.render.CustomHandFeature;
@@ -96,7 +97,7 @@ public class QTUtilsClient implements ClientModInitializer {
         FEATURES.register(new HideArrowsFeature());
 
         EndServices end = new EndServices();
-        GolemFeature golemFeature = new GolemFeature(end.bosses(), end.golemLoot());
+        GolemFeature golemFeature = new GolemFeature(end.bosses(), end.golemLoot(), end.stage4());
         FEATURES.register(golemFeature);
 
         GolemTrackerFeature golemTrackerFeature =
@@ -119,6 +120,7 @@ public class QTUtilsClient implements ClientModInitializer {
         PlayersFeature playersFeature = new PlayersFeature();
         FEATURES.register(playersFeature);
         FEATURES.register(new TagStyleFeature(playersFeature));
+        FEATURES.register(new GolemSharingFeature(end.stage4()));
 
         FEATURES.register(MuteSoundsFeature.portals());
         FEATURES.register(MuteSoundsFeature.endermen());

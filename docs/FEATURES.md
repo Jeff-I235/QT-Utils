@@ -67,7 +67,8 @@ has its own switch.
   Lag does not make it end early.
 - **Golem S4 Timer:** counts up from stage 4 (Since S4: 3m 12s). It starts at Hypixel's tremor
   message, a couple of seconds before the tab list shows stage 4. When stage 5 is reached, the time
-  stage 4 took is printed in chat. Joining during stage 4 starts the timer at 0.
+  stage 4 took is printed in chat. Joining during stage 4 starts the timer at 0,
+  unless [Share Stage 4 Timer](#golem) knows better.
 - **Health Bar:** a bar for the spawned golem. Its name uses the element's
   primary color and the bar its secondary color, which you set in the GUI editor. The numbers come
   from the golem's name tag, so you need to be close, and they change in steps of about 0.1M. After
@@ -230,21 +231,6 @@ back in the up-arrow history.
 show only the messages containing that text. Closing chat brings everything back. Move the search box in the GUI
 editor (`/qt gui`).
 
-## QTUtils Players
-
-Shows a bold **QT** behind the names of players who also use QTUtils in the tab list on SkyBlock, your own included.
-New players in your lobby can take up to 30 seconds to show.
-
-- **Show Online Players:** turns the QTs on or off for you.
-- **QT Color:** the color of your own QT, which everyone with QTUtils sees. It follows your theme's primary color until
-  you pick one. Others can take a few minutes to see a change.
-
-For this, your name, how your QT looks and the names in your tab list are sent to the QTUtils server while you play
-SkyBlock, and other QTUtils players see you too. That is always on, even with the QTs switched off. The names are never
-saved to disk; the [README](../README.md#what-the-mod-sends) has the details. SkyHanni's compact tab
-list shows the QTs too, unless its option to hide emblems is on. In other mods' tab lists the QT gets the closest of
-Minecraft's 16 text colors, or is not shown.
-
 ## Sounds
 
 Both work on SkyBlock only, and start off.
@@ -350,11 +336,39 @@ with it. Jumps, going down and teleports look as always, and so does third perso
 picture on the frames in between. This saves a lot of processor time on HUDs with many elements. The
 crosshair, hotbar, chat and health update at that rate. Menus are not affected.
 
+## API
+
+Features that use the QTUtils server. What they send is in the [README](../README.md#what-the-mod-sends).
+
+### QTUtils Players
+
+Shows a bold **QT** behind the names of players in your lobby who also use QTUtils in the tab list on SkyBlock, your own
+included. New players in your lobby can take up to 30 seconds to show.
+
+- **Show Online Players:** turns the QTs on or off for you.
+- **QT Color:** the color of your own QT, which everyone with QTUtils sees. It follows your theme's primary color until
+  you pick one. Others can take a few minutes to see a change.
+
+For this, your name, how your QT looks and the lobby you are in are sent to the QTUtils server while you play SkyBlock,
+and QTUtils players in your lobby see you too. That is always on, even with the QTs switched off. Nothing about the other
+players is sent, and none of it is saved to disk. SkyHanni's compact tab
+list shows the QTs too, unless its option to hide emblems is on. In other mods' tab lists the QT gets the closest of
+Minecraft's 16 text colors, or is not shown.
+
+### Golem
+
+**Share Stage 4 Timer:** if you join a lobby during stage 4, the S4 timer and the Stage 4 Time message use the real start
+from a QTUtils player who saw it, instead of starting at 0. If nobody there saw it, the timer counts from the first of
+you to arrive, with a `~` in front.
+
+It works both ways: you only get timers while you share yours. The other players need it on too, and it needs Golem Tools.
+It can take a few seconds after joining. Your average spawn time in the Golem Tracker still counts only your own wait.
+
 ## The settings window
 
 `/qt` opens it on the page you had open last, until the game is closed. After a restart it opens on
-About. The pages are grouped by The End (Golem, Dragon and Zealot), General, Items, Visuals and
-Mod Settings, with a search box at the top. Under Mod Settings, the Theme page sets the
+About. The pages are grouped by The End (Golem, Dragon and Zealot), General, Items, Visuals, API
+and Mod Settings, with a search box at the top. Under Mod Settings, the Theme page sets the
 primary color, secondary color, background opacity, text size and chroma speed. On-screen elements, the golem
 highlight and the waypoint follow the theme's colors until you give them their own.
 

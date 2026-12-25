@@ -2,7 +2,6 @@ package com.qtutils.client.features.players;
 
 import com.qtutils.client.server.Backoff;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -21,6 +20,7 @@ public final class PlayersTest {
     public static void main(String[] args) {
         rows();
         known();
+        lobby();
         looks();
         timer();
         backoff();
@@ -56,23 +56,38 @@ public final class PlayersTest {
     private static void known() {
         KnownPlayers known = new KnownPlayers();
         List<String> lobby = List.of("Amy", "Ben");
-        check("nobody known", known.hasUnknown(lobby, 0) && known.toAsk(lobby, 0).equals(lobby));
-        check("empty lobby", !known.hasUnknown(List.of(), 0) && known.toAsk(List.of(), 0).isEmpty());
         PlayerLook look = new PlayerLook(0x4300FF, 0xFFFFFF, true, 100);
-        known.answered(lobby, Map.of("BEN", look), 0);
-        check("online, any case", look.equals(known.lookOf("ben", 1)) && known.lookOf("Amy", 1) == null && known.lookOf("Cat", 1) == null);
-        check("not asked twice", !known.hasUnknown(lobby, 1) && known.toAsk(lobby, 109_999).isEmpty());
-        check("asked again with the regular check-in", known.toAsk(lobby, 110_000).equals(lobby) && !known.hasUnknown(lobby, 110_000));
-        check("only the new one", known.toAsk(List.of("Amy", "Cat"), 1).equals(List.of("Cat")));
-        check("still counts", known.lookOf("Ben", 299_999) != null);
-        check("forgotten", known.lookOf("Ben", 300_000) == null && known.hasUnknown(lobby, 300_000));
-        known.answered(List.of("Ben"), Map.of(), 10);
-        check("went offline", known.lookOf("Ben", 11) == null);
-        List<String> crowd = new ArrayList<>();
-        for (int i = 0; i < 150; i++) crowd.add("P" + i);
-        check("at most 100", known.toAsk(crowd, 20).size() == 100);
-        known.answered(crowd.subList(0, 100), Map.of(), 20);
-        check("then the rest", known.toAsk(crowd, 21).equals(crowd.subList(100, 150)));
+        check("nobody known", known.lookOf("Ben", 0) == null && !known.hasNewcomer(0));
+        known.look(lobby, 0);
+        check("the server may not know them yet", !known.hasNewcomer(4_999) && known.hasNewcomer(5_000));
+        known.checkedIn(1_000);
+        known.answered(Map.of("BEN", look), 1_000);
+        check("online, any case", look.equals(known.lookOf("ben", 1_001)) && known.lookOf("Amy", 1_001) == null);
+        check("asked again for those who came along", known.hasNewcomer(26_000));
+        known.checkedIn(26_000);
+        check("once", !known.hasNewcomer(90_000));
+        known.look(List.of("Amy", "Ben", "Cat"), 90_000);
+        check("a newcomer", !known.hasNewcomer(94_999) && known.hasNewcomer(95_000));
+        known.look(lobby, 95_000);
+        check("gone again", !known.hasNewcomer(200_000));
+        known.look(List.of("Ben"), 200_000);
+        known.look(List.of("AMY", "Ben"), 201_000);
+        check("someone who comes back is new", known.hasNewcomer(206_000));
+        check("still counts", known.lookOf("Ben", 300_999) != null);
+        check("forgotten", known.lookOf("Ben", 301_000) == null);
+        known.answered(Map.of("Ben", look), 301_000);
+        known.lobbyChanged();
+        check("kept into the next lobby", known.lookOf("Ben", 302_000) != null && !known.hasNewcomer(400_000));
+        known.answered(Map.of(), 303_000);
+        check("went offline", known.lookOf("Ben", 303_001) == null);
+    }
+
+    private static void lobby() {
+        check("lobby", "mini22CN".equals(LobbyId.find(List.of("Area: The End", "Server: mini22CN", "Gems: 0"))));
+        check("spaces", "mini2DT".equals(LobbyId.find(List.of(" Server:  mini2DT "))));
+        for (String row : new String[]{"Server:", "Server: a b", "Server: x", "My Server: mini2DT", "[5] Server", ""}) {
+            check("not a lobby: " + row, LobbyId.find(List.of(row)) == null);
+        }
     }
 
     private static void looks() {
@@ -96,10 +111,14 @@ public final class PlayersTest {
         timer.checkedIn(3_000);
         timer.lobbyChanged(4_000);
         check("a hop waits 10 seconds", !timer.shouldLook(12_999) && timer.shouldLook(13_000));
-        check("nobody new, nothing sent", !timer.isDue(13_000, false) && timer.isDue(13_000, true));
+        check("a new lobby is always due", timer.isDue(13_000, false));
         timer.checkedIn(13_000);
-        check("newcomers wait 30 seconds", !timer.shouldLook(42_999) && timer.shouldLook(43_000) && timer.isDue(43_000, true));
+        check("newcomers wait 25 seconds", !timer.shouldLook(37_999) && timer.shouldLook(38_000) && timer.isDue(38_000, true));
+        check("nothing new, nothing sent", !timer.isDue(38_000, false));
         check("regular", !timer.isDue(132_999, false) && timer.isDue(133_000, false));
+        timer.checkedIn(133_000);
+        timer.hurry();
+        check("news waits 10 seconds", !timer.shouldLook(142_999) && timer.shouldLook(143_000) && timer.isDue(143_000, false));
         CheckInTimer late = new CheckInTimer();
         check("works far below zero", late.shouldLook(-9_000_000_000L) && late.isDue(-9_000_000_000L, false));
     }

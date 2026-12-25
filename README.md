@@ -62,7 +62,9 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
   search them with Ctrl+F.
 - **Item Prices:** shows the lowest BIN, the usual sale price and the bazaar prices in an item's tooltip.
 - **Item Cooldowns:** shows how long item abilities still need, on the hotbar or in a list on screen.
-- **QTUtils Players:** see who else uses QTUtils in the tab list by the QT behind their name, and pick the color of yours.
+- **QTUtils Players:** see who else in your lobby uses QTUtils by the QT behind their name in the tab list, and pick the
+  color of yours.
+- **Golem Sharing:** join a lobby during stage 4 and get the real timer from QTUtils players who were there first.
 - **Smooth Steps:** smooths the camera when the Autostep Talisman, a slab or a stair takes you up.
 - **Custom Hand and HUD FPS Limit:** change how your hand looks in first person, and save processor
   time on busy HUDs.
@@ -74,11 +76,14 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 
 ## What the mod sends
 
-While you play SkyBlock, QTUtils sends your name, how your QT looks and the player names in your tab list to
-the QTUtils server (`api.qtutils.win`), so that QTUtils players can see each other. This is always on. The server confirms who you are
-with Mojang, the way a Minecraft server does, and never gets access to your account. It keeps who is online in
-memory only, forgets the other names as soon as it has answered, and writes none of them to disk or logs. Any player
-who asks about your name can learn that you are on SkyBlock with QTUtils.
+While you play SkyBlock, QTUtils sends your name, how your QT looks and which lobby you are in (its id and its clock) to
+the QTUtils server (`api.qtutils.win`), so that QTUtils players in the same lobby can see each other. This is always on.
+The names of other players are never sent. The server confirms who you are with Mojang, the way a Minecraft server does,
+and never gets access to your account. It keeps who is in which lobby in memory only, writes none of it to disk or logs,
+and tells only QTUtils players in your lobby that you are there.
+
+If you turn on Share Stage 4 Timer, the golem's stage and how long ago you saw stage 4 begin are sent too, for the
+QTUtils players in your lobby who share theirs. They do not see who it came from.
 
 Item Prices only downloads price lists. As with any website, the server and Cloudflare in front of it can see your IP
 address. Nothing else leaves your computer.

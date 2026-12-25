@@ -7,11 +7,12 @@ import com.qtutils.client.features.end.boss.LootScan;
 import com.qtutils.client.features.end.boss.LootWindow;
 import com.qtutils.client.features.end.dragon.DragonDrops;
 import com.qtutils.client.features.end.golem.GolemLootParser;
+import com.qtutils.client.features.end.golem.SharedS4;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 
 /**
- * What the golem and dragon features share: the boss events and the loot found after a kill. It
+ * What the golem and dragon features share: the boss events, the loot found after a kill and stage 4. It
  * belongs to none of them and runs whichever are on, so the trackers can count while the tools are
  * off.
  */
@@ -28,6 +29,7 @@ public final class EndServices {
             GolemLootParser::parse, GolemLootParser.Drop::item), GOLEM_RADIUS);
     private final LootScan<DragonDrops.Drop> dragonLoot = new LootScan<>(new LootWindow<>(LOOT_TICKS,
             DragonDrops::parse, drop -> drop.item().key()), DRAGON_RADIUS);
+    private final SharedS4 stage4 = new SharedS4();
     private ClientLevel level;
 
     public EndServices() {
@@ -56,6 +58,11 @@ public final class EndServices {
     //The dragons' drops
     public LootScan<DragonDrops.Drop> dragonLoot() {
         return dragonLoot;
+    }
+
+    //When the golem's stage 4 began, also from other players
+    public SharedS4 stage4() {
+        return stage4;
     }
 
     /**

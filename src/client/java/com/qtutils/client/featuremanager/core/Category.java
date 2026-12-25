@@ -7,7 +7,9 @@ public enum Category {
     END("The End"),
     GENERAL("General"),
     ITEMS("Items"),
-    VISUALS("Visuals");
+    VISUALS("Visuals"),
+    //Features that need our own server
+    API("API");
 
     private final String displayName;
 
