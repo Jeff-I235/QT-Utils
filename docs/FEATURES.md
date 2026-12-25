@@ -4,7 +4,7 @@ Everything QTUtils does, with its settings and commands. Setup is in the [README
 
 Open the settings with `/qt`. Every on-screen element can be moved, resized and recolored with
 `/qt gui`. Each feature has its own switch, and most have switches for their parts. **Everything is
-off the first time you start the mod**, except [QTUtils Players](#qtutils-players), so turn on only what you want.
+off the first time you start the mod**, except the two features under [API](#api), so turn on only what you want.
 
 ## Use at your own risk
 
@@ -345,12 +345,13 @@ Features that use the QTUtils server. What they send is in the [README](../READM
 Shows a bold **QT** behind the names of players in your lobby who also use QTUtils in the tab list on SkyBlock, your own
 included. New players in your lobby can take up to 30 seconds to show.
 
-- **Show Online Players:** turns the QTs on or off for you.
+- **Online Status:** on at first. While it is off nothing is sent, you see no QTs and nobody sees yours.
+- **Show Online Players:** hides the QTs for you only.
 - **QT Color:** the color of your own QT, which everyone with QTUtils sees. It follows your theme's primary color until
   you pick one. Others can take a few minutes to see a change.
 
 For this, your name, how your QT looks and the lobby you are in are sent to the QTUtils server while you play SkyBlock,
-and QTUtils players in your lobby see you too. That is always on, even with the QTs switched off. Nothing about the other
+and QTUtils players in your lobby see you too. Nothing about the other
 players is sent, and none of it is saved to disk. SkyHanni's compact tab
 list shows the QTs too, unless its option to hide emblems is on. In other mods' tab lists the QT gets the closest of
 Minecraft's 16 text colors, or is not shown.
@@ -361,7 +362,8 @@ Minecraft's 16 text colors, or is not shown.
 from a QTUtils player who saw it, instead of starting at 0. If nobody there saw it, the timer counts from the first of
 you to arrive, with a `~` in front.
 
-It works both ways: you only get timers while you share yours. The other players need it on too, and it needs Golem Tools.
+It works both ways: you only get timers while you share yours. It is on at first, but does nothing without Golem Tools, and
+can't be on while Online Status is off.
 It can take a few seconds after joining. Your average spawn time in the Golem Tracker still counts only your own wait.
 
 ## The settings window

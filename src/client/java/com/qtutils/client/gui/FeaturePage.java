@@ -47,8 +47,9 @@ final class FeaturePage extends Page {
         this.part = part;
         List<Setting<?>> settings;
         if (part == null) {
-            rows.add(new ToggleRow(ui, feature.getSwitchName(), "",
-                    feature::isEnabled, value -> {
+            rows.add(new ToggleRow(ui, feature.getSwitchName(), requirementOf(feature),
+                    () -> feature.isEnabled() && feature.isAvailable(), value -> {
+                        if (!feature.isAvailable()) return;
                         feature.setEnabled(value);
                         ui.save();
                     }));
@@ -73,6 +74,12 @@ final class FeaturePage extends Page {
                 rows.add(new ConfirmButtonRow(ui, action.getKey(), action.getValue()));
             }
         }
+    }
+
+    //What has to be on first, or nothing
+    private static String requirementOf(Feature feature) {
+        Feature needed = feature.getRequirement();
+        return needed == null ? "" : "Needs " + needed.getSwitchName() + " on the " + needed.getPageTitle() + " page.";
     }
 
     //A part's settings, then those registered before any part, which all parts share
@@ -148,6 +155,6 @@ final class FeaturePage extends Page {
 
     @Override
     boolean isDimmed() {
-        return part == null ? !feature.isEnabled() : !feature.isPartOn(part);
+        return part == null ? !(feature.isEnabled() && feature.isAvailable()) : !feature.isPartOn(part);
     }
 }

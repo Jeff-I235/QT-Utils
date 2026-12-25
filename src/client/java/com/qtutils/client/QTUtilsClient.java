@@ -120,7 +120,7 @@ public class QTUtilsClient implements ClientModInitializer {
         PlayersFeature playersFeature = new PlayersFeature();
         FEATURES.register(playersFeature);
         FEATURES.register(new TagStyleFeature(playersFeature));
-        FEATURES.register(new GolemSharingFeature(end.stage4()));
+        FEATURES.register(new GolemSharingFeature(end.stage4(), playersFeature));
 
         FEATURES.register(MuteSoundsFeature.portals());
         FEATURES.register(MuteSoundsFeature.endermen());

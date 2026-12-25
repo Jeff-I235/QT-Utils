@@ -35,6 +35,10 @@ public final class LobbyTopics {
         }
     }
 
+    public static void left() {
+        for (LobbyTopic topic : TOPICS) topic.onLeave();
+    }
+
     //Hands each topic its part of the answer
     public static void answered(JsonObject answer) {
         for (LobbyTopic topic : TOPICS) {

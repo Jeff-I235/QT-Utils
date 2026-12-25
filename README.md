@@ -77,13 +77,14 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 ## What the mod sends
 
 While you play SkyBlock, QTUtils sends your name, how your QT looks and which lobby you are in (its id and its clock) to
-the QTUtils server (`api.qtutils.win`), so that QTUtils players in the same lobby can see each other. This is always on.
-The names of other players are never sent. The server confirms who you are with Mojang, the way a Minecraft server does,
+the QTUtils server (`api.qtutils.win`), so that QTUtils players in the same lobby can see each other. This is on until you
+turn off Online Status in `/qt` under API, QTUtils Players. The names of other players are never sent. The server confirms who you are with Mojang, the way a Minecraft server does,
 and never gets access to your account. It keeps who is in which lobby in memory only, writes none of it to disk or logs,
 and tells only QTUtils players in your lobby that you are there.
 
-If you turn on Share Stage 4 Timer, the golem's stage and how long ago you saw stage 4 begin are sent too, for the
-QTUtils players in your lobby who share theirs. They do not see who it came from.
+With Share Stage 4 Timer on, as it is at first, the golem's stage and how long ago you saw stage 4 begin are sent too,
+for the QTUtils players in your lobby who share theirs. They do not see who it came from. It has its own switch under API,
+Golem, and stops with Online Status.
 
 Item Prices only downloads price lists. As with any website, the server and Cloudflare in front of it can see your IP
 address. Nothing else leaves your computer.

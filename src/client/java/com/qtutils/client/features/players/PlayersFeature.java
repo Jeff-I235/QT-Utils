@@ -9,6 +9,7 @@ import com.qtutils.client.data.Sidebar;
 import com.qtutils.client.data.TabList;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
+import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.ColorSetting;
 import com.qtutils.client.gui.model.ChromaMath;
 import com.qtutils.client.gui.model.GuiTheme;
@@ -22,24 +23,27 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
  * Puts a QT tag behind the names of QTUtils players in the tab list, in the colors each of them
- * chose. Checking in with the server goes on while this is switched off, so that players with the
- * mod always see each other; the switch only hides the tags.
+ * chose. While this is off the mod does not check in with the server: nothing is sent, and the
+ * player neither sees the others nor is seen.
  */
 public final class PlayersFeature extends Feature {
 
     //Id of the message that says what is sent, saved with the dismissed prompts. A new one when that changes
-    private static final String NOTICE = "qtutils_players_lobby";
+    private static final String NOTICE = "qtutils_online_status";
     private static final int RGB = 0xFFFFFF;
     //Changing lobbies drops the connection for a moment too
     private static final long LEFT_AFTER_MS = 10_000;
     private static final long CONNECTED = -1;
 
+    private final BooleanSetting showPlayers = registerSetting(new BooleanSetting("Show Online Players",
+            "Turning this off only hides the QTs for you.", true));
     private final ColorSetting color = registerSetting(new ColorSetting("QT Color",
             "What everyone sees behind your name.", GuiTheme.current()::accent).key("name_color"));
 
@@ -61,7 +65,7 @@ public final class PlayersFeature extends Feature {
 
     public PlayersFeature() {
         super("QTUtils Players",
-                "Shows a QT behind the names of QTUtils players in the tab list. Turning this off only hides it for you.",
+                "Shows a QT behind the names of QTUtils players in your lobby, and shows them yours. While this is off, nothing is sent.",
                 Category.API, true);
         //Handed over before the tab list, and read only when a check-in is possible
         observeSidebar(current -> sidebar = current);
@@ -71,7 +75,7 @@ public final class PlayersFeature extends Feature {
 
     @Override
     public String getSwitchName() {
-        return "Show Online Players";
+        return "Online Status";
     }
 
     //The player's own color, as RGB
@@ -83,9 +87,15 @@ public final class PlayersFeature extends Feature {
         this.style = style;
     }
 
+    //Tells the server at once, and starts over when switched on again
     @Override
-    public boolean tracksWhileDisabled() {
-        return true;
+    protected void onDisable() {
+        if (checkedIn) service.leave();
+        checkedIn = false;
+        goneSince = CONNECTED;
+        lastLevel = null;
+        known.answered(Map.of(), QtServer.now());
+        LobbyTopics.left();
     }
 
     @Override
@@ -161,6 +171,11 @@ public final class PlayersFeature extends Feature {
         sentLook = look;
         sentLobby = lobby;
         service.checkIn(body, answer -> client.execute(() -> {
+            if (!isEnabled()) {
+                //Switched off while this was on its way
+                service.leave();
+                return;
+            }
             known.answered(answer.online(), QtServer.now());
             if (client.level == level) LobbyTopics.answered(answer.body());
             if (DebugMode.isEnabled()) {
@@ -173,8 +188,9 @@ public final class PlayersFeature extends Feature {
     private static boolean noticeShown() {
         if (QtChat.dismissedPrompts().contains(NOTICE)) return true;
         boolean shown = QtChat.tipOnce(NOTICE,
-                "QTUtils players in one lobby can see each other in the tab list. For that, your name, how your QT looks and "
-                        + "the lobby you are in are sent to the QTUtils server while you play SkyBlock. They are never saved to disk.",
+                "QTUtils players in one lobby can see each other in the tab list and share the golem's stage 4 timer. For that, "
+                        + "your name, how your QT looks, the lobby you are in and its golem stage are sent to the QTUtils server "
+                        + "while you play SkyBlock. They are never saved to disk. You can turn this off under API in the settings.",
                 "Open /qt", "/qt", "Open the QTUtils settings");
         if (shown) ConfigManager.save(QTUtilsClient.FEATURES);
         return shown;
@@ -189,7 +205,7 @@ public final class PlayersFeature extends Feature {
      * @return the row to draw
      */
     Component decorate(Component row, boolean standard) {
-        if (!isEnabled()) return row;
+        if (!isEnabled() || !showPlayers.getValue()) return row;
         PlayerRow.Found found = PlayerRow.find(row.getString());
         if (found == null) return row;
         PlayerLook look = lookOf(found.name());
@@ -198,7 +214,7 @@ public final class PlayersFeature extends Feature {
 
     //Draws the tag another mod's saved row already has in its color of this moment
     Component recolor(Component row) {
-        if (!isEnabled()) return row;
+        if (!isEnabled() || !showPlayers.getValue()) return row;
         SavedRows.Row saved = savedRows.get(row);
         if (saved == null) return row;
         PlayerLook look = lookOf(saved.name());

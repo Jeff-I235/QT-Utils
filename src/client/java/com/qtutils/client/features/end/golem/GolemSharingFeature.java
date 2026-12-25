@@ -17,12 +17,20 @@ import com.qtutils.client.server.QtServer;
 public final class GolemSharingFeature extends Feature implements LobbyTopic {
 
     private final SharedS4 stage4;
+    private final Feature onlineStatus;
 
-    public GolemSharingFeature(SharedS4 stage4) {
+    /**
+     * Creates the feature.
+     *
+     * @param stage4       what is known about stage 4
+     * @param onlineStatus the feature whose check-in this goes along with
+     */
+    public GolemSharingFeature(SharedS4 stage4, Feature onlineStatus) {
         super("Golem Sharing",
                 "Tells QTUtils players in your lobby when stage 4 began, and shows you what they know. Needs Golem Tools.",
-                Category.API, false);
+                Category.API, true);
         this.stage4 = stage4;
+        this.onlineStatus = onlineStatus;
         LobbyTopics.register(this);
     }
 
@@ -37,12 +45,22 @@ public final class GolemSharingFeature extends Feature implements LobbyTopic {
     }
 
     @Override
+    public Feature getRequirement() {
+        return onlineStatus;
+    }
+
+    @Override
     protected void onEnable() {
         stage4.tellAgain();
     }
 
     @Override
     protected void onDisable() {
+        stage4.forgetOthers();
+    }
+
+    @Override
+    public void onLeave() {
         stage4.forgetOthers();
     }
 

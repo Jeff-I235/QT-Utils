@@ -158,6 +158,21 @@ public abstract class Feature {
     }
 
     /**
+     * Returns the feature this one cannot work without. Its switch then can't be turned on while the
+     * other is off, and shows as off, but the player's choice is kept.
+     *
+     * @return the other feature, or {@code null}
+     */
+    public Feature getRequirement() {
+        return null;
+    }
+
+    //Whether what this feature needs is on
+    public boolean isAvailable() {
+        return getRequirement() == null || getRequirement().isEnabled();
+    }
+
+    /**
      * Returns the parts of this feature, each with its own page, in order.
      *
      * @return the parts; empty for a feature with a single page
