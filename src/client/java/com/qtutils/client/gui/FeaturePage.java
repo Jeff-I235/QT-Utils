@@ -1,5 +1,6 @@
 package com.qtutils.client.gui;
 
+import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.ChoiceSetting;
@@ -47,10 +48,9 @@ final class FeaturePage extends Page {
         this.part = part;
         List<Setting<?>> settings;
         if (part == null) {
-            rows.add(new ToggleRow(ui, feature.getSwitchName(), requirementOf(feature),
-                    () -> feature.isEnabled() && feature.isAvailable(), value -> {
-                        if (!feature.isAvailable()) return;
-                        feature.setEnabled(value);
+            rows.add(new ToggleRow(ui, feature.getSwitchName(), linksOf(feature),
+                    feature::isEnabled, value -> {
+                        QTUtilsClient.FEATURES.switchTo(feature, value);
                         ui.save();
                     }));
             settings = feature.getSettings();
@@ -76,10 +76,12 @@ final class FeaturePage extends Page {
         }
     }
 
-    //What has to be on first, or nothing
-    private static String requirementOf(Feature feature) {
+    //What else the switch changes, or nothing
+    private static String linksOf(Feature feature) {
         Feature needed = feature.getRequirement();
-        return needed == null ? "" : "Needs " + needed.getSwitchName() + " on the " + needed.getPageTitle() + " page.";
+        if (needed != null) return "Also turns on " + needed.getSwitchName() + ".";
+        List<String> dependents = QTUtilsClient.FEATURES.dependentsOf(feature).stream().map(Feature::getSwitchName).toList();
+        return dependents.isEmpty() ? "" : "Turning this off also turns off " + String.join(", ", dependents) + ".";
     }
 
     //A part's settings, then those registered before any part, which all parts share
@@ -155,6 +157,6 @@ final class FeaturePage extends Page {
 
     @Override
     boolean isDimmed() {
-        return part == null ? !(feature.isEnabled() && feature.isAvailable()) : !feature.isPartOn(part);
+        return part == null ? !feature.isEnabled() : !feature.isPartOn(part);
     }
 }

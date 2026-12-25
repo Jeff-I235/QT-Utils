@@ -34,6 +34,38 @@ public class FeatureManager {
     }
 
     /**
+     * Switches a feature because the player asked for it. Turning one on also turns on what it needs,
+     * and turning one off also turns off everything that needs it.
+     *
+     * @param feature the feature
+     * @param on      the new state
+     */
+    public void switchTo(Feature feature, boolean on) {
+        if (!on) {
+            for (Feature other : dependentsOf(feature)) switchTo(other, false);
+        } else if (feature.getRequirement() != null) {
+            switchTo(feature.getRequirement(), true);
+        }
+        feature.setEnabled(on);
+    }
+
+    //The features that need this one
+    public List<Feature> dependentsOf(Feature feature) {
+        return features.stream().filter(other -> other.getRequirement() == feature).toList();
+    }
+
+    /**
+     * Turns off every feature that needs one that is off. For after loading, which must never turn on
+     * something the player did not turn on.
+     */
+    public void settleRequirements() {
+        for (Feature feature : features) {
+            Feature needed = feature.getRequirement();
+            if (needed != null && !needed.isEnabled()) switchTo(feature, false);
+        }
+    }
+
+    /**
      * Returns an unmodifiable view of all registered features.
      *
      * @return the list of registered features

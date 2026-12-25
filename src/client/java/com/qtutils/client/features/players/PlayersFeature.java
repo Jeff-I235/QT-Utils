@@ -95,7 +95,6 @@ public final class PlayersFeature extends Feature {
         goneSince = CONNECTED;
         lastLevel = null;
         known.answered(Map.of(), QtServer.now());
-        LobbyTopics.left();
     }
 
     @Override

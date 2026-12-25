@@ -3,21 +3,31 @@ package com.qtutils.client.features.end.golem;
 import com.google.gson.JsonObject;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.DebugMode;
+import com.qtutils.client.data.TabList;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.features.end.boss.FightClock;
+import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.server.LobbyTopic;
 import com.qtutils.client.server.LobbyTopics;
 import com.qtutils.client.server.QtServer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 
 /**
  * Tells the other QTUtils players in the lobby when stage 4 began, and hears it from them. Those who
- * do not share are not told either. Golem Tools finds it out and shows it.
+ * do not share are not told either. It finds out about stage 4 itself, so the player shares it even
+ * with Golem Tools off or its timer hidden. Golem Tools shows what is known.
  */
 public final class GolemSharingFeature extends Feature implements LobbyTopic {
 
     private final SharedS4 stage4;
     private final Feature onlineStatus;
+    private final Stage4Watch watch;
+    private TabList tabList;
+    private ClientLevel lastLevel;
+    private ClientPacketListener lastConnection;
 
     /**
      * Creates the feature.
@@ -27,10 +37,13 @@ public final class GolemSharingFeature extends Feature implements LobbyTopic {
      */
     public GolemSharingFeature(SharedS4 stage4, Feature onlineStatus) {
         super("Golem Sharing",
-                "Tells QTUtils players in your lobby when stage 4 began, and shows you what they know. Needs Golem Tools.",
+                "Tells QTUtils players in your lobby when stage 4 began, and you what they know, for the S4 timer of Golem Tools.",
                 Category.API, true);
         this.stage4 = stage4;
         this.onlineStatus = onlineStatus;
+        this.watch = new Stage4Watch(ServerClock.shared(), stage4);
+        observeTabList(tab -> tabList = tab);
+        observeChat((text, now, hidden) -> watch.onChat(text, QtServer.now()));
         LobbyTopics.register(this);
     }
 
@@ -50,18 +63,31 @@ public final class GolemSharingFeature extends Feature implements LobbyTopic {
     }
 
     @Override
-    protected void onEnable() {
-        stage4.tellAgain();
-    }
-
-    @Override
     protected void onDisable() {
-        stage4.forgetOthers();
+        forgetLobby();
     }
 
+    //Runs after Golem Tools, which still needs the start when stage 5 is reached
     @Override
-    public void onLeave() {
-        stage4.forgetOthers();
+    public void onClientTick(Minecraft client) {
+        if (client.level == null || client.player == null) {
+            if (lastLevel != null) forgetLobby();
+            return;
+        }
+        if (client.level != lastLevel) {
+            //A new connection brings a new tab list, which cannot still show the old lobby
+            ClientPacketListener connection = client.getConnection();
+            watch.lobbyChanged(connection != lastConnection);
+            lastLevel = client.level;
+            lastConnection = connection;
+        }
+        watch.onTick(GolemStage.find(tabList.texts()), QtServer.now());
+    }
+
+    private void forgetLobby() {
+        watch.lobbyChanged(false);
+        lastLevel = null;
+        lastConnection = null;
     }
 
     @Override

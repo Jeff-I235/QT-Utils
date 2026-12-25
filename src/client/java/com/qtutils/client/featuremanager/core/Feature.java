@@ -158,18 +158,14 @@ public abstract class Feature {
     }
 
     /**
-     * Returns the feature this one cannot work without. Its switch then can't be turned on while the
-     * other is off, and shows as off, but the player's choice is kept.
+     * Returns the feature this one cannot work without. When the player turns this one on, the other
+     * comes on too, and when they turn the other off, this one goes off; see
+     * {@link FeatureManager#switchTo}. For features with a single page.
      *
      * @return the other feature, or {@code null}
      */
     public Feature getRequirement() {
         return null;
-    }
-
-    //Whether what this feature needs is on
-    public boolean isAvailable() {
-        return getRequirement() == null || getRequirement().isEnabled();
     }
 
     /**

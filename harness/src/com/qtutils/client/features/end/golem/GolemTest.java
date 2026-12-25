@@ -9,6 +9,8 @@ import com.qtutils.client.features.end.golem.GolemTracker.Alert;
 import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.features.util.TickCountdown;
 
+import java.util.List;
+
 /**
  * Checks the golem stage, spot and countdown logic. Run with harness/golem-test.sh.
  */
@@ -38,6 +40,7 @@ public final class GolemTest {
         labels();
         lobbyAge();
         sharedS4();
+        stage4Watch();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -756,19 +759,56 @@ public final class GolemTest {
         check(s4.best().seen(), "shared stage 4: an arrival does not replace a witness");
         s4.hear(new SharedS4.Start(6_000, true));
         check(s4.best().startedAt() == 6_000, "shared stage 4: a new answer counts");
-        s4.forgetOthers();
-        check(!s4.isFromOthers() && s4.best().startedAt() == 60_000, "shared stage 4: sharing switched off");
+        SharedS4.Start mine = new SharedS4.Start(60_010, false);
+        check(s4.isFromOthers(s4.bestWith(mine)), "shared stage 4: better than the timer's own arrival");
+        SharedS4.Start witnessed = new SharedS4.Start(50_000, true);
+        check(s4.bestWith(witnessed) == witnessed && !s4.isFromOthers(witnessed), "shared stage 4: not better than what it saw");
+        s4 = joinedAt(60_000);
+        check(!s4.isFromOthers() && s4.best().startedAt() == 60_000, "shared stage 4: nobody else there");
+        SharedS4.Start late = new SharedS4.Start(80_000, false);
+        check(s4.bestWith(late) == s4.own() && !s4.isFromOthers(s4.own()), "shared stage 4: a timer switched on late");
+        check(new SharedS4().bestWith(late) == late, "shared stage 4: nothing while sharing is off");
         s4.hear(new SharedS4.Start(70_000, true));
         check(!s4.isFromOthers(), "shared stage 4: cannot begin after the player found it going on");
         s4.hear(new SharedS4.Start(64_000, true));
         check(s4.isFromOthers(), "shared stage 4: apart from slow connections");
-        s4.forgetOthers();
+        s4 = joinedAt(60_000);
         s4.hear(new SharedS4.Start(61_000, false));
         check(!s4.isFromOthers(), "shared stage 4: the longer of two arrivals");
         s4.hear(new SharedS4.Start(20_000, false));
         check(s4.isFromOthers() && !s4.best().seen(), "shared stage 4: the longer of two arrivals, from others");
         s4.reset();
         check(s4.stage() == SharedS4.UNKNOWN && s4.best() == null && !s4.hasNews(), "shared stage 4: a new lobby");
+    }
+
+    private static SharedS4 joinedAt(long time) {
+        SharedS4 s4 = new SharedS4();
+        s4.observe(4, time, false);
+        return s4;
+    }
+
+    private static void stage4Watch() {
+        check(GolemStage.find(List.of("Area: The End", "Protector: Awakening")) == GolemStage.AWAKENING
+                && GolemStage.find(List.of("[5] Protector", "")) == null, "stage 4 watch: finds the row");
+        SharedS4 s4 = new SharedS4();
+        Stage4Watch watch = new Stage4Watch(new ServerClock(), s4);
+        watch.lobbyChanged(true);
+        for (int i = 0; i < 5; i++) watch.onTick(GolemStage.DISTURBED, 1_000 + i * 50);
+        check(s4.stage() == 3 && !s4.hasNews(), "stage 4 watch: stage 3");
+        watch.onChat("You feel a tremor from beneath the earth!", 2_000);
+        watch.onTick(GolemStage.DISTURBED, 2_050);
+        check(s4.hasNews() && new SharedS4.Start(2_000, true).equals(s4.own()), "stage 4 watch: from the tremor message");
+        for (int i = 0; i < 100; i++) watch.onTick(GolemStage.AWAKENING, 2_100 + i * 50);
+        check(new SharedS4.Start(2_000, true).equals(s4.own()), "stage 4 watch: the tab list does not start it again");
+        for (int i = 0; i < 3; i++) watch.onTick(GolemStage.SUMMONED, 9_000 + i * 50);
+        check(s4.stage() == 5 && s4.own() == null, "stage 4 watch: over");
+        watch.lobbyChanged(true);
+        check(s4.stage() == SharedS4.UNKNOWN && !s4.hasNews(), "stage 4 watch: a new lobby");
+        for (int i = 0; i < 3; i++) watch.onTick(GolemStage.AWAKENING, 20_000 + i * 50);
+        check(s4.own() != null && !s4.own().seen() && s4.own().startedAt() <= 20_100, "stage 4 watch: joined during it");
+        watch.lobbyChanged(false);
+        for (int i = 0; i < GolemTracker.SETTLE_READS; i++) watch.onTick(GolemStage.AWAKENING, 30_000 + i * 50);
+        check(s4.stage() == SharedS4.UNKNOWN, "stage 4 watch: the old lobby's list is not believed");
     }
 
     private static void labels() {

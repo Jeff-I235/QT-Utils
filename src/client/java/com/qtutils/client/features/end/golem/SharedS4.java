@@ -2,8 +2,8 @@ package com.qtutils.client.features.end.golem;
 
 /**
  * When stage 4 began in this lobby: what the player saw, and what other QTUtils players there know.
- * It belongs to neither Golem Tools, which shows it, nor Golem Sharing, which sends it. Times are in
- * milliseconds on any one clock. No game code.
+ * Golem Sharing fills and sends it, and it stays empty while that is off. Golem Tools shows it. Times
+ * are in milliseconds on any one clock. No game code.
  */
 public final class SharedS4 {
 
@@ -70,11 +70,6 @@ public final class SharedS4 {
         news = false;
     }
 
-    //Tells it again, for when sharing is switched on
-    public void tellAgain() {
-        news = true;
-    }
-
     //Takes in what other players know
     public void hear(Start start) {
         if (stage != UNKNOWN && stage != STAGE_4) return;
@@ -83,13 +78,27 @@ public final class SharedS4 {
         others = start;
     }
 
-    public void forgetOthers() {
-        others = null;
-    }
-
     //The best that is known, or null while it is not stage 4
     public Start best() {
         return isFromOthers() ? others : own;
+    }
+
+    /**
+     * Returns when stage 4 began for someone who timed it themselves: their own time, unless more is
+     * known here.
+     *
+     * @param mine what they timed
+     * @return {@code mine} or {@link #best}
+     */
+    public Start bestWith(Start mine) {
+        Start known = best();
+        if (known == null || mine.seen()) return mine;
+        return known.seen() || known.startedAt() < mine.startedAt() ? known : mine;
+    }
+
+    //Whether a time from here is another player's
+    public boolean isFromOthers(Start start) {
+        return start != null && start == others;
     }
 
     //Whether the best that is known came from another player

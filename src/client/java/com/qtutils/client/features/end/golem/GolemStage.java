@@ -16,6 +16,7 @@ public enum GolemStage {
     AWAKENING(4, "Awakening"),
     SUMMONED(5, "Summoned");
 
+    private static final String TAB_NAME = "Protector";
     private static final Pattern TAB_LINE = Pattern.compile("(?i)^Protector\\s*:\\s*([A-Za-z]+)\\s*$");
 
     private final int index;
@@ -64,6 +65,14 @@ public enum GolemStage {
         String wanted = name.trim().toLowerCase(Locale.ROOT);
         for (GolemStage stage : values()) {
             if (stage.label.toLowerCase(Locale.ROOT).equals(wanted)) return stage;
+        }
+        return null;
+    }
+
+    //Reads the stage from the rows of the tab list, or null if none of them is the golem's
+    public static GolemStage find(Iterable<String> rows) {
+        for (String row : rows) {
+            if (row.regionMatches(true, 0, TAB_NAME, 0, TAB_NAME.length())) return fromTabLine(row);
         }
         return null;
     }

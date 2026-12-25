@@ -147,7 +147,7 @@ public class GolemFeature extends Feature implements WarpRule {
     private final FightClock fightClock = new FightClock();
     //Times stage 4; started from 0 at the stage change, or when a lobby is joined during stage 4
     private final FightClock s4Clock = new FightClock();
-    //The same with what other players know, which is what is shown
+    //What Golem Sharing knows about stage 4, also from other players; empty while that is off
     private final SharedS4 sharedS4;
     //Whether each spot's chunks were loaded at the last look, so a spot is searched the tick they arrive
     private final boolean[] spotLoaded = new boolean[GolemSpot.values().length];
@@ -181,7 +181,7 @@ public class GolemFeature extends Feature implements WarpRule {
      *
      * @param bosses tells it when the golem dies, and is told how the fight went
      * @param loot   the golem's drops
-     * @param stage4 is told when stage 4 begins, and knows it from other players
+     * @param stage4 what Golem Sharing knows about stage 4
      */
     public GolemFeature(BossEvents bosses, LootScan<GolemLootParser.Drop> loot, SharedS4 stage4) {
         super("Golem Tools",
@@ -363,7 +363,6 @@ public class GolemFeature extends Feature implements WarpRule {
         lobbyAge.reset();
         fightClock.reset();
         s4Clock.reset();
-        sharedS4.reset();
         lingerUntilTick = 0;
         bannerTicks = 0;
         headPos = null;
@@ -460,8 +459,6 @@ public class GolemFeature extends Feature implements WarpRule {
         if (reached == Alert.STAGE_4) s4Clock.start(nowMillis(), before != null);
         if (reached == Alert.STAGE_5) stage5Reached();
         if (s4Clock.isRunning() && tracker.stage() != GolemStage.AWAKENING) s4Clock.reset();
-        long now = nowMillis();
-        sharedS4.observe(stageIndex(), now - s4Clock.elapsed(now), s4Clock.fromSpawn());
         if (reached != Alert.NONE) announce(client, reached);
         findGolem(client);
         readHealth(client);
@@ -626,15 +623,18 @@ public class GolemFeature extends Feature implements WarpRule {
      */
     private void stage5Reached() {
         boolean timed = s4Clock.isRunning();
-        long waited = timed ? s4Clock.elapsed(nowMillis()) : 0;
-        boolean fromStart = s4Clock.fromSpawn();
+        long now = nowMillis();
+        long waited = timed ? s4Clock.elapsed(now) : 0;
+        SharedS4.Start start = s4Start(now);
         s4Clock.reset();
         bosses.golemSpawnWaited(waited);
         if (!timed || !isPartOn(alerts) || !s4Message.getValue()) return;
-        boolean shared = sharedS4.isFromOthers();
-        SharedS4.Start best = sharedS4.best();
-        long took = shared ? nowMillis() - best.startedAt() : waited;
-        pendingS4Line = GolemReport.s4Line(took, shared ? best.seen() : fromStart, shared);
+        pendingS4Line = GolemReport.s4Line(now - start.startedAt(), start.seen(), sharedS4.isFromOthers(start));
+    }
+
+    //When stage 4 began, as far as this or Golem Sharing knows
+    private SharedS4.Start s4Start(long now) {
+        return sharedS4.bestWith(new SharedS4.Start(now - s4Clock.elapsed(now), s4Clock.fromSpawn()));
     }
 
     //Shows the rare drop notice for a Tier Boost Core, a Protection VII book or a dye
@@ -906,10 +906,11 @@ public class GolemFeature extends Feature implements WarpRule {
         @Override
         String liveValue() {
             if (!s4Clock.isRunning() || tracker.stage() != GolemStage.AWAKENING) return null;
-            if (!sharedS4.isFromOthers()) return FightClock.formatMinutes(s4Clock.elapsed(nowMillis()));
-            SharedS4.Start start = sharedS4.best();
+            long now = nowMillis();
+            SharedS4.Start start = s4Start(now);
             //A ~ marks a time from another player who was not there from the start either
-            return (start.seen() ? "" : "~") + FightClock.formatMinutes(nowMillis() - start.startedAt());
+            boolean rough = !start.seen() && sharedS4.isFromOthers(start);
+            return (rough ? "~" : "") + FightClock.formatMinutes(now - start.startedAt());
         }
 
         @Override

@@ -346,6 +346,7 @@ Shows a bold **QT** behind the names of players in your lobby who also use QTUti
 included. New players in your lobby can take up to 30 seconds to show.
 
 - **Online Status:** on at first. While it is off nothing is sent, you see no QTs and nobody sees yours.
+  Turning it off also turns off everything that shares with other players, such as Share Stage 4 Timer.
 - **Show Online Players:** hides the QTs for you only.
 - **QT Color:** the color of your own QT, which everyone with QTUtils sees. It follows your theme's primary color until
   you pick one. Others can take a few minutes to see a change.
@@ -362,8 +363,9 @@ Minecraft's 16 text colors, or is not shown.
 from a QTUtils player who saw it, instead of starting at 0. If nobody there saw it, the timer counts from the first of
 you to arrive, with a `~` in front.
 
-It works both ways: you only get timers while you share yours. It is on at first, but does nothing without Golem Tools, and
-can't be on while Online Status is off.
+It works both ways: you only get timers while you share yours. It is on at first, and
+turning it on also turns on Online Status. Yours is shared even with Golem Tools off or its S4 timer hidden, but you need
+Golem Tools to see the time.
 It can take a few seconds after joining. Your average spawn time in the Golem Tracker still counts only your own wait.
 
 ## The settings window

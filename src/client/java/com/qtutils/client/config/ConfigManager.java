@@ -94,6 +94,7 @@ public final class ConfigManager {
                 keepUnreadable();
             }
         }
+        manager.settleRequirements();
         save(manager);
     }
 

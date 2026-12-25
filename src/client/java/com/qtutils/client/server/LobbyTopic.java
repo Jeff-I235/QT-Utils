@@ -19,7 +19,4 @@ public interface LobbyTopic {
 
     //What the server answered, only while the player is still in the lobby it is about
     void onAnswer(JsonObject answer);
-
-    //The player went offline, so nothing is told or heard from here on
-    void onLeave();
 }
