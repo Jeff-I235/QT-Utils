@@ -4,6 +4,7 @@ import com.qtutils.client.data.SkyBlockPresence;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.featuremanager.settings.ColorSetting;
 import com.qtutils.client.features.util.ItemReader;
 import com.qtutils.client.features.util.ItemSnapshot;
 import com.qtutils.client.gui.model.GuiTheme;
@@ -38,15 +39,17 @@ public final class ItemCooldownFeature extends Feature {
 
     private static final int SLOT_SIZE = 16;
     private static final int OVERLAY_ALPHA = 0xA0;
-    //Where Minecraft puts the text of a stack's size
-    private static final int COUNT_Y = 9;
-    private static final int COUNT_COLOR = 0xFFFFFFFF;
+    private static final int WHITE = 0xFFFFFFFF;
+    //The countdown's size next to normal text
+    private static final float COUNTDOWN_SCALE = 0.65F;
 
     //What an item's lore says, kept because reading it every frame would be slow
     private record Item(ItemSnapshot snapshot, List<ItemAbility> abilities) {}
 
     private final BooleanSetting overlay;
+    private final ColorSetting overlayColor;
     private final BooleanSetting countdown;
+    private final ColorSetting countdownColor;
     private final BooleanSetting list;
     private final SkyBlockPresence presence = new SkyBlockPresence();
     private final CooldownTracker tracker = new CooldownTracker();
@@ -59,7 +62,9 @@ public final class ItemCooldownFeature extends Feature {
     public ItemCooldownFeature() {
         super("Item Cooldowns", "How long until an item's ability is ready.", Category.ITEMS, false);
         this.overlay = registerSetting(new BooleanSetting("Hotbar Overlay", "Drains as the cooldown runs out.", false));
+        this.overlayColor = registerSetting(new ColorSetting("Overlay Color", "", GuiTheme.current()::accent));
         this.countdown = registerSetting(new BooleanSetting("Hotbar Countdown", "Seconds left, on the item.", false));
+        this.countdownColor = registerSetting(new ColorSetting("Countdown Color", "", () -> WHITE));
         this.list = registerSetting(new BooleanSetting("Cooldown List", "Every active cooldown, on screen.", false));
         observeSidebar(sidebar -> presence.update(sidebar.present(), sidebar.isSkyBlock(), now()));
         observeChat((text, now, hidden) -> onChat(text));
@@ -113,12 +118,22 @@ public final class ItemCooldownFeature extends Feature {
         if (overlay.getValue()) {
             int height = (int) Math.ceil(SLOT_SIZE * running.share(now));
             graphics.fill(x, y + SLOT_SIZE - height, x + SLOT_SIZE, y + SLOT_SIZE,
-                    GuiTheme.withAlpha(GuiTheme.current().accent(), OVERLAY_ALPHA));
+                    GuiTheme.withAlpha(overlayColor.getValue(), OVERLAY_ALPHA));
         }
-        if (countdown.getValue()) {
-            String seconds = String.valueOf(CooldownTracker.seconds(running.left(now)));
-            graphics.text(Minecraft.getInstance().font, seconds, x, y + COUNT_Y, COUNT_COLOR, true);
-        }
+        if (countdown.getValue()) drawCountdown(graphics, x, y, CooldownTracker.shortText(running.left(now)));
+    }
+
+    //Small text in the item's top left corner
+    private void drawCountdown(GuiGraphicsExtractor graphics, int x, int y, String text) {
+        Minecraft client = Minecraft.getInstance();
+        //Whole screen pixels per font pixel, or the letters come out uneven
+        int guiScale = Math.max(1, client.getWindow().getGuiScale());
+        float scale = Math.max(1, Math.round(guiScale * COUNTDOWN_SCALE)) / (float) guiScale;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(scale, scale);
+        graphics.text(client.font, text, 0, 0, countdownColor.getValue(), true);
+        graphics.pose().popMatrix();
     }
 
     private Item read(ItemStack stack) {

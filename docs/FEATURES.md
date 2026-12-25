@@ -294,11 +294,13 @@ feature sends nothing about you or your items. A line in the tooltip says so if 
 **Item Cooldowns.** Shows how long an item's ability still needs, on SkyBlock. Works for items with a Cooldown line in
 their description. Each way to show it has its own switch:
 
-- **Hotbar Overlay:** the item's hotbar slot fills with your theme color and drains from top to bottom.
-- **Hotbar Countdown:** the seconds left, in the item's bottom left corner.
+- **Hotbar Overlay:** the item's hotbar slot fills with color and drains from top to bottom. **Overlay Color** sets the
+  color; it follows your theme until you pick one.
+- **Hotbar Countdown:** the seconds left, small in the item's top left corner. **Countdown Color** sets its color.
 - **Cooldown List:** every active cooldown in an on-screen element, hidden while there is none.
 
-The time starts when you click. If you lack the mana it is taken back, and if Hypixel names another time it is corrected.
+Under 10 seconds the time shows tenths, such as 3.4s. It starts when you click. If you lack the mana it is taken back,
+and if Hypixel names another time it is corrected.
 Joining another lobby clears it.
 
 ## Visuals

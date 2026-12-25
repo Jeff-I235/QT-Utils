@@ -152,10 +152,18 @@ public final class CooldownTest {
     }
 
     private static void text() {
-        check("rounded up", 12L, CooldownTracker.seconds(11_001));
-        check("a whole second", 11L, CooldownTracker.seconds(11_000));
-        check("the last moment", 1L, CooldownTracker.seconds(1));
+        check("rounded up", "12s", CooldownTracker.shortText(11_001));
+        check("a whole second", "11s", CooldownTracker.shortText(11_000));
+        check("ten seconds", "10s", CooldownTracker.shortText(10_000));
+        check("just under ten", "10s", CooldownTracker.shortText(9_950));
+        check("tenths under ten", "9.9s", CooldownTracker.shortText(9_900));
+        check("tenths rounded up", "3.5s", CooldownTracker.shortText(3_401));
+        check("a full second keeps its tenth", "3.0s", CooldownTracker.shortText(3_000));
+        check("under a second", "0.4s", CooldownTracker.shortText(400));
+        check("the last moment", "0.1s", CooldownTracker.shortText(1));
+        check("no minutes on the hotbar", "120s", CooldownTracker.shortText(120_000));
         check("seconds", "12s", CooldownTracker.text(11_500));
+        check("tenths in the list too", "3.4s", CooldownTracker.text(3_400));
         check("a minute", "1m 0s", CooldownTracker.text(60_000));
         check("more", "1m 5s", CooldownTracker.text(64_200));
     }

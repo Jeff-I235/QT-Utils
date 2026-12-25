@@ -73,7 +73,7 @@ exits non-zero on a failure.
 | `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 369 |
 | `harness/hand-test.sh` | Custom Hand math | 39 |
 | `harness/step-test.sh` | What counts as a step up a block or a slab, the camera glide after one | 67 |
-| `harness/cooldown-test.sh` | Item ability lore, when a cooldown starts and how the server corrects it | 52 |
+| `harness/cooldown-test.sh` | Item ability lore, when a cooldown starts and how the server corrects it | 60 |
 | `harness/dark-mode-test.sh` | Dark Mode colors, brightness, areas and when the world is drawn again | 57 |
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |
 | `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects | 36 |

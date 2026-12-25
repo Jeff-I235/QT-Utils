@@ -37,6 +37,9 @@ public final class CooldownTracker {
     private static final long ANSWER_MILLIS = 1500;
     private static final long MILLIS_PER_SECOND = 1000;
     private static final long SECONDS_PER_MINUTE = 60;
+    private static final long MILLIS_PER_TENTH = 100;
+    //Below 10 seconds, tenths are shown
+    private static final long MOST_TENTHS = 99;
     //The server names whole seconds, rounded up, so half a second either way is no difference
     private static final long ROUNDING = 500;
 
@@ -123,16 +126,22 @@ public final class CooldownTracker {
         return running.isEmpty();
     }
 
-    //Whole seconds left, rounded up, so it says 1 until the ability is ready
-    public static long seconds(long millis) {
-        return (millis + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND;
+    //The time left in seconds, such as "65s", "12s" or "3.4s". Rounded up, so it never says 0 too early
+    public static String shortText(long millis) {
+        long tenths = roundUp(millis, MILLIS_PER_TENTH);
+        if (tenths <= MOST_TENTHS) return tenths / 10 + "." + tenths % 10 + "s";
+        return roundUp(millis, MILLIS_PER_SECOND) + "s";
     }
 
-    //The time left as text, such as "12s" or "1m 5s"
+    //The same with minutes from 60 seconds on, such as "1m 5s"
     public static String text(long millis) {
-        long seconds = seconds(millis);
-        if (seconds < SECONDS_PER_MINUTE) return seconds + "s";
+        long seconds = roundUp(millis, MILLIS_PER_SECOND);
+        if (seconds < SECONDS_PER_MINUTE) return shortText(millis);
         return seconds / SECONDS_PER_MINUTE + "m " + seconds % SECONDS_PER_MINUTE + "s";
+    }
+
+    private static long roundUp(long millis, long unit) {
+        return (millis + unit - 1) / unit;
     }
 
     private Running get(String key, long now) {
