@@ -125,10 +125,12 @@ public class GolemFeature extends Feature implements WarpRule {
     private final BooleanSetting confirmWarp;
     private final BooleanSetting cancelQueuedWarp;
     private final BooleanSetting rareDropAlert;
+    private final BooleanSetting oldLobbyAlert;
     private final BooleanSetting muteExplosions;
     private final BooleanSetting hideDamage;
     private final BooleanSetting hideArrows;
     private final GolemWarpGuard warpGuard = new GolemWarpGuard();
+    private final LobbyAge lobbyAge = new LobbyAge();
     private final HighlightSettings highlight;
     private final BooleanSetting waypoint;
     private final ColorSetting waypointColor;
@@ -200,6 +202,8 @@ public class GolemFeature extends Feature implements WarpRule {
         this.alertBanner = registerSetting(new BooleanSetting("Alert Banner", "", false));
         this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
                 "Tier Boost Core, Protection VII and Pearlescent Dye.", false));
+        this.oldLobbyAlert = registerSetting(new BooleanSetting("Old Lobby Alert",
+                "Chat message in a lobby 30 or more days old.", false));
         registerSetting(new HeadingSetting("Chat Messages"));
         this.s4Message = registerSetting(new BooleanSetting("Stage 4 Time", "", false).key("s4_time_in_chat"));
         this.lootWeight = registerSetting(new BooleanSetting("Loot Weight", "", false));
@@ -352,6 +356,7 @@ public class GolemFeature extends Feature implements WarpRule {
         health.reset();
         healthLinger = 0;
         warpGuard.reset();
+        lobbyAge.reset();
         fightClock.reset();
         s4Clock.reset();
         lingerUntilTick = 0;
@@ -442,6 +447,7 @@ public class GolemFeature extends Feature implements WarpRule {
         }
         if (bannerTicks > 0) bannerTicks--;
         tick++;
+        checkLobbyAge(client.level);
 
         GolemStage before = tracker.stage();
         Alert reached = tracker.onTabRead(readStage());
@@ -458,6 +464,13 @@ public class GolemFeature extends Feature implements WarpRule {
             //A rough countdown ending says nothing about when the fight began, so it is timed from the arrival
             fightClock.start(nowMillis(), ServerClock.shared().ticks(), !tracker.isRough());
         }
+    }
+
+    //Says once that the lobby is old enough to restart
+    private void checkLobbyAge(ClientLevel level) {
+        if (!isPartOn(alerts) || !oldLobbyAlert.getValue()) return;
+        long age = level.getOverworldClockTime();
+        if (lobbyAge.update(age, END_AREA.equals(tabList.area()))) QtChat.info(LobbyAge.message(age));
     }
 
     /**

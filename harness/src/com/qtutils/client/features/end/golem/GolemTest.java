@@ -36,6 +36,7 @@ public final class GolemTest {
         dpsText();
         tremor();
         labels();
+        lobbyAge();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -696,6 +697,33 @@ public final class GolemTest {
         check(then.onChat("The ground begins to shake as an End Stone Protector rises from below!") && then.stage() == GolemStage.SUMMONED, "the spawn message still works after it");
         check(then.takeChatAlert() == Alert.STAGE_5, "with its stage 5 alert");
         check(!joinedAt(GolemStage.DISTURBED).onChat(null), "no text is fine");
+    }
+
+    private static void lobbyAge() {
+        long old = 30 * 24_000L;
+        LobbyAge lobby = new LobbyAge();
+        check(!tellsWithin(lobby, old, true, 59), "waits for the tab list after a join");
+        check(lobby.update(old, true), "a lobby of 30 days is old");
+        check(!tellsWithin(lobby, old + 24_000, true, 200), "said once per lobby");
+        lobby.reset();
+        check(tellsWithin(lobby, old, true, 60), "said again in the next lobby");
+        lobby.reset();
+        check(!tellsWithin(lobby, old - 1, true, 200), "just under 30 days is not old");
+        check(lobby.update(old, true), "turning 30 days old while you are there counts");
+        lobby.reset();
+        check(!tellsWithin(lobby, old * 20, false, 200), "only in The End");
+        check(!tellsWithin(lobby, old * 20, true, 59) && !lobby.update(old * 20, false)
+                && !tellsWithin(lobby, old * 20, true, 59), "a tab list still naming the last lobby is not trusted");
+        check(LobbyAge.message(old).equals("This lobby is 30.0 Days old and may restart"), "the message");
+        check(LobbyAge.message(31 * 24_000L + 23_999).equals("This lobby is 31.9 Days old and may restart"),
+                "days are cut off, not rounded");
+    }
+
+    private static boolean tellsWithin(LobbyAge lobby, long age, boolean inTheEnd, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            if (lobby.update(age, inTheEnd)) return true;
+        }
+        return false;
     }
 
     private static void labels() {
