@@ -291,6 +291,16 @@ were not on the auction house in the last 30 days show nothing.
 The prices come from the QTUtils server (`api.qtutils.win`), about once a minute while the feature is on. This
 feature sends nothing about you or your items. A line in the tooltip says so if the prices are over 10 minutes old.
 
+**Item Cooldowns.** Shows how long an item's ability still needs, on SkyBlock. Works for items with a Cooldown line in
+their description. Each way to show it has its own switch:
+
+- **Hotbar Overlay:** the item's hotbar slot fills with your theme color and drains from top to bottom.
+- **Hotbar Countdown:** the seconds left, in the item's bottom left corner.
+- **Cooldown List:** every active cooldown in an on-screen element, hidden while there is none.
+
+The time starts when you click. If you lack the mana it is taken back, and if Hypixel names another time it is corrected.
+Joining another lobby clears it.
+
 ## Visuals
 
 **Info Display.** Small on-screen readouts, each with its own switch and movable in the GUI editor:

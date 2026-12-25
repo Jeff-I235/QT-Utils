@@ -15,6 +15,7 @@
 		"GuiRendererAccessor",
 		"GuiRendererCacheMixin",
 		"HudCacheMixin",
+		"HudSlotMixin",
 		"ItemInHandRendererMixin",
 		"LevelExtractorMixin",
 		"LivingEntityMixin",

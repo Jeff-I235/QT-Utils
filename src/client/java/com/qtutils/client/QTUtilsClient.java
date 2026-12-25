@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.qtutils.client.features.cooldown.ItemCooldownFeature;
 import com.qtutils.client.features.hud.HudInfoFeature;
 import com.qtutils.client.features.players.PlayersFeature;
 import com.qtutils.client.features.players.TagStyleFeature;
@@ -88,6 +89,7 @@ public class QTUtilsClient implements ClientModInitializer {
         FEATURES.register(new SmoothStepFeature());
 
         FEATURES.register(new PriceFeature());
+        FEATURES.register(new ItemCooldownFeature());
 
         FEATURES.register(new DarkModeFeature());
 

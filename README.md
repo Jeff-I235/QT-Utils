@@ -61,6 +61,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 - **Chat History:** keeps your last 5,000 chat lines, brings them back when you rejoin a server, and lets you
   search them with Ctrl+F.
 - **Item Prices:** shows the lowest BIN, the usual sale price and the bazaar prices in an item's tooltip.
+- **Item Cooldowns:** shows how long item abilities still need, on the hotbar or in a list on screen.
 - **QTUtils Players:** see who else uses QTUtils in the tab list by the QT behind their name, and pick the color of yours.
 - **Smooth Steps:** smooths the camera when the Autostep Talisman, a slab or a stair takes you up.
 - **Custom Hand and HUD FPS Limit:** change how your hand looks in first person, and save processor
