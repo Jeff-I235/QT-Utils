@@ -191,7 +191,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         for (Setting<?> setting : crystalHighlight.all()) registerSetting(setting);
         //Any Ender Dragon, which on Hypixel only fly in the Dragon's Nest, and the end crystals on the pillars
         Highlights.add(EnderDragon.class, () -> isPartOn(visuals) && highlight.style().active(),
-                dragon -> dragonHighlight());
+                dragon -> isUp(dragon) ? dragonHighlight() : null);
         Highlights.add(EndCrystal.class, () -> isPartOn(visuals) && crystalHighlight.style().active(),
                 crystal -> crystalHighlight.style());
         registerSetting(new HeadingSetting("During the Fight"));
@@ -412,7 +412,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         if (client.level == null || client.player == null || !isPartOn(hud) && !isPartOn(visuals)) return;
         boolean alive = false;
         for (Entity entity : nearby) {
-            if (entity instanceof EnderDragon dragon && dragon.isAlive() && !dragon.isDeadOrDying()) {
+            if (entity instanceof EnderDragon dragon && isUp(dragon)) {
                 alive = true;
                 break;
             }
@@ -446,6 +446,11 @@ public final class DragonFeature extends Feature implements WarpRule {
             hiddenBars.clear();
         }
         readHealth(client, alive, fill);
+    }
+
+    //Not once it is dead: its body stays for the death animation
+    private static boolean isUp(EnderDragon dragon) {
+        return dragon.isAlive() && !dragon.isDeadOrDying();
     }
 
     //A boss bar's name and fill, to tell whether the server has changed it

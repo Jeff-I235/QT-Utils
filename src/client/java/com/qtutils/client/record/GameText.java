@@ -1,5 +1,6 @@
 package com.qtutils.client.record;
 
+import com.mojang.authlib.properties.Property;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -13,8 +14,10 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -61,6 +64,7 @@ final class GameText {
         out.append(" name=\"").append(stack.getHoverName().getString()).append('"');
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data != null) out.append(" data=").append(data.copyTag());
+        if (stack.is(Items.PLAYER_HEAD)) out.append(" skin=").append(skin(stack.get(DataComponents.PROFILE)));
         ItemLore lore = stack.get(DataComponents.LORE);
         if (lore != null) {
             StringJoiner lines = new StringJoiner(" | ");
@@ -68,5 +72,11 @@ final class GameText {
             out.append(" lore=[").append(lines).append(']');
         }
         return out.toString();
+    }
+
+    private static String skin(ResolvableProfile profile) {
+        if (profile == null) return "none";
+        for (Property textures : profile.partialProfile().properties().get("textures")) return SkinText.of(textures.value());
+        return "none";
     }
 }

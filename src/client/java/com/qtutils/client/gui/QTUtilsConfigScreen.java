@@ -148,7 +148,8 @@ public class QTUtilsConfigScreen extends Screen {
         for (Category category : Category.values()) {
             List<Page> inCategory = new ArrayList<>();
             for (Feature feature : QTUtilsClient.FEATURES.getByCategory(category)) {
-                if (!feature.isSecret()) inCategory.addAll(pagesOf(feature));
+                //One that needs another feature is on that one's page
+                if (!feature.isSecret() && feature.getRequirement() == null) inCategory.addAll(pagesOf(feature));
             }
             pages.addAll(bySubgroup(inCategory));
         }

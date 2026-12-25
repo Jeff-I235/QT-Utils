@@ -17,7 +17,8 @@ import java.util.Set;
 
 /**
  * The page of one feature, or of one part of it: its on and off switch, one row for each of its
- * settings (a heading setting starts a group), then the feature's buttons, if it has any.
+ * settings (a heading setting starts a group), then the feature's buttons, if it has any. The
+ * features that need it follow, each under a heading.
  */
 final class FeaturePage extends Page {
 
@@ -47,12 +48,10 @@ final class FeaturePage extends Page {
         this.feature = feature;
         this.part = part;
         List<Setting<?>> settings;
+        List<Feature> dependents = List.of();
         if (part == null) {
-            rows.add(new ToggleRow(ui, feature.getSwitchName(), linksOf(feature),
-                    feature::isEnabled, value -> {
-                        QTUtilsClient.FEATURES.switchTo(feature, value);
-                        ui.save();
-                    }));
+            dependents = QTUtilsClient.FEATURES.dependentsOf(feature);
+            rows.add(switchRow(ui, feature, dependents.isEmpty() ? "" : "Turning this off turns off everything below."));
             settings = feature.getSettings();
         } else {
             rows.add(new ToggleRow(ui, feature.getSwitchName(), "",
@@ -62,26 +61,34 @@ final class FeaturePage extends Page {
                     }));
             settings = settingsOf(feature, part);
         }
-        for (Setting<?> setting : settings) {
-            Row row = rowFor(ui, setting);
-            if (row == null) continue;
-            if (setting.isAyor()) row.markRisky();
-            rows.add(row);
-        }
+        addSettings(ui, settings);
         List<Feature.Part> parts = feature.getParts();
         if (part == null || part == parts.get(parts.size() - 1)) {
             for (Map.Entry<String, Runnable> action : feature.getPageActions().entrySet()) {
                 rows.add(new ConfirmButtonRow(ui, action.getKey(), action.getValue()));
             }
         }
+        for (Feature dependent : dependents) {
+            rows.add(new HeadingRow(ui, dependent.getPageTitle()));
+            rows.add(switchRow(ui, dependent, dependent.getDescription()));
+            addSettings(ui, dependent.getSettings());
+        }
     }
 
-    //What else the switch changes, or nothing
-    private static String linksOf(Feature feature) {
-        Feature needed = feature.getRequirement();
-        if (needed != null) return "Also turns on " + needed.getSwitchName() + ".";
-        List<String> dependents = QTUtilsClient.FEATURES.dependentsOf(feature).stream().map(Feature::getSwitchName).toList();
-        return dependents.isEmpty() ? "" : "Turning this off also turns off " + String.join(", ", dependents) + ".";
+    private static Row switchRow(UiContext ui, Feature feature, String description) {
+        return new ToggleRow(ui, feature.getSwitchName(), description, feature::isEnabled, value -> {
+            QTUtilsClient.FEATURES.switchTo(feature, value);
+            ui.save();
+        });
+    }
+
+    private void addSettings(UiContext ui, List<Setting<?>> settings) {
+        for (Setting<?> setting : settings) {
+            Row row = rowFor(ui, setting);
+            if (row == null) continue;
+            if (setting.isAyor()) row.markRisky();
+            rows.add(row);
+        }
     }
 
     //A part's settings, then those registered before any part, which all parts share

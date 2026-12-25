@@ -66,6 +66,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
   color of yours.
 - **Golem Sharing:** join a lobby during stage 4 and get the real timer from QTUtils players who were there first.
 - **Smooth Steps:** smooths the camera when the Autostep Talisman, a slab or a stair takes you up.
+- **Smooth Animated Skins:** stops helmets, pets and other heads with animated skins from flickering.
 - **Custom Hand and HUD FPS Limit:** change how your hand looks in first person, and save processor
   time on busy HUDs.
 - **Info Display:** FPS, coordinates, server TPS and server day.
@@ -78,13 +79,13 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 
 While you play SkyBlock, QTUtils sends your name, how your QT looks and which lobby you are in (its id and its clock) to
 the QTUtils server (`api.qtutils.win`), so that QTUtils players in the same lobby can see each other. This is on until you
-turn off Online Status in `/qt` under API, QTUtils Players. The names of other players are never sent. The server confirms
-who you are with Mojang, the way a Minecraft server does, and never gets access to your account. It keeps who is in which lobby in memory only, writes none of it to disk or logs,
-and tells only QTUtils players in your lobby that you are there.
+turn off Online Features in `/qt`, under API. The names of other players are never sent. The server confirms who you are
+with Mojang, the way a Minecraft server does, and never gets access to your account. It keeps who is in which lobby in
+memory only, writes none of it to disk or logs, and tells only QTUtils players in your lobby that you are there.
 
 With Share Stage 4 Timer on, as it is at first, the golem's stage and how long ago you saw stage 4 begin are sent too,
-for the QTUtils players in your lobby who share theirs, also while Golem Tools is off. They do not see who it came from. It
-has its own switch under API, Golem. Turning off Online Status turns it off too.
+for the QTUtils players in your lobby who share theirs, also while Golem Tools is off. They do not see who it came from.
+It has its own switch on the same page. Turning off Online Features turns it off too.
 
 Item Prices only downloads price lists. As with any website, the server and Cloudflare in front of it can see your IP
 address. Nothing else leaves your computer.

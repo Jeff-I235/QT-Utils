@@ -72,12 +72,13 @@ exits non-zero on a failure.
 | `harness/highlight-test.sh` | Highlight modes, settings, theme-following colors | 39 |
 | `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 369 |
 | `harness/hand-test.sh` | Custom Hand math | 39 |
+| `harness/skins-test.sh` | Which skin a head shows while the next one loads or is missing, telling items apart | 16 |
 | `harness/step-test.sh` | What counts as a step up a block or a slab, the camera glide after one | 67 |
 | `harness/cooldown-test.sh` | Item ability lore, when a cooldown starts and how the server corrects it | 60 |
 | `harness/dark-mode-test.sh` | Dark Mode colors, brightness, areas and when the world is drawn again | 57 |
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |
-| `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects | 36 |
-| `harness/price-test.sh` | Item price keys, odd price warnings, the listing price, the auction price sign, bazaar prices as text, last seen prices, price age | 51 |
+| `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects, naming skins | 39 |
+| `harness/price-test.sh` | Item price keys, odd price warnings, the listing price, the auction price sign, bazaar prices as text, last seen prices, amounts in sacks, price age | 61 |
 | `harness/players-test.sh` | Player names and the lobby in the tab list, what is remembered about players, when to check in, waiting after failures | 72 |
 | `harness/arrow-test.sh` | Matching the extra arrows of a shot to their shooter, telling players from mobs built as players | 15 |
 | `harness/rules-test.sh` | The rules behind hiding and highlighting | 10 |

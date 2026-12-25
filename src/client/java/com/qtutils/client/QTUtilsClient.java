@@ -7,6 +7,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.qtutils.client.features.cooldown.ItemCooldownFeature;
 import com.qtutils.client.features.hud.HudInfoFeature;
+import com.qtutils.client.features.players.OnlineFeature;
 import com.qtutils.client.features.players.PlayersFeature;
 import com.qtutils.client.features.players.TagStyleFeature;
 import com.qtutils.client.features.price.PriceFeature;
@@ -33,6 +34,7 @@ import com.qtutils.client.features.end.golem.GolemTrackerFeature;
 import com.qtutils.client.features.end.zealot.ZealotTrackerFeature;
 import com.qtutils.client.features.render.CustomHandFeature;
 import com.qtutils.client.features.render.HudFpsLimiterFeature;
+import com.qtutils.client.features.render.SmoothSkinsFeature;
 import com.qtutils.client.features.render.SmoothStepFeature;
 import com.qtutils.client.features.render.dark.DarkModeFeature;
 import com.qtutils.client.features.util.RareDropTest;
@@ -88,6 +90,7 @@ public class QTUtilsClient implements ClientModInitializer {
         CustomHandFeature customHandFeature = new CustomHandFeature();
         FEATURES.register(customHandFeature);
         FEATURES.register(new SmoothStepFeature());
+        FEATURES.register(new SmoothSkinsFeature());
 
         FEATURES.register(new PriceFeature());
         FEATURES.register(new ItemCooldownFeature());
@@ -117,10 +120,12 @@ public class QTUtilsClient implements ClientModInitializer {
         WarpCooldownFeature warpCooldownFeature = new WarpCooldownFeature();
         FEATURES.register(warpCooldownFeature);
 
-        PlayersFeature playersFeature = new PlayersFeature();
+        OnlineFeature onlineFeature = new OnlineFeature();
+        FEATURES.register(onlineFeature);
+        PlayersFeature playersFeature = new PlayersFeature(onlineFeature);
         FEATURES.register(playersFeature);
         FEATURES.register(new TagStyleFeature(playersFeature));
-        FEATURES.register(new GolemSharingFeature(end.stage4(), playersFeature));
+        FEATURES.register(new GolemSharingFeature(end.stage4(), onlineFeature));
 
         FEATURES.register(MuteSoundsFeature.portals());
         FEATURES.register(MuteSoundsFeature.endermen());

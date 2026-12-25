@@ -24,6 +24,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 
 import java.util.HashMap;
 import java.util.List;
@@ -58,6 +59,11 @@ public final class PriceFeature extends Feature {
     private volatile KeyedItem lastItem = new KeyedItem(null, null);
 
     private record KeyedItem(CustomData data, String key) {}
+
+    //The same for how many are in the sack
+    private volatile SackItem lastSack = new SackItem(null, null);
+
+    private record SackItem(ItemLore description, SackAmount amount) {}
 
     public PriceFeature() {
         super("Item Prices", "", Category.ITEMS, false);
@@ -157,7 +163,7 @@ public final class PriceFeature extends Feature {
         String key = keyOf(stack.get(DataComponents.CUSTOM_DATA));
         if (key == null) return;
         if (DebugMode.isEnabled()) lines.add(Component.literal("Price key: " + key).withStyle(ChatFormatting.DARK_GRAY));
-        long minutesOld = Math.max(addAuction(key, stack.getCount(), lines), addBazaar(key, stack.getCount(), lines));
+        long minutesOld = Math.max(addAuction(key, stack.getCount(), lines), addBazaar(key, stack, lines));
         if (minutesOld > 0) lines.add(warning("Prices are " + minutesOld + " minutes old"));
     }
 
@@ -167,7 +173,7 @@ public final class PriceFeature extends Feature {
         if (table == null) return 0;
         Price price = table.get(key);
         if (price == null) return addLastSeen(table, table.lastSeen(key), count, lines);
-        lines.add(priceLine("Lowest BIN", price.low(), count));
+        lines.add(priceLine("Lowest BIN", price.low(), count, ""));
         if (usualPrice.getValue() && price.median() > 0) lines.add(usualLine(price, count));
         if (oddPrices.getValue()) addWarning(price, count, lines);
         return table.minutesOld(QtServer.now());
@@ -182,19 +188,32 @@ public final class PriceFeature extends Feature {
         return table.minutesOld(now);
     }
 
-    //The same for the bazaar
-    private long addBazaar(String key, int count, List<Component> lines) {
+    //The same for the bazaar. An item in a sack counts as many as are stored
+    private long addBazaar(String key, ItemStack stack, List<Component> lines) {
         PriceTable<BazaarPrice> table = isPartOn(bazaarPage) ? bazaar.table() : null;
         BazaarPrice price = table == null ? null : table.get(key);
         if (price == null) return 0;
-        if (price.buy() > 0) lines.add(priceLine("Bazaar Buy Price", price.buy(), count));
-        if (price.sell() > 0) lines.add(priceLine("Bazaar Sell Price", price.sell(), count));
+        SackAmount stored = storedIn(stack.get(DataComponents.LORE));
+        long count = stored == null ? stack.getCount() : stored.count();
+        String mark = stored == null || stored.exact() ? "" : "~";
+        if (price.buy() > 0) lines.add(priceLine("Bazaar Buy Price", price.buy(), count, mark));
+        if (price.sell() > 0) lines.add(priceLine("Bazaar Sell Price", price.sell(), count, mark));
         return table.minutesOld(QtServer.now());
     }
 
-    //The price of the whole stack, then of one: 505.6 Coins (7.9 each)
-    private Component priceLine(String label, double each, int count) {
-        return line(label, BazaarPrice.coins(each * count) + " Coins",
+    //Null for an item that is not in a sack, or of which there are none
+    private SackAmount storedIn(ItemLore description) {
+        if (description == null) return null;
+        SackItem last = lastSack;
+        if (last.description() == description) return last.amount();
+        SackAmount amount = SackAmount.find(description.lines().stream().map(Component::getString).toList());
+        lastSack = new SackItem(description, amount);
+        return amount;
+    }
+
+    //The price of all of them, then of one: 505.6 Coins (7.9 each). The mark is a ~ if the count is not exact
+    private Component priceLine(String label, double each, long count, String mark) {
+        return line(label, mark + BazaarPrice.coins(each * count) + " Coins",
                 count == 1 ? "" : " (" + BazaarPrice.coins(each) + " each)");
     }
 

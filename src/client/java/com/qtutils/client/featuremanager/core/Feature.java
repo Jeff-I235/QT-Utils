@@ -160,7 +160,8 @@ public abstract class Feature {
     /**
      * Returns the feature this one cannot work without. When the player turns this one on, the other
      * comes on too, and when they turn the other off, this one goes off; see
-     * {@link FeatureManager#switchTo}. For features with a single page.
+     * {@link FeatureManager#switchTo}. It has no page of its own: its switch and settings are on the
+     * other's page, under this one's page title. For features without parts.
      *
      * @return the other feature, or {@code null}
      */

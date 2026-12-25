@@ -23,7 +23,7 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 public final class GolemSharingFeature extends Feature implements LobbyTopic {
 
     private final SharedS4 stage4;
-    private final Feature onlineStatus;
+    private final Feature online;
     private final Stage4Watch watch;
     private TabList tabList;
     private ClientLevel lastLevel;
@@ -33,14 +33,14 @@ public final class GolemSharingFeature extends Feature implements LobbyTopic {
      * Creates the feature.
      *
      * @param stage4       what is known about stage 4
-     * @param onlineStatus the feature whose check-in this goes along with
+     * @param online the feature whose check-in this goes along with
      */
-    public GolemSharingFeature(SharedS4 stage4, Feature onlineStatus) {
+    public GolemSharingFeature(SharedS4 stage4, Feature online) {
         super("Golem Sharing",
-                "Tells QTUtils players in your lobby when stage 4 began, and you what they know, for the S4 timer of Golem Tools.",
+                "Tells the QTUtils players in your lobby when stage 4 began, and shows you what they know in the S4 timer of Golem Tools.",
                 Category.API, true);
         this.stage4 = stage4;
-        this.onlineStatus = onlineStatus;
+        this.online = online;
         this.watch = new Stage4Watch(ServerClock.shared(), stage4);
         observeTabList(tab -> tabList = tab);
         observeChat((text, now, hidden) -> watch.onChat(text, QtServer.now()));
@@ -59,7 +59,7 @@ public final class GolemSharingFeature extends Feature implements LobbyTopic {
 
     @Override
     public Feature getRequirement() {
-        return onlineStatus;
+        return online;
     }
 
     @Override

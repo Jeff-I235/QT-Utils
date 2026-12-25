@@ -18,7 +18,7 @@ public record LastSeen(long price, long seenAt, Price usual) {
     private static final int MINUTES_PER_HOUR = 60;
     private static final int MINUTES_PER_DAY = 1_440;
 
-    //Such as "Last seen 4.50m, 0d 3h 12m ago", for a stack of this many
+    //Such as "Last seen 4.50m, 3h 12m ago", for a stack of this many
     public String text(int count, long now) {
         return "Last seen " + shortCoins(price * count) + ", " + age(now - seenAt) + " ago";
     }
@@ -35,9 +35,12 @@ public record LastSeen(long price, long seenAt, Price usual) {
         return String.format(Locale.ROOT, "%d.%02d", amount / unit, amount % unit * 100 / unit);
     }
 
+    //Starts at the largest unit there is: 56m, 2h 24m, 3d 0h 5m
     static String age(long ms) {
         long minutes = Math.max(0, ms) / MS_PER_MINUTE;
-        return minutes / MINUTES_PER_DAY + "d " + minutes % MINUTES_PER_DAY / MINUTES_PER_HOUR + "h "
-                + minutes % MINUTES_PER_HOUR + "m";
+        String text = minutes % MINUTES_PER_HOUR + "m";
+        if (minutes >= MINUTES_PER_HOUR) text = minutes % MINUTES_PER_DAY / MINUTES_PER_HOUR + "h " + text;
+        if (minutes >= MINUTES_PER_DAY) text = minutes / MINUTES_PER_DAY + "d " + text;
+        return text;
     }
 }

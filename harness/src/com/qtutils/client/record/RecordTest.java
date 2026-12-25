@@ -1,9 +1,11 @@
 package com.qtutils.client.record;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +27,7 @@ public final class RecordTest {
         dump();
         packets();
         recording();
+        skins();
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -42,6 +45,17 @@ public final class RecordTest {
         for (int i = 0; i < 500; i++) many.add(i);
         check(ObjectDump.describe(many, value -> null).endsWith("99, +400]"), "long lists are cut");
         check(ObjectDump.describe(null, value -> null).equals("null"), "nothing is null");
+    }
+
+    private static void skins() {
+        String json = "{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/3cde84aa3f5a6c1b8bc0c6b5f0b3e1d2\"}}}";
+        check(SkinText.of(encoded(json)).equals("3cde84aa3f5a"), "a skin is named by its texture");
+        check(SkinText.of(encoded("{\"textures\":{}}")).equals("none") && SkinText.of("").equals("none"), "no texture");
+        check(SkinText.of("%%%").equals("unreadable"), "a broken skin");
+    }
+
+    private static String encoded(String text) {
+        return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
     }
 
     private static void packets() {

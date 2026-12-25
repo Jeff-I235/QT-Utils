@@ -1,5 +1,6 @@
 package com.qtutils.client.features.price;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -21,6 +22,7 @@ public final class PriceTest {
         bazaar();
         age();
         lastSeen();
+        sacks();
         System.out.println((passed + failed) + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -86,6 +88,17 @@ public final class PriceTest {
         check("ten minutes", table.minutesOld(595_000) == 10);
     }
 
+    private static void sacks() {
+        check("in a sack", new SackAmount(1_136, true).equals(SackAmount.find(
+                List.of("Enchanted Combat Sack", "", "Stored: 1,136/20.4k", "", "Right-Click for stack!"))));
+        check("one", new SackAmount(1, true).equals(SackAmount.find(List.of("Stored: 1/640"))));
+        check("a full one", new SackAmount(1_234_567, true).equals(SackAmount.find(List.of("Stored: 1,234,567/1,500,000"))));
+        check("shortened", new SackAmount(1_200_000, false).equals(SackAmount.find(List.of("Stored: 1.2M/2M"))));
+        check("shortened thousands", new SackAmount(20_400, false).equals(SackAmount.find(List.of("Stored: 20.4k/20.4k"))));
+        check("empty", SackAmount.find(List.of("Stored: 0/20.4k")) == null);
+        check("not in a sack", SackAmount.find(List.of("Stored: Diamonds", "Stored 5/10", "")) == null && SackAmount.find(List.of()) == null);
+    }
+
     private static void lastSeen() {
         check("small prices stay whole", LastSeen.shortCoins(999).equals("999"));
         check("thousands", LastSeen.shortCoins(1_000).equals("1.00k"));
@@ -93,13 +106,16 @@ public final class PriceTest {
         check("millions", LastSeen.shortCoins(1_239_999).equals("1.23m"));
         check("a zero after the point is kept", LastSeen.shortCoins(4_050_000).equals("4.05m"));
         check("billions", LastSeen.shortCoins(127_999_750_000L).equals("127.99b"));
-        check("just now", LastSeen.age(59_999).equals("0d 0h 0m"));
-        check("under an hour", LastSeen.age(3_599_999).equals("0d 0h 59m"));
+        check("just now", LastSeen.age(59_999).equals("0m"));
+        check("under an hour", LastSeen.age(3_599_999).equals("59m"));
+        check("an hour", LastSeen.age(3_600_000).equals("1h 0m"));
+        check("under a day", LastSeen.age((23 * 60 + 59) * 60_000L).equals("23h 59m"));
+        check("a day", LastSeen.age((24 * 60 + 5) * 60_000L).equals("1d 0h 5m"));
         check("days, hours and minutes", LastSeen.age(((2 * 24 + 23) * 60 + 5) * 60_000L).equals("2d 23h 5m"));
-        check("clock ahead", LastSeen.age(-5_000).equals("0d 0h 0m"));
+        check("clock ahead", LastSeen.age(-5_000).equals("0m"));
         LastSeen last = new LastSeen(1_000, -60_000, new Price(0, 0, 0, 0, 0));
-        check("one", last.text(1, 60_000).equals("Last seen 1.00k, 0d 0h 2m ago"));
-        check("whole stack", last.text(64, 60_000).equals("Last seen 64.00k, 0d 0h 2m ago"));
+        check("one", last.text(1, 60_000).equals("Last seen 1.00k, 2m ago"));
+        check("whole stack", last.text(64, 60_000).equals("Last seen 64.00k, 2m ago"));
         PriceTable<Price> table = new PriceTable<>(Map.of(), Map.of("A", last), 0);
         check("not for sale", table.get("A") == null && table.lastSeen("A") == last);
         check("never seen", table.lastSeen("B") == null);

@@ -7,6 +7,6 @@ src="$here/src/client/java/com/qtutils/client/record"
 out="$here/harness/out/record"
 rm -rf "$out"
 mkdir -p "$out"
-javac -d "$out" "$src"/RecordSource.java "$src"/Recorder.java "$src"/ObjectDump.java \
+javac -d "$out" "$src"/RecordSource.java "$src"/Recorder.java "$src"/ObjectDump.java "$src"/SkinText.java \
   "$here"/harness/src/com/qtutils/client/record/RecordTest.java
 java -cp "$out" com.qtutils.client.record.RecordTest

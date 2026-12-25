@@ -4,7 +4,7 @@ Everything QTUtils does, with its settings and commands. Setup is in the [README
 
 Open the settings with `/qt`. Every on-screen element can be moved, resized and recolored with
 `/qt gui`. Each feature has its own switch, and most have switches for their parts. **Everything is
-off the first time you start the mod**, except the two features under [API](#api), so turn on only what you want.
+off the first time you start the mod**, except [Online Features](#online-features), so turn on only what you want.
 
 ## Use at your own risk
 
@@ -68,7 +68,7 @@ has its own switch.
 - **Golem S4 Timer:** counts up from stage 4 (Since S4: 3m 12s). It starts at Hypixel's tremor
   message, a couple of seconds before the tab list shows stage 4. When stage 5 is reached, the time
   stage 4 took is printed in chat. Joining during stage 4 starts the timer at 0,
-  unless [Share Stage 4 Timer](#golem) knows better.
+  unless [Share Stage 4 Timer](#online-features) knows better.
 - **Health Bar:** a bar for the spawned golem. Its name uses the element's
   primary color and the bar its secondary color, which you set in the GUI editor. The numbers come
   from the golem's name tag, so you need to be close, and they change in steps of about 0.1M. After
@@ -247,7 +247,7 @@ Prices in an item's tooltip while you are on SkyBlock. The two pages are under I
 **Auction House**
 
 - **Lowest BIN:** the cheapest Buy It Now listing. A stack shows the price of the whole stack, then of one.
-  If nobody is selling the item it says `None (Last seen 4.50m, 0d 3h 12m ago)`: the last lowest BIN, for the whole
+  If nobody is selling the item it says `None (Last seen 4.50m, 3h 12m ago)`: the last lowest BIN, for the whole
   stack, and how long ago it was there. It is cut off after two decimals and shown for up to 30 days.
 - **Usual Price:** the middle price of recent BIN sales, with how many sold and over how long. A `~` means
   fewer than 10 sold, so it is only a hint.
@@ -264,6 +264,7 @@ Prices in an item's tooltip while you are on SkyBlock. The two pages are under I
 
 - The insta-buy and insta-sell price of a bazaar item. A stack shows the price of the whole stack, then
   of one. Enchanted books are included.
+- In a sack, the price is for everything stored of that item, then for one. With none stored it is for one.
 
 On both pages:
 
@@ -332,41 +333,44 @@ with it. Jumps, going down and teleports look as always, and so does third perso
 - Only the camera moves: you walk, aim and hit exactly as without it. While you hold attack or use, nothing is
   smoothed, so that you see what you aim at.
 
+**Smooth Animated Skins.** Heads with an animated skin, such as helmets and pets, no longer flash a plain player head in
+the first round of the animation. They keep the last picture until the next one is there, so that round can look a little
+slower. It works in menus, in your hand, on anyone's head and for pets that follow you. The very first picture of a head can still flash once.
+
 **HUD FPS Limit.** Redraws the HUD only as often as you choose (20 up to Unlimited) and shows the last
 picture on the frames in between. This saves a lot of processor time on HUDs with many elements. The
 crosshair, hotbar, chat and health update at that rate. Menus are not affected.
 
 ## API
 
-Features that use the QTUtils server. What they send is in the [README](../README.md#what-the-mod-sends).
+### Online Features
 
-### QTUtils Players
+Connects you with the QTUtils players in your lobby. Everything here is on at first and has its settings on this one page.
+What it sends is in the [README](../README.md#what-the-mod-sends).
 
-Shows a bold **QT** behind the names of players in your lobby who also use QTUtils in the tab list on SkyBlock, your own
-included. New players in your lobby can take up to 30 seconds to show.
+The **Online Features** switch at the top is for all of it. While it is off nothing is sent, you see nobody and nobody sees
+you. Turning it off turns off everything below, and turning on anything below turns it on.
 
-- **Online Status:** on at first. While it is off nothing is sent, you see no QTs and nobody sees yours.
-  Turning it off also turns off everything that shares with other players, such as Share Stage 4 Timer.
-- **Show Online Players:** hides the QTs for you only.
+**QTUtils Players**
+
+- **Show Online Players:** a bold **QT** behind the names of players in your lobby who also use QTUtils, in the tab list on
+  SkyBlock, your own included. New players in your lobby can take up to 30 seconds to show. With this off, they still see
+  yours.
 - **QT Color:** the color of your own QT, which everyone with QTUtils sees. It follows your theme's primary color until
   you pick one. Others can take a few minutes to see a change.
 
-For this, your name, how your QT looks and the lobby you are in are sent to the QTUtils server while you play SkyBlock,
-and QTUtils players in your lobby see you too. Nothing about the other
-players is sent, and none of it is saved to disk. SkyHanni's compact tab
-list shows the QTs too, unless its option to hide emblems is on. In other mods' tab lists the QT gets the closest of
-Minecraft's 16 text colors, or is not shown.
+SkyHanni's compact tab list shows the QTs too, unless its option to hide emblems is on. In other mods' tab lists the QT gets
+the closest of Minecraft's 16 text colors, or is not shown.
 
-### Golem
+**Golem**
 
-**Share Stage 4 Timer:** if you join a lobby during stage 4, the S4 timer and the Stage 4 Time message use the real start
-from a QTUtils player who saw it, instead of starting at 0. If nobody there saw it, the timer counts from the first of
-you to arrive, with a `~` in front.
+- **Share Stage 4 Timer:** if you join a lobby during stage 4, the S4 timer and the Stage 4 Time message use the real start
+  from a QTUtils player who saw it, instead of starting at 0. If nobody there saw it, the timer counts from the first of
+  you to arrive, with a `~` in front.
 
-It works both ways: you only get timers while you share yours. It is on at first, and
-turning it on also turns on Online Status. Yours is shared even with Golem Tools off or its S4 timer hidden, but you need
-Golem Tools to see the time.
-It can take a few seconds after joining. Your average spawn time in the Golem Tracker still counts only your own wait.
+It works both ways: you only get timers while you share yours. Yours is shared even with Golem Tools off or its S4 timer
+hidden, but you need Golem Tools to see the time. It can take a few seconds after joining. Your average spawn time in the
+Golem Tracker still counts only your own wait.
 
 ## The settings window
 
