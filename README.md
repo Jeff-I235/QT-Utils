@@ -80,15 +80,22 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 
 ## What the mod sends
 
-While you play SkyBlock, QTUtils sends your name, how your QT looks and which lobby you are in (its id and its clock) to
-the QTUtils server (`api.qtutils.win`), so that QTUtils players in the same lobby can see each other. This is on until you
-turn off Online Features in `/qt`, under API. The names of other players are never sent. The server confirms who you are
-with Mojang, the way a Minecraft server does, and never gets access to your account. It keeps who is in which lobby in
-memory only, writes none of it to disk or logs, and tells only QTUtils players in your lobby that you are there.
+Online Features let QTUtils players in the same lobby help each other out:
 
-With Share Stage 4 Timer on, as it is at first, the golem's stage and how long ago you saw stage 4 begin are sent too,
-for the QTUtils players in your lobby who share theirs, also while Golem Tools is off. They do not see who it came from.
-It has its own switch on the same page. Turning off Online Features turns it off too.
+- **See who else has QTUtils:** a **QT** behind their name in the tab list, in a color each player picks.
+- **Shared stage 4 timers:** join late and still see when stage 4 really began.
+- **Shared Zealot tracking** *(coming soon)*: a better count of how close the golem is, from what all of you see.
+
+**You are in control.** Online Features are on at first, and you can turn them off or back on at any time in `/qt`, under
+API. While they are off, they send nothing.
+
+**What is sent:** your name, how your QT looks, which lobby you are in (its id and clock) and, if you share timers, the
+golem's stage and when you saw stage 4 begin. It goes to our server, `api.qtutils.win`, and never includes the names of
+other players. Mojang confirms it is really you, so nobody can pretend to be you, and we never get access to your account.
+
+**What is kept:** nothing about you is ever saved to disk. It stays in memory while it is needed, and only QTUtils players
+in your lobby are told you are there. Timers are shared without saying who they came from. We only save anonymous totals,
+such as how many players were online, to keep the server running well.
 
 Item Prices only downloads price lists. As with any website, the server and Cloudflare in front of it can see your IP
 address. Nothing else leaves your computer.
