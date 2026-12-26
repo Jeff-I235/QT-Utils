@@ -109,6 +109,7 @@ public final class VoidgloomFeature extends Feature {
     private final BooleanSetting bossCountdown;
     private final ChoiceSetting countdownPlace;
     private final BooleanSetting hideOthers;
+    private final BooleanSetting hideLasers;
 
     private final BossHealth health = new BossHealth();
     private VoidgloomFight fight = new VoidgloomFight();
@@ -162,8 +163,10 @@ public final class VoidgloomFeature extends Feature {
                 List.of(new ChoiceSetting.Option(AT_FEET, "Feet"), new ChoiceSetting.Option(AT_CHEST, "Chest"),
                         new ChoiceSetting.Option(AT_HEAD, "Head")), AT_CHEST));
         this.hideOthers = registerSetting(new BooleanSetting("Hide Other Bosses",
-                "While yours is alive. For safety they show again for the rest of a boss you have not damaged for 5 seconds.",
+                "With their lasers. For safety they show again for the rest of a boss you have not damaged for 5 seconds.",
                 false));
+        this.hideLasers = registerSetting(new BooleanSetting("Hide Other Lasers",
+                "Only the lasers, with the same safety.", false));
 
         observeSidebar(sidebar -> bossIsUp = saysBossIsUp(sidebar.lines()));
         observeEntities(entities -> nearby = entities);
@@ -256,9 +259,12 @@ public final class VoidgloomFeature extends Feature {
         if (dead) return;
         damage.update(bossId, ServerClock.shared().ticks(), health.fraction(), fight.hitsLeft(),
                 boss != null && fight.laser() == Laser.BEAMS);
-        if (isPartOn(visuals) && hideOthers.getValue() && damage.isTrusted()) {
-            hideOtherBosses(client.level, boss, client.player.getScoreboardName());
-        }
+        //Without the own boss in sight there is no telling what is its own
+        if (boss == null || !damage.isTrusted() || !isPartOn(visuals)) return;
+        boolean bosses = hideOthers.getValue();
+        if (!bosses && !hideLasers.getValue()) return;
+        //Hiding the bosses takes their lasers along, whatever the other switch says
+        hideBeams(boss, findOthers(client.level, client.player.getScoreboardName(), bosses));
     }
 
     private boolean hidesAny() {
@@ -266,13 +272,14 @@ public final class VoidgloomFeature extends Feature {
     }
 
     /**
-     * Notes every Voidgloom Seraph that is not the player's own, with its name, timer and owner tag, and its beams.
+     * Finds every Voidgloom Seraph that is not the player's own.
      *
      * @param level  the world
-     * @param own    the player's boss, or {@code null} while it is out of sight
      * @param player the player's name
+     * @param hide   whether to hide them too, with their name, timer and owner tags
+     * @return the bosses
      */
-    private void hideOtherBosses(ClientLevel level, EnderMan own, String player) {
+    private List<EnderMan> findOthers(ClientLevel level, String player, boolean hide) {
         List<EnderMan> others = new ArrayList<>();
         for (Entity entity : nearby) {
             if (!(entity instanceof EnderMan boss) || boss.getId() == bossId) continue;
@@ -283,17 +290,18 @@ public final class VoidgloomFeature extends Feature {
             int ownerTag = ownerTagOf(level, id);
             if (ownerTag != 0 && player.equals(VoidgloomTag.owner(nameOf(level.getEntity(ownerTag))))) continue;
             others.add(boss);
+            if (!hide) continue;
             hidden.add(id);
             if (named) hidden.add(nameTag);
             int timer = id + VoidgloomTag.TIMER_OFFSET;
             if (!VoidgloomTag.time(nameOf(level.getEntity(timer))).isEmpty()) hidden.add(timer);
             if (ownerTag != 0) hidden.add(ownerTag);
         }
-        //Without the own boss in sight there is no telling which beams are its own
-        if (own != null && !others.isEmpty()) hideBeams(own, others);
+        return others;
     }
 
     private void hideBeams(EnderMan own, List<EnderMan> others) {
+        if (others.isEmpty()) return;
         for (Entity entity : nearby) {
             if (!(entity instanceof Guardian)) continue;
             double nearest = Double.MAX_VALUE;

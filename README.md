@@ -57,7 +57,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 - **Dragon Tools and Dragon Tracker:** spawn countdown, health bar, highlights, fight report with
   loot quality and DPS, and your lifetime dragon kills and drops.
 - **Voidgloom Tools:** for the Enderman Slayer boss: health bar, shield counter, glyph and laser timers, a warning
-  while you can still kill it before the last laser, and hiding other players' bosses.
+  while you can still kill it before the last laser, and hiding other players' bosses or only their lasers.
 - **Rare drop alerts:** notifies you when you get a rare drop from the golem or a dragon.
 - **Warp Cooldown:** holds back a warp that Hypixel would refuse right after joining a lobby, and can
   send it for you once the wait is over.

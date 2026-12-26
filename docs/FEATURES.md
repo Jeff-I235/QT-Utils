@@ -235,6 +235,8 @@ other players' bosses and glyphs never set anything off.
 - **Hide Other Bosses:** hides other players' Voidgloom Seraphs, their name tags and their laser beams while yours is alive. If you do no damage
   to your boss for 5 seconds, they show again until your next boss, in case the wrong one was hidden. Time under the
   laser's beams does not count. Beams within 3 blocks of your boss always show, and so do all glyphs and heads.
+- **Hide Other Lasers:** hides only the laser beams of other players' bosses, with the same safety. It works on its own,
+  whether Hide Other Bosses is on or off.
 
 ### Rare drop alerts
 
