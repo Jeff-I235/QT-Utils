@@ -57,8 +57,8 @@ Its page is under The End, then Zealot. Each kind has its own switch and color:
 - **Ender Chest Zealots:** Zealots and Bruisers holding an Ender Chest.
 - **Special Zealots**
 
-**Style** is a hitbox, a glow or both. The glow always shows through walls, the hitbox only with **Hitbox Through
-Walls** on.
+**Style** is a hitbox, a glow or both. Neither shows through walls: a Zealot peeking out from behind
+a block glows only where you can see it.
 
 ### Golem Tools
 

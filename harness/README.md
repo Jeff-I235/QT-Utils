@@ -73,7 +73,7 @@ exits non-zero on a failure.
 | `harness/slayer-test.sh` | Voidgloom Seraph tags, its health on the entity, shield speed, laser and last laser timing, following a glyph, when other bosses may be hidden, whose a beam is | 124 |
 | `harness/zealot-highlight-test.sh` | Telling Zealots from other endermen, and which kind each is | 29 |
 | `harness/tracker-test.sh` | Golem Tracker stats and spawn waits, loot labels, boss events, once-per-kill loot counting, older labels left out, drop rates, `/qt golemstats set`, Warp Cooldown gate, queue and same-island warps, the golem's stage 4 warp confirmation and queued-warp cancel, the warp rule registry, the menu path to the Combat Wisdom and pity tab widgets, the missing-widget counter | 152 + 18 |
-| `harness/highlight-test.sh` | Highlight modes, settings, theme-following colors | 39 |
+| `harness/highlight-test.sh` | Highlight modes, settings, theme-following colors | 41 |
 | `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 369 |
 | `harness/hand-test.sh` | Custom Hand math | 39 |
 | `harness/skins-test.sh` | Which skin a head shows while the next one loads or is missing, telling items apart | 16 |

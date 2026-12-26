@@ -115,6 +115,11 @@ public final class HighlightTest {
         check(style.mode() == HighlightMode.BOTH && style.argb() == 0xFF336699 && !style.throughWalls(), "the style follows the settings");
         HighlightSettings glow = new HighlightSettings(() -> 0, HighlightMode.GLOW);
         check(glow.style().mode() == HighlightMode.GLOW, "the default mode is kept");
+        HighlightStyle hidden = new HighlightStyle(HighlightMode.GLOW, 0x00336699, false, false);
+        check(HighlightStyle.isOnlyInSight(hidden.outlineColor()) && (hidden.outlineColor() & 0xFFFFFF) == 0x336699,
+                "a glow blocks hide is marked and keeps its color");
+        check(glow.style().outlineColor() == glow.style().argb() && !HighlightStyle.isOnlyInSight(glow.style().outlineColor()),
+                "any other glow is not marked");
     }
 
     private static void check(boolean condition, String what) {

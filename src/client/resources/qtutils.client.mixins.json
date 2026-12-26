@@ -26,10 +26,15 @@
 		"PlayerHeadSpecialRendererMixin",
 		"PlayerSkinRenderCacheMixin",
 		"PlayerTabOverlayMixin",
+		"PreparedFrameMixin",
+		"RenderSetupAccessor",
+		"RenderTypeAccessor",
 		"ScreenEffectRendererMixin",
 		"SoundEngineMixin",
 		"SpriteContentsAccessor",
-		"SpriteSourcesAccessor"
+		"SpriteSourcesAccessor",
+		"SubmitNodeCollectionMixin",
+		"TextureBindingAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
