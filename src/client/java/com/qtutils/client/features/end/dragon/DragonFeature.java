@@ -205,11 +205,11 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.cancelOnSpawn = registerSetting(new BooleanSetting("Cancel Queued Warp on Dragon Spawn", "", false));
         this.cancelOnEyes = registerSetting(new BooleanSetting("Cancel Queued Warp on Eye Placed",
                 "Also when 5 or more are already in.", false));
-        registerHudWidget(new SpawnCard());
+        registerHudWidget(new SpawnCard(), showSpawn);
         registerHudWidget(new HealthBarWidget("dragon_health", "Dragon Health", 0.37, 0.07,
                 () -> isPartOn(hud) && showHealthBar.getValue(),
                 this::healthDisplay, this::healthBarRgb,
-                new HealthBarWidget.Display("Superior Dragon", 0.47, "4.2M / 9M (47%)")));
+                new HealthBarWidget.Display("Superior Dragon", 0.47, "4.2M / 9M (47%)")), showHealthBar);
         observeSidebar(shown -> sidebar = shown);
         observeTabList(shown -> tabList = shown);
         observeEntities(entities -> nearby = entities);

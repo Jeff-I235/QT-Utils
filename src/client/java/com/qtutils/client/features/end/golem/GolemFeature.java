@@ -251,14 +251,14 @@ public class GolemFeature extends Feature implements WarpRule {
                 () -> isEnabled() && isPartOn(visuals) && hideDamage.getValue() && inFightWindow(),
                 GolemFeature::isDamageNumber);
         WorldGizmos.register(this::drawWaypoint);
-        registerHudWidget(new StageCard());
-        registerHudWidget(new LocationCard());
-        registerHudWidget(new SpawnCard());
-        registerHudWidget(new S4Card());
+        registerHudWidget(new StageCard(), showStage);
+        registerHudWidget(new LocationCard(), showLocation);
+        registerHudWidget(new SpawnCard(), showSpawn);
+        registerHudWidget(new S4Card(), showS4Timer);
         registerHudWidget(new HealthBarWidget("golem_health", "Golem Health", 0.37, 0.14,
                 () -> isPartOn(hud) && showHealthBar.getValue(),
                 this::healthDisplay, () -> 0,
-                new HealthBarWidget.Display("End Stone Protector", 0.62, "3.1M / 5M (62%)")));
+                new HealthBarWidget.Display("End Stone Protector", 0.62, "3.1M / 5M (62%)")), showHealthBar);
         WarpRules.register(this);
     }
 

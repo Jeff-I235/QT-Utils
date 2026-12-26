@@ -50,6 +50,8 @@ public class QTUtilsConfigScreen extends Screen {
     private static final int BAR_WIDTH = 3;
     private static final int ROW_SCROLLBAR_SPACE = 10;
     private static final float TITLE_SCALE = 1.5f;
+    //How long the row the GUI editor asked for stays lit
+    private static final long LIT_MILLIS = 2_000;
     private static final int KEY_F = 70;
     private static final int KEY_ESCAPE = 256;
     //Where a foldable heading's name starts, after its arrow
@@ -86,6 +88,10 @@ public class QTUtilsConfigScreen extends Screen {
     private boolean jumpToSecret;
     //Whether this window has the recorder page, which only /qt record asks for
     private boolean showRecorder;
+    //The setting or feature to go to when the window opens, or null
+    private Object target;
+    private Row litRow;
+    private long litUntil;
     private Drag drag = Drag.NONE;
     private int dragGrab;
     //What to show beside the cursor this frame, set while the window is drawn
@@ -118,6 +124,19 @@ public class QTUtilsConfigScreen extends Screen {
         QTUtilsConfigScreen screen = new QTUtilsConfigScreen(null);
         screen.showRecorder = true;
         selectedKey = RecorderPage.KEY;
+        return screen;
+    }
+
+    /**
+     * Makes the window open on the switch of one thing, with its row lit for a moment.
+     *
+     * @param parent the screen to return to on close
+     * @param target the setting, or the feature for its own switch
+     * @return the screen
+     */
+    static QTUtilsConfigScreen forTarget(Screen parent, Object target) {
+        QTUtilsConfigScreen screen = new QTUtilsConfigScreen(parent);
+        screen.target = target;
         return screen;
     }
 
@@ -179,6 +198,16 @@ public class QTUtilsConfigScreen extends Screen {
             keptScroll = 0;
         }
         jumpToSecret = false;
+        litRow = null;
+        for (Page page : pages) {
+            if (target == null || !(page instanceof FeaturePage features) || features.rowOf(target) == null) continue;
+            litRow = features.rowOf(target);
+            selectedKey = page.key();
+            FOLDS.expand(FoldState.groupKey(page.group()));
+            if (page.subgroup() != null) FOLDS.expand(FoldState.subgroupKey(page.group(), page.subgroup()));
+            break;
+        }
+        target = null;
         selected = null;
         for (Page page : pages) {
             if (page.key().equals(selectedKey)) selected = page;
@@ -186,6 +215,17 @@ public class QTUtilsConfigScreen extends Screen {
         if (selected == null && !pages.isEmpty()) selected = pages.get(0);
         refilter();
         pageScroll.scrollTo(keptScroll);
+        if (litRow != null) showLitRow();
+    }
+
+    //Scrolls the page and the sidebar so the lit row and its page are in view
+    private void showLitRow() {
+        litUntil = System.currentTimeMillis() + LIT_MILLIS;
+        Rect row = litRow.bounds();
+        pageScroll.scrollTo(row.y() - content.y() - (content.h() - row.h()) / 2);
+        for (SideLine line : sideLines) {
+            if (line.page() == selected) sideScroll.scrollTo(line.y() - (layout.sidebarList().h() - line.h()) / 2);
+        }
     }
 
     //One page for a feature, or one for each of its parts
@@ -613,6 +653,7 @@ public class QTUtilsConfigScreen extends Screen {
         for (Row row : shownRows) {
             Rect bounds = row.bounds();
             if (bounds.bottom() - offset < content.y() || bounds.y() - offset > content.bottom()) continue;
+            if (row == litRow) drawLit(graphics, bounds);
             row.render(graphics, mouseX, worldMouseY);
             if (content.contains(mouseX, mouseY)) {
                 String tip = row.tooltipAt(mouseX, worldMouseY);
@@ -622,6 +663,14 @@ public class QTUtilsConfigScreen extends Screen {
         graphics.pose().popMatrix();
         graphics.disableScissor();
         drawScrollbar(graphics, pageBarTrack(), pageScroll);
+    }
+
+    //A fill in the primary color that fades out
+    private void drawLit(GuiGraphicsExtractor graphics, Rect row) {
+        long left = litUntil - System.currentTimeMillis();
+        if (left <= 0) return;
+        int color = GuiTheme.withAlpha(ui.color(ThemeColor.ACCENT), (int) (0x70 * left / LIT_MILLIS));
+        graphics.fill(row.x() - 6, row.y(), row.right() + 4, row.bottom() - 1, color);
     }
 
     private Rect pageBarTrack() {

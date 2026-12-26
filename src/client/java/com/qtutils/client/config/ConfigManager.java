@@ -15,6 +15,7 @@ import com.qtutils.client.featuremanager.settings.ChoiceSetting;
 import com.qtutils.client.featuremanager.settings.ColorSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
+import com.qtutils.client.gui.model.EditorOptions;
 import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.gui.model.HudAlign;
 import com.qtutils.client.gui.model.HudLayout;
@@ -55,6 +56,8 @@ public final class ConfigManager {
     private static final String THEME_KEY = "theme";
     //Top-level key of the on-screen elements whose place, size or look was changed in the GUI editor
     private static final String HUD_KEY = "hud";
+    //Top-level key of what the GUI editor shows
+    private static final String EDITOR_KEY = "gui_editor";
     //Top-level key of the global debug mode switched with /qt debug
     private static final String DEBUG_MODE_KEY = "debug_mode";
     //Top-level key of the sources chosen on the recorder page
@@ -77,6 +80,7 @@ public final class ConfigManager {
                     loadDismissedPrompts(root);
                     loadTheme(root);
                     loadHud(root);
+                    loadEditor(root);
                     loadRecordSources(root);
                     if (root.has(DEBUG_MODE_KEY) && root.get(DEBUG_MODE_KEY).isJsonPrimitive()) {
                         DebugMode.setEnabled(root.get(DEBUG_MODE_KEY).getAsBoolean());
@@ -265,6 +269,10 @@ public final class ConfigManager {
             hud.add(id, place);
         }
         root.add(HUD_KEY, hud);
+        JsonObject editor = new JsonObject();
+        editor.addProperty("show_all", EditorOptions.current().showAll());
+        editor.addProperty("show_tips", EditorOptions.current().showTips());
+        root.add(EDITOR_KEY, editor);
         root.addProperty(DEBUG_MODE_KEY, DebugMode.isEnabled());
         JsonArray sources = new JsonArray();
         for (RecordSource source : Recorder.shared().selected()) sources.add(source.name());
@@ -326,6 +334,16 @@ public final class ConfigManager {
             Boolean secondaryChroma = readFlag(place, "chroma_secondary");
             HudLayout.current().loadLook(element.getKey(), align, background, chroma, secondaryChroma);
         }
+    }
+
+    //Restores whether the GUI editor shows every element and its tips
+    private static void loadEditor(JsonObject root) {
+        if (!root.has(EDITOR_KEY) || !root.get(EDITOR_KEY).isJsonObject()) return;
+        JsonObject editor = root.getAsJsonObject(EDITOR_KEY);
+        Boolean showAll = readFlag(editor, "show_all");
+        Boolean showTips = readFlag(editor, "show_tips");
+        if (showAll != null) EditorOptions.current().setShowAll(showAll);
+        if (showTips != null) EditorOptions.current().setShowTips(showTips);
     }
 
     /**

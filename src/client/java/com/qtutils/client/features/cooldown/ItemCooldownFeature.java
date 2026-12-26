@@ -69,7 +69,7 @@ public final class ItemCooldownFeature extends Feature {
         observeSidebar(sidebar -> presence.update(sidebar.present(), sidebar.isSkyBlock(), now()));
         observeChat((text, now, hidden) -> onChat(text));
         observeHiddenChat((text, now, hidden) -> onChat(text));
-        registerHudWidget(new CooldownCard());
+        registerHudWidget(new CooldownCard(), list);
         CooldownHooks.bind(this);
     }
 

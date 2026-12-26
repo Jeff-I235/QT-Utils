@@ -54,6 +54,15 @@ public final class FoldState {
     }
 
     /**
+     * Opens one group or subgroup.
+     *
+     * @param key the key
+     */
+    public void expand(String key) {
+        folded.remove(key);
+    }
+
+    /**
      * Opens everything.
      */
     public void expandAll() {

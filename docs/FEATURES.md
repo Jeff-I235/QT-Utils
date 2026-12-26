@@ -435,10 +435,13 @@ highlight and the waypoint follow the theme's colors until you give them their o
 
 ## The GUI editor
 
-`/qt gui` shows every on-screen element over a dimmed screen.
+`/qt gui` shows the on-screen elements that are switched on, over a dimmed screen.
 
 - Drag an element to move it. Scroll over it to resize it (down to 20%). Ctrl and right-click puts its
   place and size back.
+- Right-click an element to open its settings. Closing them brings you back to the editor.
+- **Show All** also shows the elements that are switched off.
+- **All Islands** goes through the islands and shows only the elements you would see there.
 - Click the small color square beside an element to change its look: primary color (titles and keys
   such as `Kills:`), secondary color (values), text alignment (left, center, right), a background on
   or off, and chroma (a moving rainbow instead of the color), which you turn on for whichever of the
@@ -448,9 +451,12 @@ highlight and the waypoint follow the theme's colors until you give them their o
 - The boss health bars have a small square at each end of the bar. Drag one to make the bar wider or
   narrower. The name and the rest of the element keep their size, and the bar cannot get too narrow
   for its text. Ctrl and right-click puts the width back with the place and size.
-- **Reset All** puts the looks back.
-- **Hide Tips** removes the box of instructions at the top so you can place elements behind it, and
-  **Show Tips** brings it back.
+- **Reset All** puts every place, size and look back. It says **Reset Shown** while some elements are hidden,
+  and leaves those alone.
+- **Cancel** undoes every change to places, sizes and looks since you opened the editor, and keeps it open. **Esc** saves
+  and closes.
+- **Hide Tips** removes the box of instructions at the top until you press **Show Tips**. The box fades
+  while the mouse is over it.
 
 ## Commands
 

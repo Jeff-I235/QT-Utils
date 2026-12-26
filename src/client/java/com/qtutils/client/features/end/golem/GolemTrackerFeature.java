@@ -281,6 +281,11 @@ public final class GolemTrackerFeature extends Feature {
         @Override
         public boolean isShown() {
             if (endOnly.getValue() && !inTheEnd) return false;
+            return isSwitchedOn();
+        }
+
+        @Override
+        public boolean isSwitchedOn() {
             for (StatLine stat : statLines) {
                 if (stat.shown().getValue()) return true;
             }

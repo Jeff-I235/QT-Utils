@@ -17,6 +17,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,6 +41,7 @@ public abstract class Feature {
     private final Category category;
     private final List<Setting<?>> settings = new ArrayList<>();
     private final List<HudWidget> hudWidgets = new ArrayList<>();
+    private final Map<HudWidget, BooleanSetting> hudSwitches = new HashMap<>();
     private final List<Part> parts = new ArrayList<>();
     //The part settings are being registered into, or null before the first one
     private Part currentPart;
@@ -282,6 +284,39 @@ public abstract class Feature {
     protected <T extends HudWidget> T registerHudWidget(T widget) {
         hudWidgets.add(widget);
         return widget;
+    }
+
+    /**
+     * Registers an on-screen element together with the setting that shows it, so the GUI editor can
+     * open that setting.
+     *
+     * @param widget  the widget to register
+     * @param shownBy the setting that switches it on and off, registered on this feature
+     * @param <T>     the concrete widget type
+     * @return the registered widget
+     */
+    protected <T extends HudWidget> T registerHudWidget(T widget, BooleanSetting shownBy) {
+        hudSwitches.put(widget, shownBy);
+        return registerHudWidget(widget);
+    }
+
+    /**
+     * Returns the setting that shows an on-screen element.
+     *
+     * @param widget one of this feature's widgets
+     * @return the setting, or {@code null} if the feature's own switch shows it
+     */
+    public BooleanSetting getHudSwitch(HudWidget widget) {
+        return hudSwitches.get(widget);
+    }
+
+    /**
+     * Returns the island this feature works on, which the GUI editor can filter by.
+     *
+     * @return the island's name as the tab list has it, or {@code null} if it works on all of them
+     */
+    public String getIsland() {
+        return category.getIsland();
     }
 
     /**

@@ -278,6 +278,11 @@ public final class DragonTrackerFeature extends Feature {
         @Override
         public boolean isShown() {
             if (endOnly.getValue() && !inTheEnd) return false;
+            return isSwitchedOn();
+        }
+
+        @Override
+        public boolean isSwitchedOn() {
             return showKills.getValue() || showEpic.getValue() || showLegendary.getValue();
         }
 

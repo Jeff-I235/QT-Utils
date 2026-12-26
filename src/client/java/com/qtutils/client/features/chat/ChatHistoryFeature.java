@@ -132,7 +132,7 @@ public class ChatHistoryFeature extends Feature {
                 "Chat Search",
                 "Ctrl+F in chat.",
                 false).formerFeature("chat_search"));
-        registerHudWidget(new ChatSearch(() -> isEnabled() && searchOn.getValue()).place());
+        registerHudWidget(new ChatSearch(() -> isEnabled() && searchOn.getValue()).place(), searchOn);
         ChatHistoryHooks.bind(this);
         ClientReceiveMessageEvents.GAME_CANCELED.register(this::onHidden);
     }

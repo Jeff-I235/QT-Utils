@@ -179,10 +179,10 @@ public final class VoidgloomFeature extends Feature {
         registerHudWidget(new HealthBarWidget("voidgloom_health", "Voidgloom Health", 0.37, 0.14,
                 () -> isPartOn(hud) && healthBar.getValue(), this::healthDisplay, () -> 0,
                 new HealthBarWidget.Display("Voidgloom Seraph IV  3:12", 0.71, "149.4M / 210M (71%)",
-                        VoidgloomFight.shieldMarks(), VoidgloomFight.laserMarks(4))));
-        registerHudWidget(new ShieldCard());
-        registerHudWidget(new GlyphCard());
-        registerHudWidget(new LaserCard());
+                        VoidgloomFight.shieldMarks(), VoidgloomFight.laserMarks(4))), healthBar);
+        registerHudWidget(new ShieldCard(), shieldCounter);
+        registerHudWidget(new GlyphCard(), glyphTimer);
+        registerHudWidget(new LaserCard(), laserTimer);
     }
 
     @Override

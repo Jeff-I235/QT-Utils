@@ -55,7 +55,7 @@ public final class HudInfoFeature extends Feature {
     private void add(String id, String label, String description, double y, List<String> keys,
                      Supplier<List<String>> values, List<String> sample) {
         BooleanSetting shown = registerSetting(new BooleanSetting(label, description, false));
-        registerHudWidget(new Readout(id, label, y, shown, keys, values, sample));
+        registerHudWidget(new Readout(id, label, y, shown, keys, values, sample), shown);
     }
 
     @Override

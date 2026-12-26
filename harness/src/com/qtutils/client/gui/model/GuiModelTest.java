@@ -2,6 +2,8 @@ package com.qtutils.client.gui.model;
 
 import com.qtutils.client.featuremanager.settings.IntSetting;
 
+import java.util.List;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -25,6 +27,9 @@ public final class GuiModelTest {
         hudColors();
         hudLooks();
         editorGeometry();
+        editorButtons();
+        editorOptions();
+        cancelling();
         konami();
         riskTag();
         settingFlags();
@@ -585,6 +590,74 @@ public final class GuiModelTest {
         check(tight.x() == 0 && tight.y() == 0, "a screen smaller than the panel gives the top-left");
     }
 
+    private static void editorButtons() {
+        List<Rect> wide = EditorGeometry.buttons(5, 86, 18, 8, 14, 640, 360);
+        check(wide.stream().allMatch(button -> button.y() == 328 && button.w() == 86 && button.h() == 18), "five buttons share one row on a wide screen");
+        check(wide.get(0).x() == 640 - wide.get(4).right(), "the row is centered");
+        check(wide.get(1).x() - wide.get(0).right() == 8, "the gap is between the buttons");
+        check(EditorGeometry.buttons(5, 86, 18, 8, 14, 480, 270).get(4).y() == 238, "they still fit in one row at 480");
+        List<Rect> narrow = EditorGeometry.buttons(5, 86, 18, 8, 14, 320, 240);
+        check(narrow.get(2).y() == 182 && narrow.get(3).y() == 208, "a narrow screen gets a second row, the last one at the bottom");
+        check(narrow.stream().allMatch(button -> button.x() >= 0 && button.right() <= 320), "every button stays on a narrow screen");
+        check(narrow.get(3).x() == 320 - narrow.get(4).right(), "a shorter last row is centered too");
+    }
+
+    //What the editor's Cancel does
+    private static void cancelling() {
+        HudLayout layout = HudLayout.create();
+        layout.register("a", 0.1, 0.1);
+        layout.register("b", 0.2, 0.2);
+        layout.set("a", new HudLayout.Placement(0.4, 0.4, 150));
+        layout.setAccent("a", 0xFF112233);
+        layout.setSize("a", 120, 0);
+        HudLayout.State before = layout.state();
+        check(layout.state().equals(before), "nothing changed, so there is nothing to cancel");
+        layout.set("a", new HudLayout.Placement(0.9, 0.1, 50));
+        check(!layout.state().equals(before), "a move is a change");
+        layout.setSize("a", 200, 30);
+        layout.setAccent("a", 0xFFFFFFFF);
+        layout.setPrimary("b", 0xFF445566);
+        layout.setAccent("b", 0xFF778899);
+        layout.setSize("b", 80, 0);
+        layout.setAlign("b", HudAlign.RIGHT);
+        layout.setBackground("b", true);
+        layout.setChroma("a", true);
+        layout.setChromaSecondary("a", true);
+        layout.restore(before);
+        check(layout.state().equals(before), "cancel puts all of it back");
+        check(layout.get("a").equals(new HudLayout.Placement(0.4, 0.4, 150)) && layout.width("a") == 120 && layout.height("a") == 0
+                && layout.accent("a") == 0xFF112233, "to how it was, not to the built-in look");
+        check(layout.isDefault("b") && layout.isLookDefault("b") && layout.isAccentDefault("b") && layout.isPrimaryDefault("b"),
+                "an element that was never changed is plain again");
+        layout.resetAll();
+        layout.restore(before);
+        check(layout.state().equals(before), "a reset can be cancelled, and cancel works twice");
+        layout.setSize("a", 120, 0);
+        check(layout.state().equals(before), "a change that was undone by hand is none");
+    }
+
+    private static void editorOptions() {
+        EditorOptions options = new EditorOptions();
+        check(!options.showAll() && options.showTips() && options.island() == null, "it starts with what is on, the tips and every island");
+        check(options.shows(true, null) && options.shows(true, "The End"), "an element that is on shows");
+        check(!options.shows(false, null) && !options.shows(false, "The End"), "one that is off does not");
+        options.setShowAll(true);
+        check(options.shows(false, "The End"), "Show All shows one that is off");
+        List<String> islands = Arrays.asList(null, "The End", "The End", "Garden", null);
+        options.nextIsland(islands);
+        check("The End".equals(options.island()), "the first island comes after all of them");
+        check(options.shows(true, "The End") && !options.shows(true, "Garden"), "only that island's elements show");
+        check(options.shows(true, null), "an element of no island shows on each of them");
+        options.setShowAll(false);
+        check(!options.shows(false, "The End"), "an island does not show what is off");
+        options.nextIsland(islands);
+        check("Garden".equals(options.island()), "an island with two elements comes once");
+        options.nextIsland(islands);
+        check(options.island() == null, "after the last island come all of them");
+        options.nextIsland(Arrays.asList(null, null));
+        check(options.island() == null, "with no islands there is nothing to go to");
+    }
+
     private static void konami() {
         int up = KonamiTracker.KEY_UP, down = KonamiTracker.KEY_DOWN, left = KonamiTracker.KEY_LEFT;
         int right = KonamiTracker.KEY_RIGHT, b = KonamiTracker.KEY_B, a = KonamiTracker.KEY_A;
@@ -641,6 +714,8 @@ public final class GuiModelTest {
         check(!FoldState.groupKey("End").equals(FoldState.subgroupKey("End", "End")), "a group and a subgroup never share a key");
         folds.collapseAll(java.util.List.of(end, golem, FoldState.groupKey("General")));
         check(folds.isFolded(end) && folds.isFolded(golem) && folds.isFolded(FoldState.groupKey("General")), "minus folds everything");
+        folds.expand(golem);
+        check(!folds.isFolded(golem) && folds.isFolded(end), "one can be opened without the rest");
         folds.expandAll();
         check(!folds.isFolded(end) && !folds.isFolded(golem), "plus opens everything");
     }

@@ -10,6 +10,7 @@ import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,8 @@ final class FeaturePage extends Page {
     private final Feature feature;
     private final Feature.Part part;
     private final List<Row> rows = new ArrayList<>();
+    //The row of each setting, and of each feature switched on this page
+    private final Map<Object, Row> rowOf = new HashMap<>();
 
     /**
      * Builds the page of a feature with a single page.
@@ -51,7 +54,7 @@ final class FeaturePage extends Page {
         List<Feature> dependents = List.of();
         if (part == null) {
             dependents = QTUtilsClient.FEATURES.dependentsOf(feature);
-            rows.add(switchRow(ui, feature, dependents.isEmpty() ? "" : "Turning this off turns off everything below."));
+            addSwitch(ui, feature, dependents.isEmpty() ? "" : "Turning this off turns off everything below.");
             settings = feature.getSettings();
         } else {
             rows.add(new ToggleRow(ui, feature.getSwitchName(), "",
@@ -70,16 +73,28 @@ final class FeaturePage extends Page {
         }
         for (Feature dependent : dependents) {
             rows.add(new HeadingRow(ui, dependent.getPageTitle()));
-            rows.add(switchRow(ui, dependent, dependent.getDescription()));
+            addSwitch(ui, dependent, dependent.getDescription());
             addSettings(ui, dependent.getSettings());
         }
     }
 
-    private static Row switchRow(UiContext ui, Feature feature, String description) {
-        return new ToggleRow(ui, feature.getSwitchName(), description, feature::isEnabled, value -> {
+    private void addSwitch(UiContext ui, Feature feature, String description) {
+        Row row = new ToggleRow(ui, feature.getSwitchName(), description, feature::isEnabled, value -> {
             QTUtilsClient.FEATURES.switchTo(feature, value);
             ui.save();
         });
+        rowOf.put(feature, row);
+        rows.add(row);
+    }
+
+    /**
+     * Returns the row that switches something on: a setting, or a feature as a whole.
+     *
+     * @param target the setting or the feature
+     * @return the row, or {@code null} if it is not on this page
+     */
+    Row rowOf(Object target) {
+        return rowOf.get(target);
     }
 
     private void addSettings(UiContext ui, List<Setting<?>> settings) {
@@ -87,6 +102,7 @@ final class FeaturePage extends Page {
             Row row = rowFor(ui, setting);
             if (row == null) continue;
             if (setting.isAyor()) row.markRisky();
+            rowOf.put(setting, row);
             rows.add(row);
         }
     }
