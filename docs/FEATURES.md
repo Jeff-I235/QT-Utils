@@ -49,6 +49,17 @@ reminds you in chat every minute.
 Pet bonuses (Grandma Wolf, Enderman) and the skill XP boost are picked up on their own from your Pets
 menu and chat.
 
+### Zealot Highlight
+
+Its page is under The End, then Zealot. Each kind has its own switch and color:
+
+- **Regular Zealots:** normal Zealots and Bruisers.
+- **Ender Chest Zealots:** Zealots and Bruisers holding an Ender Chest.
+- **Special Zealots**
+
+**Style** is a hitbox, a glow or both. The glow always shows through walls, the hitbox only with **Hitbox Through
+Walls** on.
+
 ### Golem Tools
 
 Follows the End Stone Protector in the Dragon's Nest. Its pages are under The End, then Golem, and each

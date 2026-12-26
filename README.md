@@ -51,6 +51,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 
 - **Zealot Tracker:** counts your Zealot kills in the Dragon's Nest and the Zealot Bruiser Hideout,
   with kills per hour and kills since the last Special Zealot.
+- **Zealot Highlight:** a color each for regular, Ender Chest and Special Zealots, Bruisers included.
 - **Golem Tools and Golem Tracker:** End Stone Protector stage, location, spawn countdown, health
   bar, highlight, waypoint, fight report with loot weight and DPS, and your lifetime kills and drops.
 - **Dragon Tools and Dragon Tracker:** spawn countdown, health bar, highlights, fight report with
