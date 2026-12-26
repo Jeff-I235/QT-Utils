@@ -92,6 +92,7 @@ has its own switch.
 - **Rare Drop Alert:** see [Rare drop alerts](#rare-drop-alerts).
 - **Old Lobby Alert:** a chat message at stage 4 if the lobby is 30 or more days old and may restart.
 - **Stage 4 Time**, **Loot Weight** and **Fight Time & DPS** are chat messages; see After the kill.
+- **Hide Shard Message:** the Golem Tracker still counts the Shard.
 
 **Visuals & Sound**
 

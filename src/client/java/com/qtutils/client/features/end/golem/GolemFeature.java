@@ -136,6 +136,7 @@ public class GolemFeature extends Feature implements WarpRule {
     private final ColorSetting waypointColor;
     private final BooleanSetting lootWeight;
     private final BooleanSetting fightStats;
+    private final BooleanSetting hideShard;
 
     private final GolemSpots spots = GolemSpots.withStart();
     private final GolemTracker tracker = new GolemTracker(ServerClock.shared());
@@ -212,6 +213,7 @@ public class GolemFeature extends Feature implements WarpRule {
         this.s4Message = registerSetting(new BooleanSetting("Stage 4 Time", "", false).key("s4_time_in_chat"));
         this.lootWeight = registerSetting(new BooleanSetting("Loot Weight", "", false));
         this.fightStats = registerSetting(new BooleanSetting("Fight Time & DPS", "", false));
+        this.hideShard = registerSetting(new BooleanSetting("Hide Shard Message", "", false));
 
         this.visuals = startPart("Visuals & Sound", "");
         visuals.on().key("visuals").formerKey(FORMER_PART);
@@ -287,6 +289,12 @@ public class GolemFeature extends Feature implements WarpRule {
     @Override
     public boolean blocksSound(Identifier soundId) {
         return isPartOn(visuals) && muteExplosions.getValue() && soundId.equals(EXPLOSION_SOUND) && inFightWindow();
+    }
+
+    //Hides the line about the shard; the Golem Tracker still counts it
+    @Override
+    public boolean hidesChat(String text) {
+        return isPartOn(alerts) && hideShard.getValue() && GolemLootParser.shardsIn(text) > 0;
     }
 
     private static boolean isDamageNumber(ArmorStand stand) {

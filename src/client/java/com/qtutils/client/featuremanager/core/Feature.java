@@ -341,7 +341,7 @@ public abstract class Feature {
         chatObservers.add(observer);
     }
 
-    //Subscribes to the chat messages another mod cancelled, handed over like the rest of chat
+    //Subscribes to the chat messages a feature or another mod cancelled, handed over like the rest of chat
     protected final void observeHiddenChat(ChatObserver observer) {
         hiddenChatObservers.add(observer);
     }
@@ -387,6 +387,17 @@ public abstract class Feature {
      * @param pitch   the sound pitch
      */
     public void onSoundEvent(Identifier soundId, double x, double y, double z, float volume, float pitch) {}
+
+    /**
+     * Asks whether a chat message should not be shown. Features still read it through
+     * {@link #observeHiddenChat}, not {@link #observeChat}.
+     *
+     * @param text the message without formatting
+     * @return {@code true} to hide it
+     */
+    public boolean hidesChat(String text) {
+        return false;
+    }
 
     /**
      * Asks whether a sound should not be played, whether the server sent it or the game plays it on

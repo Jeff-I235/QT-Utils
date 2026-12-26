@@ -18,6 +18,7 @@ import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.record.ChunkTimer;
 import com.qtutils.client.record.Recorder;
 import com.qtutils.client.record.ViewRecorder;
+import com.qtutils.client.data.Chat;
 import com.qtutils.client.data.GameData;
 import com.qtutils.client.features.end.EndServices;
 import com.qtutils.client.visibility.EntityVisibility;
@@ -146,6 +147,7 @@ public class QTUtilsClient implements ClientModInitializer {
         data.chat().observeHidden(FEATURES::dispatchChat);
         data.chat().observe((text, now, hidden) -> end.bosses().onChat(text));
 
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !FEATURES.hidesChat(Chat.plain(message)));
         ClientReceiveMessageEvents.MODIFY_GAME.register(this::handleGameMessage);
         ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
             if (!overlay) data.chat().receive(message, Recorder.now(), true);

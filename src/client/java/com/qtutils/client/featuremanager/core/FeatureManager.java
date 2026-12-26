@@ -92,7 +92,7 @@ public class FeatureManager {
      *
      * @param text   the message without formatting
      * @param now    the current time in milliseconds
-     * @param hidden {@code true} if another mod cancelled the message
+     * @param hidden {@code true} if a feature or another mod cancelled the message
      */
     public void dispatchChat(String text, long now, boolean hidden) {
         for (Feature feature : features) {
@@ -136,6 +136,19 @@ public class FeatureManager {
         for (Feature feature : features) {
             if (feature.isEnabled()) feature.onCommandSent(command);
         }
+    }
+
+    /**
+     * Asks the enabled features whether a chat message should not be shown.
+     *
+     * @param text the message without formatting
+     * @return {@code true} if one of them hides it
+     */
+    public boolean hidesChat(String text) {
+        for (Feature feature : features) {
+            if (feature.isEnabled() && feature.hidesChat(text)) return true;
+        }
+        return false;
     }
 
     /**

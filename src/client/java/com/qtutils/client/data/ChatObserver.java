@@ -9,7 +9,7 @@ public interface ChatObserver {
      *
      * @param text   the message without formatting
      * @param now    the current time in milliseconds
-     * @param hidden {@code true} if another mod cancelled the message before it reached the screen
+     * @param hidden {@code true} if a feature or another mod cancelled the message before it reached the screen
      */
     void onChat(String text, long now, boolean hidden);
 }

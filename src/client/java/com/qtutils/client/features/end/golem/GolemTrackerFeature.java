@@ -128,6 +128,7 @@ public final class GolemTrackerFeature extends Feature {
         registerHudWidget(new TrackerCard());
         load();
         observeChat((text, now, hidden) -> onChat(text));
+        observeHiddenChat((text, now, hidden) -> onChat(text));
         bosses.onDeath(Boss.GOLEM, this::countKill);
         bosses.onGolemSpawnWait(wait -> {
             stats.recordSpawn(wait);

@@ -23,7 +23,7 @@ public final class Chat {
         shown.add(observer);
     }
 
-    //Subscribes to the messages another mod cancelled, such as the combo messages a chat cleaner removes
+    //Subscribes to the messages that were cancelled, by a feature or another mod, such as the combo messages a chat cleaner removes
     public void observeHidden(ChatObserver observer) {
         cancelled.add(observer);
     }
@@ -33,11 +33,16 @@ public final class Chat {
      *
      * @param message the message
      * @param now     the current time in milliseconds
-     * @param hidden  {@code true} if another mod cancelled it
+     * @param hidden  {@code true} if it was cancelled
      */
     public void receive(Component message, long now, boolean hidden) {
-        String text = ChatFormatting.stripFormatting(message.getString());
-        text = text == null ? "" : text.trim();
+        String text = plain(message);
         for (ChatObserver observer : hidden ? cancelled : shown) observer.onChat(text, now, hidden);
+    }
+
+    //A message's text without formatting, as the subscribers get it
+    public static String plain(Component message) {
+        String text = ChatFormatting.stripFormatting(message.getString());
+        return text == null ? "" : text.trim();
     }
 }
