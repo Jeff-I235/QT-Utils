@@ -233,11 +233,13 @@ other players' bosses and glyphs never set anything off.
   color.
 - **Laser Countdown on Boss:** the time until the laser is over, floating on your boss. **Countdown Position** puts it at
   the feet, chest or head.
-- **Hide Other Bosses:** hides other players' Voidgloom Seraphs, their name tags and their laser beams while yours is alive. If you do no damage
-  to your boss for 5 seconds, they show again until your next boss, in case the wrong one was hidden. Time under the
+- **Hide Other Bosses:** hides other players' Voidgloom Seraphs, their name tags and their laser beams. If you do no damage
+  to your boss for 5 seconds, they show again until it is gone, in case the wrong one was hidden. Time under the
   laser's beams does not count. Beams within 3 blocks of your boss always show, and so do all glyphs and heads.
 - **Hide Other Lasers:** hides only the laser beams of other players' bosses, with the same safety. It works on its own,
   whether Hide Other Bosses is on or off.
+- **Hide Others When** sets when both work: only while your own boss is up, or always. Always also hides the bosses you help
+  others with.
 
 ### Rare drop alerts
 

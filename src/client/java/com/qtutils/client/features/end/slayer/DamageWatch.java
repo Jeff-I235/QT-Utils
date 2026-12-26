@@ -16,6 +16,10 @@ public final class DamageWatch {
     private double lastHealth;
     private int lastHits;
     private boolean trusted;
+    //The server tick since when the player's boss is up but not found, or -1
+    private long missingSince = -1;
+    //Whether the player's boss went undamaged or unfound for too long, until it is gone
+    private boolean gaveUp;
 
     /**
      * Takes one tick's look at the boss. Another boss starts over; the same one, seen again, does not.
@@ -39,14 +43,44 @@ public final class DamageWatch {
         if (now - lastDamage >= LIMIT_TICKS) trusted = false;
     }
 
-    //Whether the damage never stopped for too long, so this must be the player's boss
-    public boolean isTrusted() {
-        return trusted;
+    /**
+     * Notes whether the player has a boss, after {@link #update} if it is followed. One that is not found in time counts
+     * as not damaged, since then nothing tells it from the others.
+     *
+     * @param up       whether the game says the player's boss is up
+     * @param followed whether it was found
+     * @param now      the server tick
+     */
+    public void expect(boolean up, boolean followed, long now) {
+        if (!up) {
+            missingSince = -1;
+            gaveUp = false;
+            return;
+        }
+        if (followed) {
+            missingSince = -1;
+            if (!trusted) gaveUp = true;
+            return;
+        }
+        if (missingSince < 0) missingSince = now;
+        if (now - missingSince >= LIMIT_TICKS) gaveUp = true;
+    }
+
+    /**
+     * Tells whether other bosses may be hidden.
+     *
+     * @param followed whether the player's own boss was found and is alive
+     * @return {@code false} from 5 seconds without damage until that boss is gone
+     */
+    public boolean mayHide(boolean followed) {
+        return !gaveUp && (!followed || trusted);
     }
 
     //Forgets the boss, for another lobby, where ids start over
     public void reset() {
         bossId = 0;
         trusted = false;
+        missingSince = -1;
+        gaveUp = false;
     }
 }

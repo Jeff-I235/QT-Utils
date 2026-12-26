@@ -91,6 +91,9 @@ public final class VoidgloomFeature extends Feature {
     private static final double CHEST_HEIGHT = 0.55;
     private static final double HEAD_HEIGHT = 0.9;
     private static final float COUNTDOWN_SCALE = 1f;
+    //When other bosses and their lasers are hidden
+    private static final String WITH_BOSS = "with_boss";
+    private static final String ALWAYS = "always";
     //The game draws floating text at this many pixels a block for scale 1, downward from its position
     private static final double TEXT_PIXELS = 16.0;
 
@@ -110,6 +113,7 @@ public final class VoidgloomFeature extends Feature {
     private final ChoiceSetting countdownPlace;
     private final BooleanSetting hideOthers;
     private final BooleanSetting hideLasers;
+    private final ChoiceSetting hideWhen;
 
     private final BossHealth health = new BossHealth();
     private VoidgloomFight fight = new VoidgloomFight();
@@ -167,6 +171,9 @@ public final class VoidgloomFeature extends Feature {
                 false));
         this.hideLasers = registerSetting(new BooleanSetting("Hide Other Lasers",
                 "Only the lasers, with the same safety.", false));
+        this.hideWhen = registerSetting(new ChoiceSetting("Hide Others When", "For both settings above.",
+                List.of(new ChoiceSetting.Option(WITH_BOSS, "My Boss Is Up"), new ChoiceSetting.Option(ALWAYS, "Always")),
+                WITH_BOSS));
 
         observeSidebar(sidebar -> bossIsUp = saysBossIsUp(sidebar.lines()));
         observeEntities(entities -> nearby = entities);
@@ -236,6 +243,12 @@ public final class VoidgloomFeature extends Feature {
             damage.reset();
         }
         if (client.level == null || client.player == null) return;
+        followBoss(client);
+        hideOthers(client);
+    }
+
+    //Finds the player's own boss and reads it
+    private void followBoss(Minecraft client) {
         EnderMan boss = bossIn(client.level);
         //A new boss replaces one that is dead or out of sight
         if (bossIsUp && (boss == null || dead)) {
@@ -259,12 +272,21 @@ public final class VoidgloomFeature extends Feature {
         if (dead) return;
         damage.update(bossId, ServerClock.shared().ticks(), health.fraction(), fight.hitsLeft(),
                 boss != null && fight.laser() == Laser.BEAMS);
-        //Without the own boss in sight there is no telling what is its own
-        if (boss == null || !damage.isTrusted() || !isPartOn(visuals)) return;
+    }
+
+    //Notes which bosses and beams are not the player's, to be left out of the drawing
+    private void hideOthers(Minecraft client) {
+        boolean followed = bossId != 0 && !dead;
+        damage.expect(bossIsUp, followed, ServerClock.shared().ticks());
         boolean bosses = hideOthers.getValue();
-        if (!bosses && !hideLasers.getValue()) return;
+        if (!isPartOn(visuals) || !bosses && !hideLasers.getValue() || !damage.mayHide(followed)) return;
+        EnderMan own = followed ? bossIn(client.level) : null;
+        if (own == null && !ALWAYS.equals(hideWhen.getValue())) return;
+        //The bosses that are, or could be, the player's
+        List<EnderMan> kept = new ArrayList<>();
+        if (own != null) kept.add(own);
         //Hiding the bosses takes their lasers along, whatever the other switch says
-        hideBeams(boss, findOthers(client.level, client.player.getScoreboardName(), bosses));
+        hideBeams(kept, findOthers(client.level, client.player.getScoreboardName(), bosses, own == null, kept));
     }
 
     private boolean hidesAny() {
@@ -277,9 +299,11 @@ public final class VoidgloomFeature extends Feature {
      * @param level  the world
      * @param player the player's name
      * @param hide   whether to hide them too, with their name, timer and owner tags
+     * @param byName whether only a tag with someone else's name will do, as without the own boss in sight
+     * @param kept   takes the bosses that could be the player's
      * @return the bosses
      */
-    private List<EnderMan> findOthers(ClientLevel level, String player, boolean hide) {
+    private List<EnderMan> findOthers(ClientLevel level, String player, boolean hide, boolean byName, List<EnderMan> kept) {
         List<EnderMan> others = new ArrayList<>();
         for (Entity entity : nearby) {
             if (!(entity instanceof EnderMan boss) || boss.getId() == bossId) continue;
@@ -288,7 +312,10 @@ public final class VoidgloomFeature extends Feature {
             boolean named = VoidgloomTag.tier(nameOf(level.getEntity(nameTag))) > 0;
             if (!named && !VoidgloomFight.isBossHealth(boss.getAttributeBaseValue(Attributes.MAX_HEALTH))) continue;
             int ownerTag = ownerTagOf(level, id);
-            if (ownerTag != 0 && player.equals(VoidgloomTag.owner(nameOf(level.getEntity(ownerTag))))) continue;
+            if (ownerTag == 0 ? byName : player.equals(VoidgloomTag.owner(nameOf(level.getEntity(ownerTag))))) {
+                kept.add(boss);
+                continue;
+            }
             others.add(boss);
             if (!hide) continue;
             hidden.add(id);
@@ -300,14 +327,18 @@ public final class VoidgloomFeature extends Feature {
         return others;
     }
 
-    private void hideBeams(EnderMan own, List<EnderMan> others) {
+    private void hideBeams(List<EnderMan> kept, List<EnderMan> others) {
         if (others.isEmpty()) return;
         for (Entity entity : nearby) {
             if (!(entity instanceof Guardian)) continue;
-            double nearest = Double.MAX_VALUE;
-            for (EnderMan other : others) nearest = Math.min(nearest, distanceAcross(entity, other));
-            if (VoidgloomFight.isOthersBeam(nearest, distanceAcross(entity, own))) hidden.add(entity.getId());
+            if (VoidgloomFight.isOthersBeam(toNearest(entity, others), toNearest(entity, kept))) hidden.add(entity.getId());
         }
+    }
+
+    private static double toNearest(Entity entity, List<EnderMan> bosses) {
+        double nearest = Double.MAX_VALUE;
+        for (EnderMan boss : bosses) nearest = Math.min(nearest, distanceAcross(entity, boss));
+        return nearest;
     }
 
     //The distance seen from above, since the beams are stacked up over the boss

@@ -41,35 +41,64 @@ public final class SlayerTest {
 
     private static void damage() {
         DamageWatch watch = new DamageWatch();
-        check("no boss", false, watch.isTrusted());
+        check("no boss", false, watch.mayHide(true));
         watch.update(7, 1000, 1, -1, false);
-        check("a new boss", true, watch.isTrusted());
+        check("a new boss", true, watch.mayHide(true));
         watch.update(7, 1099, 1, -1, false);
-        check("just before 5 s", true, watch.isTrusted());
+        check("just before 5 s", true, watch.mayHide(true));
         watch.update(7, 1100, 1, -1, false);
-        check("5 s without damage", false, watch.isTrusted());
+        check("5 s without damage", false, watch.mayHide(true));
         watch.update(7, 1101, 0.5, -1, false);
-        check("not trusted again", false, watch.isTrusted());
+        check("not trusted again", false, watch.mayHide(true));
         watch.update(8, 1102, 1, 100, false);
-        check("the next boss is", true, watch.isTrusted());
+        check("the next boss is", true, watch.mayHide(true));
         watch.update(8, 1190, 1, 99, false);
         watch.update(8, 1280, 1, 99, false);
-        check("a shield hit is damage", true, watch.isTrusted());
+        check("a shield hit is damage", true, watch.mayHide(true));
         watch.update(8, 1285, 0.9, -1, false);
         watch.update(8, 1380, 0.95, -1, false);
-        check("less health is damage", true, watch.isTrusted());
+        check("less health is damage", true, watch.mayHide(true));
         watch.update(8, 1385, 0.96, 60, false);
-        check("healing and a new shield are not", false, watch.isTrusted());
+        check("healing and a new shield are not", false, watch.mayHide(true));
+        DamageWatch when = new DamageWatch();
+        when.expect(false, false, 0);
+        check("no boss of your own hides others", true, when.mayHide(false));
+        when.expect(true, false, 1000);
+        check("yours is about to be found", true, when.mayHide(false));
+        when.update(7, 1017, 1, -1, false);
+        when.expect(true, true, 1017);
+        check("found", true, when.mayHide(true));
+        when.update(7, 1117, 1, -1, false);
+        when.expect(true, true, 1117);
+        check("no damage in the first 5 seconds shows them", false, when.mayHide(true));
+        when.expect(true, false, 1120);
+        check("also while yours is out of sight", false, when.mayHide(false));
+        when.update(7, 1130, 0.5, -1, false);
+        when.expect(true, true, 1130);
+        check("damage after that does not hide them again", false, when.mayHide(true));
+        when.expect(false, false, 1200);
+        check("until yours is gone", true, when.mayHide(false));
+        when.expect(true, false, 2000);
+        when.expect(true, false, 2099);
+        check("not found yet", true, when.mayHide(false));
+        when.expect(true, false, 2100);
+        check("never found shows them", false, when.mayHide(false));
+        when.update(8, 2110, 1, -1, false);
+        when.expect(true, true, 2110);
+        check("also if it is found later", false, when.mayHide(true));
+        when.reset();
+        check("another lobby", true, when.mayHide(false));
+
         DamageWatch laser = new DamageWatch();
         laser.update(9, 0, 0.8, -1, false);
         for (int tick = 38; tick < 166; tick++) laser.update(9, tick, 0.8, -1, true);
         laser.update(9, 260, 0.8, -1, false);
-        check("the beams do not count", true, laser.isTrusted());
+        check("the beams do not count", true, laser.mayHide(true));
         laser.update(9, 265, 0.8, -1, false);
-        check("5 s after them do", false, laser.isTrusted());
+        check("5 s after them do", false, laser.mayHide(true));
         laser.reset();
         laser.update(9, 0, 1, -1, false);
-        check("the same id in another lobby", true, laser.isTrusted());
+        check("the same id in another lobby", true, laser.mayHide(true));
     }
 
     private static void check(String what, Object expected, Object actual) {
