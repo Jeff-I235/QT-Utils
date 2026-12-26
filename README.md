@@ -55,6 +55,8 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
   bar, highlight, waypoint, fight report with loot weight and DPS, and your lifetime kills and drops.
 - **Dragon Tools and Dragon Tracker:** spawn countdown, health bar, highlights, fight report with
   loot quality and DPS, and your lifetime dragon kills and drops.
+- **Voidgloom Tools:** for the Enderman Slayer boss: health bar, shield counter, glyph and laser timers, and a warning
+  while you can still kill it before the last laser.
 - **Rare drop alerts:** notifies you when you get a rare drop from the golem or a dragon.
 - **Warp Cooldown:** holds back a warp that Hypixel would refuse right after joining a lobby, and can
   send it for you once the wait is over.
@@ -71,7 +73,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
   time on busy HUDs.
 - **Info Display:** FPS, coordinates, server TPS and server day.
 - **Dark Mode:** turns bright blocks dark grey in The End and five other areas. Works with your resource pack.
-- **Mute Portal Sounds and Mute Enderman Sounds:** on SkyBlock only.
+- **Mute Portal Sounds, Mute Enderman Sounds and Mute Thunder from Voidstorm:** on SkyBlock only.
 - **Hide Other Players' Arrows:** hides their arrows everywhere, or only during boss fights.
 - **GUI editor and themes:** move, resize and recolor every on-screen element.
 

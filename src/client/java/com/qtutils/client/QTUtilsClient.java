@@ -32,6 +32,7 @@ import com.qtutils.client.features.end.dragon.DragonTrackerFeature;
 import com.qtutils.client.features.end.golem.GolemFeature;
 import com.qtutils.client.features.end.golem.GolemSharingFeature;
 import com.qtutils.client.features.end.golem.GolemTrackerFeature;
+import com.qtutils.client.features.end.slayer.VoidgloomFeature;
 import com.qtutils.client.features.end.zealot.ZealotTrackerFeature;
 import com.qtutils.client.features.render.CustomHandFeature;
 import com.qtutils.client.features.render.HudFpsLimiterFeature;
@@ -118,6 +119,8 @@ public class QTUtilsClient implements ClientModInitializer {
         ZealotTrackerFeature zealotTrackerFeature = new ZealotTrackerFeature();
         FEATURES.register(zealotTrackerFeature);
 
+        FEATURES.register(new VoidgloomFeature());
+
         WarpCooldownFeature warpCooldownFeature = new WarpCooldownFeature();
         FEATURES.register(warpCooldownFeature);
 
@@ -130,6 +133,7 @@ public class QTUtilsClient implements ClientModInitializer {
 
         FEATURES.register(MuteSoundsFeature.portals());
         FEATURES.register(MuteSoundsFeature.endermen());
+        FEATURES.register(MuteSoundsFeature.voidstormThunder());
 
         ConfigManager.load(FEATURES);
 

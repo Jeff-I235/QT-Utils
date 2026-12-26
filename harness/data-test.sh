@@ -8,6 +8,7 @@ rm -rf "$out"
 mkdir -p "$out"
 javac -d "$out" "$here"/src/client/java/com/qtutils/client/data/TickValue.java \
   "$here"/src/client/java/com/qtutils/client/data/SkyBlockPresence.java \
+  "$here"/src/client/java/com/qtutils/client/features/sound/Voidstorm.java \
   "$here"/src/client/java/com/qtutils/client/features/util/TpsMeter.java \
   "$here"/harness/src/com/qtutils/client/data/TickValueTest.java
 java -cp "$out" com.qtutils.client.data.TickValueTest

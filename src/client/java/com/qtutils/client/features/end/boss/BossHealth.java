@@ -145,6 +145,23 @@ public final class BossHealth {
     }
 
     /**
+     * Takes the health of the boss's own entity. The game caps the maximum health of any entity,
+     * and when the boss comes into view it lowers the health to that cap too, which stays wrong until
+     * the server sends the next change. A health of exactly the cap is therefore not believed: the
+     * name tag is used instead, else what was known before, else a full bar.
+     *
+     * @param shown the entity's health
+     * @param cap   the maximum health the game made of it
+     * @param full  the maximum health the server gave
+     * @param tag   the name tag's reading, or {@code null} if it shows none
+     */
+    public void feedEntity(double shown, double cap, double full, Reading tag) {
+        if (full <= cap || shown != cap) feed(new Reading(shown, Math.max(full, shown)), "entity");
+        else if (tag != null) feed(tag, "name tag");
+        else if (!known) feed(new Reading(full, full), "assumed full");
+    }
+
+    /**
      * Takes only a fraction, when no health number is available, such as the fill of a boss bar.
      *
      * @param fraction 0 to 1

@@ -193,6 +193,33 @@ The on-screen element shows your dragon kills and the Epic and Legendary pets, i
 `/qt dragonstats` lists everything. A dragon counts only if you did damage to it. Kills and drops are counted even
 while the tracker is switched off.
 
+### Voidgloom Tools
+
+For the Enderman Slayer boss, all tiers. Its pages are under The End, then Enderman Slayer. Only your own boss counts, so
+other players' bosses and glyphs never set anything off.
+
+**HUD**
+
+- **Health Bar:** the boss's health and the time left. The lines on the bar are where a shield goes up, and the notches
+  where a tier 4 laser starts.
+- **Shield Counter:** the hits left, your hits per second and about when the shield breaks. Hits do not count while the
+  laser's beams are out, so it shows how long that lasts instead.
+- **Glyph Timer:** the time until a Yang Glyph kills you. It starts when the boss picks up the beacon, about 8 seconds
+  ahead, with a `~` until the glyph has landed. If a shield goes up before the throw, the glyph comes later and the timer
+  says Holding.
+- **Laser Timer:** the time until the beams start, then until they end.
+
+**Alerts**
+
+- **Glyph Sound:** a bell when the boss picks up a beacon and again when it throws it.
+- **Last Laser Banner** and **Last Laser Sound:** tier 4 only. When the boss sits down for its last laser, you have 1.9
+  seconds to kill it before the beams start.
+
+**Visuals**
+
+- **Glyph Highlight:** a box around your glyph in the air and on the ground, also through walls. **Glyph Color** sets its
+  color.
+
 ### Rare drop alerts
 
 Notifies you on screen and in chat when you get a rare drop from the golem or a dragon. Each has its own
@@ -233,10 +260,11 @@ editor (`/qt gui`).
 
 ## Sounds
 
-Both work on SkyBlock only, and start off.
+They work on SkyBlock only, and start off.
 
 - **Mute Portal Sounds:** the hum near a portal, the whirl while you stand in it and the sound of going through.
 - **Mute Enderman Sounds:** ambient, scream, stare and death. You still hear endermen being hit and teleporting.
+- **Mute Thunder from Voidstorm:** lightning in The End during a Voidstorm. At other times you still hear it.
 
 If Hypixel uses one of these sounds for something else, that is muted too.
 
@@ -375,7 +403,7 @@ Golem Tracker still counts only your own wait.
 ## The settings window
 
 `/qt` opens it on the page you had open last, until the game is closed. After a restart it opens on
-About. The pages are grouped by The End (Golem, Dragon and Zealot), General, Items, Visuals, API
+About. The pages are grouped by The End (Golem, Dragon, Zealot and Enderman Slayer), General, Items, Visuals, API
 and Mod Settings, with a search box at the top. Under Mod Settings, the Theme page sets the
 primary color, secondary color, background opacity, text size and chroma speed. On-screen elements, the golem
 highlight and the waypoint follow the theme's colors until you give them their own.

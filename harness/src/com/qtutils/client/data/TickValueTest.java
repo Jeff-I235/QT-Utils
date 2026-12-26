@@ -1,6 +1,10 @@
 package com.qtutils.client.data;
 
+import com.qtutils.client.features.sound.Voidstorm;
 import com.qtutils.client.features.util.TpsMeter;
+
+import java.time.Instant;
+import java.util.List;
 
 //Checks that a value is read once per tick and only when asked for
 public final class TickValueTest {
@@ -25,8 +29,37 @@ public final class TickValueTest {
         check(reads == 3, "a missing value is remembered too");
         tps();
         presence();
+        voidstorm();
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) System.exit(1);
+    }
+
+    private static void voidstorm() {
+        //The tab list said "in 28m" at 11:06 in a recording
+        check(!storm("2026-12-26T11:06:00Z", "The End"), "before it");
+        check(!storm("2026-12-26T11:34:30Z", "The End"), "just before it");
+        check(storm("2026-12-26T11:35:00Z", "The End"), "from 35 past");
+        check(storm("2026-12-26T11:54:59Z", "The End"), "for 20 minutes");
+        check(!storm("2026-12-26T11:55:30Z", "The End"), "over");
+        check(!storm("2026-12-26T12:40:00Z", "The End"), "the next weather is another one");
+        check(!storm("2026-12-26T13:40:00Z", "The End"), "and the one after");
+        check(storm("2026-12-26T14:40:00Z", "The End"), "the third is one again");
+        check(storm("2026-12-26T23:40:00Z", "The End") && storm("2026-12-27T02:40:00Z", "The End"), "across midnight");
+        check(!storm("2026-12-26T11:40:00Z", "Hub"), "not on another island");
+        check(storm("2026-12-26T11:40:00Z", null), "without an area the time decides");
+        //The tab list knows better than the clock
+        long quiet = Instant.parse("2026-12-26T11:06:00Z").toEpochMilli();
+        long stormy = Instant.parse("2026-12-26T11:40:00Z").toEpochMilli();
+        check(Voidstorm.isActive(quiet, "The End", List.of("Gems: 0", "Voidstorm: for 4m 25s")), "going on");
+        check(Voidstorm.isActive(quiet, "The End", List.of("Voidstorm: for 17s \u26C8")), "nearly over, with its icon");
+        check(!Voidstorm.isActive(stormy, "The End", List.of(" Voidstorm: in 28m ")), "still to come");
+        check(!Voidstorm.isActive(stormy, "The End", List.of("Wispfall: for 1m 30s")), "another weather");
+        check(!Voidstorm.isActive(stormy, "The End", List.of("Wispfall: in 37m")), "another weather to come");
+        check(Voidstorm.isActive(stormy, "The End", List.of("Protector: Disturbed")), "no weather in the tab list");
+    }
+
+    private static boolean storm(String time, String area) {
+        return Voidstorm.isActive(Instant.parse(time).toEpochMilli(), area, List.of());
     }
 
     private static void tps() {
