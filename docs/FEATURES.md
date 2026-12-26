@@ -79,7 +79,7 @@ has its own switch.
 - **Stage 4 / 5 Alert:** plays a sound, shows a banner (**S4 Found**, **S5 SPAWNED**) or both, also when
   you join a lobby where the golem is already there.
 - **Rare Drop Alert:** see [Rare drop alerts](#rare-drop-alerts).
-- **Old Lobby Alert:** a chat message when a lobby in The End is 30 or more days old and may restart.
+- **Old Lobby Alert:** a chat message at stage 4 if the lobby is 30 or more days old and may restart.
 - **Stage 4 Time**, **Loot Weight** and **Fight Time & DPS** are chat messages; see After the kill.
 
 **Visuals & Sound**

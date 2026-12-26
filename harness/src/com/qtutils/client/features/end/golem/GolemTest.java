@@ -706,18 +706,24 @@ public final class GolemTest {
     private static void lobbyAge() {
         long old = 30 * 24_000L;
         LobbyAge lobby = new LobbyAge();
+        boolean early = false;
         check(!tellsWithin(lobby, old, true, 59), "waits for the tab list after a join");
-        check(lobby.update(old, true), "a lobby of 30 days is old");
+        check(lobby.update(old, true, true), "a lobby of 30 days is old");
         check(!tellsWithin(lobby, old + 24_000, true, 200), "said once per lobby");
         lobby.reset();
         check(tellsWithin(lobby, old, true, 60), "said again in the next lobby");
         lobby.reset();
         check(!tellsWithin(lobby, old - 1, true, 200), "just under 30 days is not old");
-        check(lobby.update(old, true), "turning 30 days old while you are there counts");
+        check(lobby.update(old, true, true), "turning 30 days old while you are there counts");
         lobby.reset();
         check(!tellsWithin(lobby, old * 20, false, 200), "only in The End");
-        check(!tellsWithin(lobby, old * 20, true, 59) && !lobby.update(old * 20, false)
+        check(!tellsWithin(lobby, old * 20, true, 59) && !lobby.update(old * 20, false, true)
                 && !tellsWithin(lobby, old * 20, true, 59), "a tab list still naming the last lobby is not trusted");
+        lobby.reset();
+        for (int i = 0; i < 200; i++) early |= lobby.update(old * 2, true, false);
+        check(!early, "not before stage 4");
+        check(lobby.update(old * 2, true, true), "said when stage 4 is reached");
+        check(!lobby.update(old * 2, true, false) && !lobby.update(old * 2, true, true), "and not again there");
         check(LobbyAge.message(old).equals("This lobby is 30.0 Days old and may restart"), "the message");
         check(LobbyAge.message(31 * 24_000L + 23_999).equals("This lobby is 31.9 Days old and may restart"),
                 "days are cut off, not rounded");
@@ -725,7 +731,7 @@ public final class GolemTest {
 
     private static boolean tellsWithin(LobbyAge lobby, long age, boolean inTheEnd, int ticks) {
         for (int i = 0; i < ticks; i++) {
-            if (lobby.update(age, inTheEnd)) return true;
+            if (lobby.update(age, inTheEnd, true)) return true;
         }
         return false;
     }

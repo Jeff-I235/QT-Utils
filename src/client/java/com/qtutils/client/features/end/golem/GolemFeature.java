@@ -207,7 +207,7 @@ public class GolemFeature extends Feature implements WarpRule {
         this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
                 "Tier Boost Core, Protection VII and Pearlescent Dye.", false));
         this.oldLobbyAlert = registerSetting(new BooleanSetting("Old Lobby Alert",
-                "Chat message in a lobby 30 or more days old.", false));
+                "A chat message at stage 4 if the lobby is 30 or more days old and may restart.", false));
         registerSetting(new HeadingSetting("Chat Messages"));
         this.s4Message = registerSetting(new BooleanSetting("Stage 4 Time", "", false).key("s4_time_in_chat"));
         this.lootWeight = registerSetting(new BooleanSetting("Loot Weight", "", false));
@@ -470,11 +470,12 @@ public class GolemFeature extends Feature implements WarpRule {
         }
     }
 
-    //Says once that the lobby is old enough to restart
+    //Says once that the lobby is old enough to restart, at stage 4
     private void checkLobbyAge(ClientLevel level) {
         if (!isPartOn(alerts) || !oldLobbyAlert.getValue()) return;
         long age = level.getOverworldClockTime();
-        if (lobbyAge.update(age, END_AREA.equals(tabList.area()))) QtChat.info(LobbyAge.message(age));
+        boolean stage4 = tracker.stage() == GolemStage.AWAKENING;
+        if (lobbyAge.update(age, END_AREA.equals(tabList.area()), stage4)) QtChat.info(LobbyAge.message(age));
     }
 
     /**

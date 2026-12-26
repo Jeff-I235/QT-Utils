@@ -67,7 +67,7 @@ exits non-zero on a failure.
 | `harness/search-test.sh` | What the chat search shows | 8 |
 | `harness/data-test.sh` | The once-per-tick value behind the shared game data, the TPS meter, knowing SkyBlock while a lobby loads | 17 |
 | `harness/dragon-test.sh` | Dragon eyes, spawns, leaderboard and essence, loot quality, drops for each dragon, loot labels, the tracker's totals, the queued-warp rules for a spawn and an eye, the stuck boss bar rule, the tab list reader, rare drops on two kills in a row | 87 |
-| `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint, the rough spawn countdown, health reading from name tags and scoreboard lines, inferring the last spot, the shared stage 4 timer and finding out when stage 4 begins | 360 |
+| `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint, the rough spawn countdown, health reading from name tags and scoreboard lines, inferring the last spot, the shared stage 4 timer and finding out when stage 4 begins | 363 |
 | `harness/tracker-test.sh` | Golem Tracker stats and spawn waits, loot labels, boss events, once-per-kill loot counting, older labels left out, drop rates, `/qt golemstats set`, Warp Cooldown gate, queue and same-island warps, the golem's stage 4 warp confirmation and queued-warp cancel, the warp rule registry, the menu path to the Combat Wisdom and pity tab widgets, the missing-widget counter | 152 + 18 |
 | `harness/highlight-test.sh` | Highlight modes, settings, theme-following colors | 39 |
 | `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 369 |
@@ -75,7 +75,7 @@ exits non-zero on a failure.
 | `harness/skins-test.sh` | Which skin a head shows while the next one loads or is missing, telling items apart | 16 |
 | `harness/step-test.sh` | What counts as a step up a block or a slab, the camera glide after one | 67 |
 | `harness/cooldown-test.sh` | Item ability lore, when a cooldown starts and how the server corrects it | 60 |
-| `harness/dark-mode-test.sh` | Dark Mode colors, brightness, areas and when the world is drawn again | 57 |
+| `harness/dark-mode-test.sh` | Dark Mode colors, brightness, areas, which island it is and when the world is drawn again | 90 |
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |
 | `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects, naming skins | 39 |
 | `harness/price-test.sh` | Item price keys, odd price warnings, the listing price, the auction price sign, bazaar prices as text, last seen prices, amounts in sacks, price age | 61 |

@@ -30,6 +30,7 @@ public final class DarkModeTest {
         coordinates();
         switching();
         areas();
+        islands();
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) System.exit(1);
     }
@@ -94,6 +95,36 @@ public final class DarkModeTest {
         check("other blocks at once", true, shade.update(Map.of("end_stone", 100, "snow", 50)));
         check("off at once", true, shade.update(none));
         check("stays off", false, shade.update(none));
+    }
+
+    private static void islands() {
+        IslandWatch.Spot nest = new IslandWatch.Spot(-607, 22, -276);
+        IslandWatch.Spot far = new IslandWatch.Spot(1, 2, 3);
+        IslandWatch.Spot origin = new IslandWatch.Spot(0, 0, 0);
+        IslandWatch watch = new IslandWatch();
+        watch.newWorld();
+        check("nothing to go by", "", watch.update(origin, null));
+        check("a known landing spot", "end", watch.update(nest, null));
+        check("walking off it", "end", watch.update(far, null));
+        check("the tab list agrees", "end", watch.update(far, "end"));
+        check("the tab list empties on leaving", "end", watch.update(far, null));
+        for (int i = 0; i < 19; i++) check("a short change on leaving", "end", watch.update(far, "hub"));
+        check("a lasting one counts", "hub", watch.update(far, "hub"));
+
+        IslandWatch.Spot rift = new IslandWatch.Spot(-45, 122, 69);
+        watch.newWorld();
+        check("the first visit is not known", "", watch.update(rift, null));
+        check("then it is named", "rift", watch.update(rift, "rift"));
+        watch.newWorld();
+        check("the second visit is", "rift", watch.update(rift, null));
+        check("the tab list is right, not the guess", "park", watch.update(rift, "park"));
+        watch.newWorld();
+        check("a spot of two islands says nothing", "", watch.update(rift, null));
+        watch.update(rift, "rift");
+        watch.newWorld();
+        check("and never does again", "", watch.update(rift, null));
+        check("a spot shared by all does not stop the next", "end", watch.update(nest, null));
+        check("nor does it undo a guess", "end", watch.update(rift, null));
     }
 
     private static void areas() {
