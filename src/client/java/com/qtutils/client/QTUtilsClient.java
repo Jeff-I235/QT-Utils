@@ -15,6 +15,7 @@ import com.qtutils.client.features.sound.MuteSoundsFeature;
 import com.qtutils.client.features.render.HideArrowsFeature;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
+import com.qtutils.client.record.ChunkTimer;
 import com.qtutils.client.record.Recorder;
 import com.qtutils.client.record.ViewRecorder;
 import com.qtutils.client.data.GameData;
@@ -155,6 +156,7 @@ public class QTUtilsClient implements ClientModInitializer {
         //After the features, so it sees what they saw this tick
         ViewRecorder views = new ViewRecorder();
         views.register();
+        new ChunkTimer().register();
         ClientTickEvents.END_CLIENT_TICK.register(views::tick);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             Recorder.shared().stop();

@@ -15,7 +15,9 @@ engine so it can reach package-private members, but it lives here, outside the m
 debug mode and is not tab completed. Files are `qt-record-<time>.txt` in the game folder, one event per
 line: milliseconds since the start, a tag and the details, separated by tabs. `PKT` and `SENT` are
 whole packets, `ENT`, `PROJ` and `ENTGONE` entities, `VIEW...` what is on screen; other tags are the
-Zealot Tracker's own.
+Zealot Tracker's own. `CHUNKJOIN` and `CHUNKTIME` (Chunk Times) come 8 seconds after a join: for each
+chunk, the milliseconds from the join until it was there (`arrived`) and until its first and last
+visible part was ready to be drawn. `-1` is never, such as a chunk out of view.
 
 ## Running
 

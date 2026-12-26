@@ -16,6 +16,7 @@ public enum RecordSource {
     MENUS(Group.VIEW, "Screens & Menus", "Each screen opened, with the items in menus."),
     INVENTORY(Group.VIEW, "Inventory", "Your items and held slot whenever they change."),
     BLOCKS_AROUND(Group.VIEW, "Blocks Around You", "Which blocks you can see near you, as you move."),
+    CHUNK_TIMES(Group.VIEW, "Chunk Times", "How fast the world fills in after you join a lobby."),
 
     ENTITY_SPAWNS(Group.PACKETS, "Entity Spawns", "Entities added, removed and picked up."),
     ENTITY_MOVES(Group.PACKETS, "Entity Movement", "Moves, teleports and velocity. Large."),
