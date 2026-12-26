@@ -18,6 +18,60 @@ public final class SlayerTest {
     private SlayerTest() {
     }
 
+    private static void laserEnd() {
+        VoidgloomFight fight = new VoidgloomFight();
+        fight.update(0, 0.9, -1, false);
+        check("no laser to end", 0L, fight.laserEndTicks());
+        fight.update(10, 0.8, -1, true);
+        check("the whole laser", 166L, fight.laserEndTicks());
+        fight.update(48, 0.8, -1, true);
+        check("counts on when the beams start", 128L, fight.laserEndTicks());
+        check("the same as the beams then", fight.laserTicksLeft(), fight.laserEndTicks());
+        check("tier 4 health", true, VoidgloomFight.isBossHealth(210_000_000));
+        check("a miniboss's health", false, VoidgloomFight.isBossHealth(15_000_000));
+    }
+
+    private static void beams() {
+        check("on another boss", true, VoidgloomFight.isOthersBeam(0.05, 15));
+        check("on the own boss", false, VoidgloomFight.isOthersBeam(15, 0.05));
+        check("the bosses stand together", false, VoidgloomFight.isOthersBeam(0.05, 2));
+        check("on neither", false, VoidgloomFight.isOthersBeam(7, 15));
+        check("no other boss", false, VoidgloomFight.isOthersBeam(Double.MAX_VALUE, 15));
+    }
+
+    private static void damage() {
+        DamageWatch watch = new DamageWatch();
+        check("no boss", false, watch.isTrusted());
+        watch.update(7, 1000, 1, -1, false);
+        check("a new boss", true, watch.isTrusted());
+        watch.update(7, 1099, 1, -1, false);
+        check("just before 5 s", true, watch.isTrusted());
+        watch.update(7, 1100, 1, -1, false);
+        check("5 s without damage", false, watch.isTrusted());
+        watch.update(7, 1101, 0.5, -1, false);
+        check("not trusted again", false, watch.isTrusted());
+        watch.update(8, 1102, 1, 100, false);
+        check("the next boss is", true, watch.isTrusted());
+        watch.update(8, 1190, 1, 99, false);
+        watch.update(8, 1280, 1, 99, false);
+        check("a shield hit is damage", true, watch.isTrusted());
+        watch.update(8, 1285, 0.9, -1, false);
+        watch.update(8, 1380, 0.95, -1, false);
+        check("less health is damage", true, watch.isTrusted());
+        watch.update(8, 1385, 0.96, 60, false);
+        check("healing and a new shield are not", false, watch.isTrusted());
+        DamageWatch laser = new DamageWatch();
+        laser.update(9, 0, 0.8, -1, false);
+        for (int tick = 38; tick < 166; tick++) laser.update(9, tick, 0.8, -1, true);
+        laser.update(9, 260, 0.8, -1, false);
+        check("the beams do not count", true, laser.isTrusted());
+        laser.update(9, 265, 0.8, -1, false);
+        check("5 s after them do", false, laser.isTrusted());
+        laser.reset();
+        laser.update(9, 0, 1, -1, false);
+        check("the same id in another lobby", true, laser.isTrusted());
+    }
+
     private static void check(String what, Object expected, Object actual) {
         checks++;
         if (expected == null ? actual == null : expected.equals(actual)) return;
@@ -36,6 +90,9 @@ public final class SlayerTest {
         glyph();
         glyphCalledOff();
         glyphEdges();
+        laserEnd();
+        beams();
+        damage();
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) System.exit(1);
     }

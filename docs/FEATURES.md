@@ -218,7 +218,7 @@ other players' bosses and glyphs never set anything off.
 - **Glyph Timer:** the time until a Yang Glyph kills you. It starts when the boss picks up the beacon, about 8 seconds
   ahead, with a `~` until the glyph has landed. If a shield goes up before the throw, the glyph comes later and the timer
   says Holding.
-- **Laser Timer:** the time until the beams start, then until they end.
+- **Laser Timer:** the time until the beams start and until the laser is over.
 
 **Alerts**
 
@@ -230,6 +230,11 @@ other players' bosses and glyphs never set anything off.
 
 - **Glyph Highlight:** a box around your glyph in the air and on the ground, also through walls. **Glyph Color** sets its
   color.
+- **Laser Countdown on Boss:** the time until the laser is over, floating on your boss. **Countdown Position** puts it at
+  the feet, chest or head.
+- **Hide Other Bosses:** hides other players' Voidgloom Seraphs, their name tags and their laser beams while yours is alive. If you do no damage
+  to your boss for 5 seconds, they show again until your next boss, in case the wrong one was hidden. Time under the
+  laser's beams does not count. Beams within 3 blocks of your boss always show, and so do all glyphs and heads.
 
 ### Rare drop alerts
 

@@ -7,7 +7,7 @@ src="$here/src/client/java/com/qtutils/client/features/end/slayer"
 out="$here/harness/out/slayer"
 rm -rf "$out"
 mkdir -p "$out"
-javac -d "$out" "$src"/VoidgloomTag.java "$src"/VoidgloomFight.java "$src"/GlyphWatch.java \
+javac -d "$out" "$src"/VoidgloomTag.java "$src"/VoidgloomFight.java "$src"/GlyphWatch.java "$src"/DamageWatch.java \
   "$src"/../boss/BossHealth.java \
   "$here"/harness/src/com/qtutils/client/features/end/slayer/SlayerTest.java
 java -cp "$out" com.qtutils.client.features.end.slayer.SlayerTest

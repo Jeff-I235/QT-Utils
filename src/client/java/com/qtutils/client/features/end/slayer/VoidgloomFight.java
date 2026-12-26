@@ -39,6 +39,14 @@ public final class VoidgloomFight {
     //A little over the last laser's sixth, for rounding
     private static final double LAST_LASER = 1 / 6.0 + 0.005;
 
+    //The maximum health of each tier
+    private static final List<Double> HEALTHS = List.of(300_000.0, 12_000_000.0, 50_000_000.0, 210_000_000.0);
+
+    //The guardians that make the beams sit on their boss, seen from above (blocks)
+    private static final double BEAM_REACH = 1.5;
+    //A beam this close to the player's own boss could be its own
+    private static final double OWN_BEAM_REACH = 3;
+
     //How many hits were left at a tick
     private record Hits(long tick, int left) {}
 
@@ -57,6 +65,22 @@ public final class VoidgloomFight {
     //The shares of health at which a laser starts, for a tier
     public static List<Double> laserMarks(int tier) {
         return tier == LASER_TIER ? LASERS : List.of();
+    }
+
+    //Whether an enderman with this maximum health is a Voidgloom Seraph
+    public static boolean isBossHealth(double max) {
+        return HEALTHS.contains(max);
+    }
+
+    /**
+     * Tells whether a beam belongs to another player's boss. When in doubt it does not.
+     *
+     * @param toOther how far it is from the nearest other boss, seen from above
+     * @param toOwn   how far it is from the player's own boss, seen from above
+     * @return {@code true} if it is another boss's
+     */
+    public static boolean isOthersBeam(double toOther, double toOwn) {
+        return toOther <= BEAM_REACH && toOwn > OWN_BEAM_REACH;
     }
 
     /**
@@ -123,6 +147,11 @@ public final class VoidgloomFight {
             case WINDUP -> laserStart + WINDUP_TICKS - tick;
             case BEAMS -> Math.max(0, laserStart + LASER_TICKS - tick);
         };
+    }
+
+    //The ticks until the whole laser is over, counted from when the boss sits down
+    public long laserEndTicks() {
+        return laserStart < 0 ? 0 : Math.max(0, laserStart + LASER_TICKS - tick);
     }
 
     //Whether this is the last laser and the boss can still be killed before its beams start
