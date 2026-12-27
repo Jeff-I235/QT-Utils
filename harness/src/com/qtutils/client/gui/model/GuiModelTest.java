@@ -718,5 +718,15 @@ public final class GuiModelTest {
         check(!folds.isFolded(golem) && folds.isFolded(end), "one can be opened without the rest");
         folds.expandAll();
         check(!folds.isFolded(end) && !folds.isFolded(golem), "plus opens everything");
+        folds.toggle(golem);
+        folds.toggle(end);
+        FoldState restarted = new FoldState();
+        restarted.toggle(FoldState.groupKey("General"));
+        restarted.load(folds.saved());
+        check(restarted.isFolded(end) && restarted.isFolded(golem), "what was folded is folded again after a restart");
+        check(!restarted.isFolded(FoldState.groupKey("General")), "loading replaces what was folded");
+        folds.expandAll();
+        restarted.load(folds.saved());
+        check(!restarted.isFolded(end) && !restarted.isFolded(golem), "what was opened stays open after a restart");
     }
 }

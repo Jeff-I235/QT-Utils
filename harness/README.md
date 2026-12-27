@@ -74,7 +74,7 @@ exits non-zero on a failure.
 | `harness/zealot-highlight-test.sh` | Telling Zealots from other endermen, and which kind each is | 29 |
 | `harness/tracker-test.sh` | Golem Tracker stats and spawn waits, loot labels, boss events, once-per-kill loot counting, older labels left out, drop rates, `/qt golemstats set`, Warp Cooldown gate, queue and same-island warps, the golem's stage 4 warp confirmation and queued-warp cancel, the warp rule registry, the menu path to the Combat Wisdom and pity tab widgets, the missing-widget counter | 152 + 18 |
 | `harness/highlight-test.sh` | Highlight modes, settings, theme-following colors | 41 |
-| `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, what the editor shows, cancelling its changes, sliders, search, scroll, the [AYOR] tag, sidebar folds | 395 |
+| `harness/gui-test.sh` | Settings window and GUI editor models: theme and chroma speed, layout, looks and secondary chroma, text contrast, element sizes, what the editor shows, cancelling its changes, sliders, search, scroll, the [AYOR] tag, sidebar folds and keeping them | 398 |
 | `harness/hand-test.sh` | Custom Hand math | 39 |
 | `harness/skins-test.sh` | Which skin a head shows while the next one loads or is missing, telling items apart | 16 |
 | `harness/step-test.sh` | What counts as a step up a block or a slab, the camera glide after one | 67 |

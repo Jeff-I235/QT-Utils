@@ -433,7 +433,7 @@ highlight and the waypoint follow the theme's colors until you give them their o
 
 - The feature list on the left folds. Click a heading (The End) or a subheading (Golem) to hide what is
   under it, and click again to open it. The **+** and **-** buttons on the first heading open or fold
-  everything. Folds are ignored while you search, so a match is never hidden.
+  everything. It stays as you left it after a restart. Folds are ignored while you search, so a match is never hidden.
 - Color settings are a small swatch. Click it to open a picker (saturation and brightness square, hue
   bar, hex field and Reset) that closes when you click away.
 

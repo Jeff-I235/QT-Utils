@@ -60,8 +60,8 @@ public class QTUtilsConfigScreen extends Screen {
     private static final int FOLD_BUTTON = 12;
 
     private static PanelBackground background = PanelBackground.SOLID;
-    //What is folded in the sidebar, kept while the game runs so it is as you left it when the window opens again
-    private static final FoldState FOLDS = new FoldState();
+    //What is folded in the sidebar
+    private static final FoldState FOLDS = FoldState.current();
 
     private final Screen parent;
     private final List<Page> pages = new ArrayList<>();
@@ -732,16 +732,19 @@ public class QTUtilsConfigScreen extends Screen {
                 }
                 if (line.controls() && plusButton(line).contains(x, y)) {
                     FOLDS.expandAll();
+                    ui.save();
                     layoutSidebar();
                     return;
                 }
                 if (line.controls() && minusButton(line).contains(x, y)) {
                     FOLDS.collapseAll(allFoldKeys());
+                    ui.save();
                     layoutSidebar();
                     return;
                 }
                 if (line.foldKey() != null) {
                     FOLDS.toggle(line.foldKey());
+                    ui.save();
                     layoutSidebar();
                 }
                 return;

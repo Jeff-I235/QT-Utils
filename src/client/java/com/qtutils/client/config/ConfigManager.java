@@ -16,6 +16,7 @@ import com.qtutils.client.featuremanager.settings.ColorSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.gui.model.EditorOptions;
+import com.qtutils.client.gui.model.FoldState;
 import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.gui.model.HudAlign;
 import com.qtutils.client.gui.model.HudLayout;
@@ -39,7 +40,7 @@ import java.util.Set;
 
 /**
  * Loads and saves {@code config/qtutils.json}: every feature's on/off state and settings, the Theme
- * page, the GUI editor's places and looks, the dismissed prompts and debug mode. Only values that
+ * page, the GUI editor's places and looks, the folds of the settings window, the dismissed prompts and debug mode. Only values that
  * differ from the built-in ones are written for the HUD and colors. A file that cannot be read is
  * kept as {@code qtutils.json.unreadable} before the defaults are written.
  */
@@ -58,6 +59,8 @@ public final class ConfigManager {
     private static final String HUD_KEY = "hud";
     //Top-level key of what the GUI editor shows
     private static final String EDITOR_KEY = "gui_editor";
+    //Top-level key of what is folded in the settings window's sidebar
+    private static final String FOLDED_KEY = "folded";
     //Top-level key of the global debug mode switched with /qt debug
     private static final String DEBUG_MODE_KEY = "debug_mode";
     //Top-level key of the sources chosen on the recorder page
@@ -81,6 +84,7 @@ public final class ConfigManager {
                     loadTheme(root);
                     loadHud(root);
                     loadEditor(root);
+                    loadFolds(root);
                     loadRecordSources(root);
                     if (root.has(DEBUG_MODE_KEY) && root.get(DEBUG_MODE_KEY).isJsonPrimitive()) {
                         DebugMode.setEnabled(root.get(DEBUG_MODE_KEY).getAsBoolean());
@@ -273,6 +277,9 @@ public final class ConfigManager {
         editor.addProperty("show_all", EditorOptions.current().showAll());
         editor.addProperty("show_tips", EditorOptions.current().showTips());
         root.add(EDITOR_KEY, editor);
+        JsonArray folded = new JsonArray();
+        for (String key : FoldState.current().saved()) folded.add(key);
+        root.add(FOLDED_KEY, folded);
         root.addProperty(DEBUG_MODE_KEY, DebugMode.isEnabled());
         JsonArray sources = new JsonArray();
         for (RecordSource source : Recorder.shared().selected()) sources.add(source.name());
@@ -344,6 +351,16 @@ public final class ConfigManager {
         Boolean showTips = readFlag(editor, "show_tips");
         if (showAll != null) EditorOptions.current().setShowAll(showAll);
         if (showTips != null) EditorOptions.current().setShowTips(showTips);
+    }
+
+    //Restores what was folded in the settings window's sidebar
+    private static void loadFolds(JsonObject root) {
+        if (!root.has(FOLDED_KEY) || !root.get(FOLDED_KEY).isJsonArray()) return;
+        List<String> keys = new ArrayList<>();
+        for (JsonElement element : root.getAsJsonArray(FOLDED_KEY)) {
+            if (element.isJsonPrimitive()) keys.add(element.getAsString());
+        }
+        FoldState.current().load(keys);
     }
 
     /**
