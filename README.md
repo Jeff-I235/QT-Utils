@@ -77,6 +77,7 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 - **Dark Mode:** turns bright blocks dark grey in The End and five other areas. Works with your resource pack.
 - **Mute Portal Sounds, Mute Enderman Sounds and Mute Thunder from Voidstorm:** on SkyBlock only.
 - **Hide Other Players' Arrows:** hides their arrows everywhere, or only during boss fights.
+- **Hide Close Particles:** keeps particles out of your face in first person.
 - **GUI editor and themes:** move, resize and recolor every on-screen element.
 
 ## What the mod sends

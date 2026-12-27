@@ -79,6 +79,7 @@ exits non-zero on a failure.
 | `harness/hand-test.sh` | Custom Hand math | 39 |
 | `harness/skins-test.sh` | Which skin a head shows while the next one loads or is missing, telling items apart | 16 |
 | `harness/step-test.sh` | What counts as a step up a block or a slab, the camera glide after one | 67 |
+| `harness/particles-test.sh` | Which particles are too close to be drawn | 17 |
 | `harness/cooldown-test.sh` | Item ability lore, when a cooldown starts and how the server corrects it | 60 |
 | `harness/dark-mode-test.sh` | Dark Mode colors, brightness, areas, which island it is and when the world is drawn again | 90 |
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |

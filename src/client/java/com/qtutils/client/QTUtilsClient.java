@@ -13,6 +13,7 @@ import com.qtutils.client.features.players.TagStyleFeature;
 import com.qtutils.client.features.price.PriceFeature;
 import com.qtutils.client.features.sound.MuteSoundsFeature;
 import com.qtutils.client.features.render.HideArrowsFeature;
+import com.qtutils.client.features.render.HideCloseParticlesFeature;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.record.ChunkTimer;
@@ -104,6 +105,7 @@ public class QTUtilsClient implements ClientModInitializer {
         FEATURES.register(new DarkModeFeature());
 
         FEATURES.register(new HideArrowsFeature());
+        FEATURES.register(new HideCloseParticlesFeature());
 
         EndServices end = new EndServices();
         GolemFeature golemFeature = new GolemFeature(end.bosses(), end.golemLoot(), end.stage4());

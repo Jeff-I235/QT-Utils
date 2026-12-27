@@ -370,6 +370,8 @@ Turning Dark Mode on reloads your textures once, like changing a resource pack.
 **Hide Other Players' Arrows.** Hides arrows shot by other players everywhere, not only during
 the golem and dragon fights.
 
+**Hide Close Particles.** Hides particles within half a block of you in first person.
+
 **Custom Hand.** Changes how your hand and the item in it look in first person. It starts off, with
 every value at Minecraft's own, and only changes how things look.
 
