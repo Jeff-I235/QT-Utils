@@ -93,16 +93,14 @@ Online Features let QTUtils players in the same lobby help each other out:
 API. While they are off, they send nothing.
 
 **What is sent:** your name, how your QT looks, which lobby you are in (its id and clock) and, if you share timers, the
-golem's stage and when you saw stage 4 begin. If you share Zealot kills, also the stage, how many Zealots you see dying in each part of
-The End and which parts were in view, but only once another QTUtils player is or was in your lobby. It goes to our server, `api.qtutils.win`, and never includes the names of
-other players. Mojang confirms it is really you, so nobody can pretend to be you, and we never get access to your account.
+golem's stage and when you saw stage 4 begin. If you share Zealot kills, how many Zealots you see dying in each part of
+The End and which parts were in view, but only once another QTUtils player is or was in your lobby. It goes to our server and never includes the names of
+other players.
 
 **What is kept:** nothing about you is ever saved to disk. It stays in memory while it is needed, and only QTUtils players
-in your lobby are told you are there. Timers and Zealot totals are shared without saying who they came from. We only save anonymous totals,
-such as how many players were online, to keep the server running well.
+in your lobby are told you are there. Timers and Zealot totals are shared without saying who they came from.
 
-Item Prices only downloads price lists. As with any website, the server and Cloudflare in front of it can see your IP
-address. Nothing else leaves your computer.
+Item Prices only downloads price lists from the api service and never shares private information with the server.
 
 ## License
 
@@ -110,4 +108,4 @@ address. Nothing else leaves your computer.
 
 QT Utils was made with the help of Claude AI, and as such will remain free and open source.
 That being said, we take no responsibility for any actions that happen as a consequence of using it. 
-Bug reports and suggestions can be forwarded to `jeffqt` on discord. 
+Bug reports and suggestions can be forwarded to `jeffqt` on discord.
