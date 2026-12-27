@@ -68,6 +68,11 @@ public final class KnownPlayers {
         return now - answeredAt < FORGET_MS ? online.get(key(name)) : null;
     }
 
+    //Whether anyone else in the lobby has the mod
+    public boolean hasCompany(long now) {
+        return now - answeredAt < FORGET_MS && !online.isEmpty();
+    }
+
     private static boolean hasArrived(long since, long now) {
         return now - since >= ARRIVE_MS;
     }

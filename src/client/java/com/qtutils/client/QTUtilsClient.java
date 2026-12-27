@@ -36,6 +36,7 @@ import com.qtutils.client.features.end.golem.GolemTrackerFeature;
 import com.qtutils.client.features.end.slayer.VoidgloomFeature;
 import com.qtutils.client.features.end.zealot.LobbyZealotsFeature;
 import com.qtutils.client.features.end.zealot.ZealotHighlightFeature;
+import com.qtutils.client.features.end.zealot.ZealotSharingFeature;
 import com.qtutils.client.features.end.zealot.ZealotTrackerFeature;
 import com.qtutils.client.features.render.CustomHandFeature;
 import com.qtutils.client.features.render.HudFpsLimiterFeature;
@@ -136,6 +137,7 @@ public class QTUtilsClient implements ClientModInitializer {
         FEATURES.register(playersFeature);
         FEATURES.register(new TagStyleFeature(playersFeature));
         FEATURES.register(new GolemSharingFeature(end.stage4(), onlineFeature));
+        FEATURES.register(new ZealotSharingFeature(lobbyZealots, onlineFeature));
 
         FEATURES.register(MuteSoundsFeature.portals());
         FEATURES.register(MuteSoundsFeature.endermen());

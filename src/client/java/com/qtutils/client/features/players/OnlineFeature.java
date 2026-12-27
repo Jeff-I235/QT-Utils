@@ -28,7 +28,7 @@ import java.util.function.Supplier;
 public final class OnlineFeature extends Feature {
 
     //Id of the message that says what is sent, saved with the dismissed prompts. A new one when that changes
-    private static final String NOTICE = "qtutils_online_status";
+    private static final String NOTICE = "qtutils_online_status_2";
     //Changing lobbies drops the connection for a moment too
     private static final long LEFT_AFTER_MS = 10_000;
     private static final long CONNECTED = -1;
@@ -70,6 +70,11 @@ public final class OnlineFeature extends Feature {
     //Which players in the lobby have the mod
     KnownPlayers known() {
         return known;
+    }
+
+    //Whether anyone else in the lobby has the mod, as far as is known
+    public boolean hasCompany() {
+        return known.hasCompany(QtServer.now());
     }
 
     void sendLook(Supplier<PlayerLook> look) {
@@ -172,9 +177,9 @@ public final class OnlineFeature extends Feature {
     private static boolean noticeShown() {
         if (QtChat.dismissedPrompts().contains(NOTICE)) return true;
         boolean shown = QtChat.tipOnce(NOTICE,
-                "QTUtils players in one lobby can see each other in the tab list and share the golem's stage 4 timer. For that, "
-                        + "your name, how your QT looks, the lobby you are in and its golem stage are sent to the QTUtils server "
-                        + "while you play SkyBlock. They are never saved to disk. You can turn this off under API in the settings.",
+                "QTUtils players in one lobby can see each other, share the golem's stage 4 timer and count Zealot kills together. "
+                        + "For that, your name, how your QT looks, the lobby you are in, its golem stage and the Zealots you see "
+                        + "dying are sent to the QTUtils server while you play SkyBlock. They are never saved to disk. You can turn this off under API in the settings.",
                 "Open /qt", "/qt", "Open the QTUtils settings");
         if (shown) ConfigManager.save(QTUtilsClient.FEATURES);
         return shown;

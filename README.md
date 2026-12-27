@@ -86,17 +86,18 @@ Online Features let QTUtils players in the same lobby help each other out:
 - **See who else has QTUtils:** a **QT** behind their name in the tab list and a glow around them, in a color each player
   picks.
 - **Shared stage 4 timers:** join late and still see when stage 4 really began.
-- **Shared Zealot tracking** *(coming soon)*: a better count of how close the golem is, from what all of you see.
+- **Shared Zealot tracking:** a better count of how close the golem is, from what all of you see.
 
 **You are in control.** Online Features are on at first, and you can turn them off or back on at any time in `/qt`, under
 API. While they are off, they send nothing.
 
 **What is sent:** your name, how your QT looks, which lobby you are in (its id and clock) and, if you share timers, the
-golem's stage and when you saw stage 4 begin. It goes to our server, `api.qtutils.win`, and never includes the names of
+golem's stage and when you saw stage 4 begin. If you share Zealot kills, also the stage, how many Zealots you see dying in each part of
+The End and which parts were in view, but only once another QTUtils player is or was in your lobby. It goes to our server, `api.qtutils.win`, and never includes the names of
 other players. Mojang confirms it is really you, so nobody can pretend to be you, and we never get access to your account.
 
 **What is kept:** nothing about you is ever saved to disk. It stays in memory while it is needed, and only QTUtils players
-in your lobby are told you are there. Timers are shared without saying who they came from. We only save anonymous totals,
+in your lobby are told you are there. Timers and Zealot totals are shared without saying who they came from. We only save anonymous totals,
 such as how many players were online, to keep the server running well.
 
 Item Prices only downloads price lists. As with any website, the server and Cloudflare in front of it can see your IP

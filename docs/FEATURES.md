@@ -64,7 +64,8 @@ a block glows only where you can see it.
 
 A prototype. Shows about how many Zealots the lobby has killed toward the golem's next stage, out of 1,000. Kills too far away
 to see are estimated. Near the Dragon's Nest gate it is usually within 50; from the edges of the map it can be off by more.
-A `+` means nobody counted from the start of the stage.
+With [Share Zealot Kills](#online-features) it also counts what other QTUtils players see, which is far closer. A `+` means nobody
+counted from the start of the stage.
 
 ### Golem Tools
 
@@ -428,6 +429,11 @@ the closest of Minecraft's 16 text colors, or is not shown.
 It works both ways: you only get timers while you share yours. Yours is shared even with Golem Tools off or its S4 timer
 hidden, but you need Golem Tools to see the time. It can take a few seconds after joining. Your average spawn time in the
 Golem Tracker still counts only your own wait.
+
+**Zealots**
+
+- **Share Zealot Kills:** Lobby Zealots counts together with the QTUtils players in your lobby, and knows what they saw
+  before you joined. It works both ways, and yours are shared even with Lobby Zealots off. The total catches up every 30 seconds to 2 minutes.
 
 ## The settings window
 
