@@ -46,8 +46,8 @@ good (`/qt resetprompts` brings the prompts back).
 While a tab list widget is missing in The End, the Zealot Tracker shows a red line about it and
 reminds you in chat every minute.
 
-Pet bonuses (Grandma Wolf, Enderman) and the skill XP boost are picked up on their own from your Pets
-menu and chat.
+Pet bonuses (Grandma Wolf, Enderman) and Hypixel's skill XP boosts are picked up on their own from your Pets
+menu and chat. A boost is read when you join SkyBlock from a Hypixel lobby.
 
 ### Zealot Highlight
 

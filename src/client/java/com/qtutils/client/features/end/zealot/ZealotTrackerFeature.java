@@ -3,13 +3,9 @@ package com.qtutils.client.features.end.zealot;
 import net.minecraft.world.entity.Entity;
 import com.qtutils.client.record.RecordSource;
 import com.qtutils.client.record.Recorder;
+import com.qtutils.client.data.GameData;
 import com.qtutils.client.data.TabList;
 import com.qtutils.client.data.Sidebar;
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import com.mojang.brigadier.context.CommandContext;
 import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
@@ -25,8 +21,6 @@ import com.qtutils.client.features.util.ItemSnapshot;
 import com.qtutils.client.features.util.MenuWatcher;
 import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -107,8 +101,6 @@ public class ZealotTrackerFeature extends Feature {
     private final ZealotWorldRecorder worldRecorder = new ZealotWorldRecorder();
     private final CoinSources coinSources = new CoinSources();
     private final EventXpWatcher eventXp = new EventXpWatcher();
-    //True while the Event XP question waits for an answer; /qt eventxp only exists then
-    private boolean eventXpAsked;
     //The sidebar, tab list and entities handed over this tick
     private Sidebar sidebar;
     private TabList tabList;
@@ -177,9 +169,9 @@ public class ZealotTrackerFeature extends Feature {
                 false));
         registerHudWidget(new ZealotHud());
         this.eventPercent = registerSetting(new IntSetting(
-                "Event XP Bonus",
-                "",
-                30, 0, 200, 1, "%"));
+                "Event XP Bonus", "", 0, 0, 200, 1, "%"));
+        //Kept between games, but read from chat and not chosen
+        eventPercent.hide();
 
         bestiaryScreen.register();
         promptGuide.register();
@@ -188,7 +180,9 @@ public class ZealotTrackerFeature extends Feature {
         readChat(new ChatRecorder(recorder));
         readChat(new ZealotChatObserver(engine));
         readChat(coinSources);
-        readChat(eventXp);
+        //Hypixel only says it on joining SkyBlock, so it is read even while the tracker is off
+        GameData.shared().chat().observe(eventXp::onChat);
+        GameData.shared().chat().observeHidden(eventXp::onChat);
         menus.add(coinSources);
         menus.add(new CoinMenuRecorder(recorder));
         Recorder.shared().addListener(new Recorder.Listener() {
@@ -217,26 +211,6 @@ public class ZealotTrackerFeature extends Feature {
         engine.clearBaselines();
         engine.forgetXp();
         lastLevel = null;
-    }
-
-    /**
-     * Adds {@code /qt eventxp}, which only exists while the Event XP question is waiting for an answer
-     * and is not listed anywhere.
-     *
-     * @param dispatcher the client command dispatcher
-     */
-    @Override
-    public void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        for (String root : new String[]{"qt", "qtutils"}) {
-            RequiredArgumentBuilder<FabricClientCommandSource, Integer> percent =
-                    ClientCommands.argument("percent", IntegerArgumentType.integer(0, 200));
-            percent.executes(this::executeEventXp);
-            LiteralArgumentBuilder<FabricClientCommandSource> eventXpCommand = ClientCommands.literal("eventxp");
-            eventXpCommand.requires(source -> eventXpAsked);
-            eventXpCommand.then(percent);
-
-            dispatcher.register(ClientCommands.literal(root).then(eventXpCommand));
-        }
     }
 
     /**
@@ -390,52 +364,15 @@ public class ZealotTrackerFeature extends Feature {
         sessionStore.tick(engine, now);
         if (recorder.isRecording()) worldRecorder.capture(nearby, level, player, recorder, now);
         promptForMissingValues(now);
-        checkEventXp(now);
+        readEventXp(now);
     }
 
-    /**
-     * After joining SkyBlock from another Hypixel lobby, compares the skill XP event Hypixel
-     * announced with the Event XP Bonus setting, and offers to change the setting if they differ.
-     *
-     * @param now the current time
-     */
-    private void checkEventXp(long now) {
+    //Takes over the skill XP boost Hypixel announced on joining SkyBlock, or 0 when it announced none
+    private void readEventXp(long now) {
         int announced = eventXp.poll(now);
-        if (announced == EventXpWatcher.PENDING) return;
-        int current = eventPercent.getValue();
-        if (announced == current) return;
-        eventXpAsked = true;
-        String keep = "/qt eventxp " + current;
-        String set = "/qt eventxp " + announced;
-        if (announced > 0) {
-            String source = eventXp.eventName().isEmpty() ? "" : " (" + eventXp.eventName() + ")";
-            QtChat.question("Hypixel is giving " + announced + "% more skill XP" + source + ". Change the Zealot Tracker's"
-                            + " Event XP Bonus from " + current + "% to " + announced + "%?",
-                    set, "Set Event XP Bonus to " + announced + "%",
-                    keep, "Keep Event XP Bonus at " + current + "%");
-        } else {
-            QtChat.question("No skill XP boost was announced when you joined. Change the Zealot Tracker's"
-                            + " Event XP Bonus from " + current + "% to 0%?",
-                    set, "Set Event XP Bonus to 0%",
-                    keep, "Keep Event XP Bonus at " + current + "%");
-        }
-    }
-
-    /**
-     * Sets the Event XP Bonus. Run by the event question's buttons; it is not in the help list or the docs.
-     *
-     * @param context the command context, with the percent
-     * @return {@code 1}
-     */
-    private int executeEventXp(CommandContext<FabricClientCommandSource> context) {
-        int percent = IntegerArgumentType.getInteger(context, "percent");
-        eventXpAsked = false;
-        boolean changed = percent != eventPercent.getValue();
-        eventPercent.setValue(percent);
+        if (announced == EventXpWatcher.PENDING || announced == eventPercent.getValue()) return;
+        eventPercent.setValue(announced);
         ConfigManager.save(QTUtilsClient.FEATURES);
-        String verb = changed ? "set to " : "stays at ";
-        QtChat.info("Event XP Bonus " + verb + eventPercent.getValue() + "%.");
-        return 1;
     }
 
     /**

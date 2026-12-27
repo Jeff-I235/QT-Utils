@@ -24,7 +24,7 @@ final class EventXpWatcher implements ChatObserver {
     //Any line giving a percent of extra skill XP; the boost may come from an event or from
     //compensation for unexpected maintenance, so the wording before it is not relied on
     private static final Pattern EVENT_LINE = Pattern.compile(
-            "^(?:([^!]{1,40})!\\s+)?.*?(\\d+)% more skill", Pattern.CASE_INSENSITIVE);
+            "(\\d+)% more skill", Pattern.CASE_INSENSITIVE);
     private static final String WELCOME_LINE = "Welcome to Hypixel SkyBlock!";
     private static final String UPDATE_LINE = "Latest update: SkyBlock";
     //The join messages arrive together; wait this long after the first before deciding
@@ -32,7 +32,6 @@ final class EventXpWatcher implements ChatObserver {
 
     private long joinMillis = PENDING;
     private int announcedPercent;
-    private String eventName = "";
 
     //Creates a watcher that has seen no join yet
     EventXpWatcher() {
@@ -49,15 +48,18 @@ final class EventXpWatcher implements ChatObserver {
     public void onChat(String text, long now, boolean hidden) {
         String trimmed = text.trim();
         if (trimmed.startsWith(WELCOME_LINE) || trimmed.startsWith(UPDATE_LINE)) {
-            if (joinMillis == PENDING) joinMillis = now;
+            //A later join counts instead of one nobody asked about
+            if (joinMillis == PENDING || now - joinMillis > JOIN_WINDOW_MS) {
+                joinMillis = now;
+                announcedPercent = 0;
+            }
             return;
         }
         //Only lines in the join burst count, so a player typing about an XP boost is ignored
         if (joinMillis == PENDING || now - joinMillis > JOIN_WINDOW_MS) return;
         Matcher event = EVENT_LINE.matcher(trimmed);
         if (!event.find()) return;
-        announcedPercent = Integer.parseInt(event.group(2));
-        eventName = (event.group(1) == null) ? "" : event.group(1).trim();
+        announcedPercent = Integer.parseInt(event.group(1));
     }
 
     /**
@@ -73,14 +75,5 @@ final class EventXpWatcher implements ChatObserver {
         joinMillis = PENDING;
         announcedPercent = 0;
         return result;
-    }
-
-    /**
-     * Returns the name the last boost message started with, such as {@code HOLIDAYS}.
-     *
-     * @return the name, or an empty string if the message had none
-     */
-    String eventName() {
-        return eventName;
     }
 }

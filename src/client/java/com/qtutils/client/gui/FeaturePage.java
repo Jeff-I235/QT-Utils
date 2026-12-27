@@ -99,7 +99,7 @@ final class FeaturePage extends Page {
 
     private void addSettings(UiContext ui, List<Setting<?>> settings) {
         for (Setting<?> setting : settings) {
-            Row row = rowFor(ui, setting);
+            Row row = setting.isHidden() ? null : rowFor(ui, setting);
             if (row == null) continue;
             if (setting.isAyor()) row.markRisky();
             rowOf.put(setting, row);
