@@ -44,7 +44,7 @@ public final class ZealotHighlightFeature extends Feature {
         super("Zealot Highlight", "", Category.END, false);
         List<ChoiceSetting.Option> styles = List.of(option(HighlightMode.HITBOX), option(HighlightMode.GLOW),
                 option(HighlightMode.BOTH));
-        this.style = registerSetting(new ChoiceSetting("Style", "Neither shows through walls.",
+        this.style = registerSetting(new ChoiceSetting("Style", "",
                 styles, HighlightMode.HITBOX.id()));
         addLook(ZealotKind.REGULAR, "Regular Zealots", "Normal Zealots and Bruisers.", "Regular Color", REGULAR_PURPLE);
         addLook(ZealotKind.ENDER_CHEST, "Ender Chest Zealots", "Zealots and Bruisers holding an Ender Chest.",

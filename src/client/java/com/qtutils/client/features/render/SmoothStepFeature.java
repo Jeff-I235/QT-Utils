@@ -21,9 +21,9 @@ public final class SmoothStepFeature extends Feature {
     private static SmoothStepFeature instance;
 
     private final BooleanSetting autostep = registerSetting(new BooleanSetting("Autostep Talisman",
-            "Smooth the steps up full blocks that the talisman makes.", true));
+            "Smooths the full blocks the talisman walks you up.", true));
     private final BooleanSetting slabs = registerSetting(new BooleanSetting("Slabs & Stairs",
-            "Smooth walking up slabs and stairs, with or without the talisman.", false));
+            "Smooths walking up slabs and stairs.", false));
     private final IntSetting time = registerSetting(new IntSetting("Smoothing Time",
             "How long the camera takes to glide up one step.", 150, 100, 400, 10, " ms"));
     private final StepSmoother smoother = new StepSmoother();

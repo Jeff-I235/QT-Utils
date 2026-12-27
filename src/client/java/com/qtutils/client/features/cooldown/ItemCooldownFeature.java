@@ -60,12 +60,12 @@ public final class ItemCooldownFeature extends Feature {
      * Creates the feature. It starts off.
      */
     public ItemCooldownFeature() {
-        super("Item Cooldowns", "How long until an item's ability is ready.", Category.ITEMS, false);
-        this.overlay = registerSetting(new BooleanSetting("Hotbar Overlay", "Drains as the cooldown runs out.", false));
+        super("Item Cooldowns", "Shows how long until an item's ability is ready.", Category.ITEMS, false);
+        this.overlay = registerSetting(new BooleanSetting("Hotbar Overlay", "Fills the item's slot with color, which drains as the cooldown runs out.", false));
         this.overlayColor = registerSetting(new ColorSetting("Overlay Color", "", GuiTheme.current()::accent));
-        this.countdown = registerSetting(new BooleanSetting("Hotbar Countdown", "Seconds left, on the item.", false));
+        this.countdown = registerSetting(new BooleanSetting("Hotbar Countdown", "Shows the seconds left on the item.", false));
         this.countdownColor = registerSetting(new ColorSetting("Countdown Color", "", () -> WHITE));
-        this.list = registerSetting(new BooleanSetting("Cooldown List", "Every active cooldown, on screen.", false));
+        this.list = registerSetting(new BooleanSetting("Cooldown List", "Shows every active cooldown on screen.", false));
         observeSidebar(sidebar -> presence.update(sidebar.present(), sidebar.isSkyBlock(), now()));
         observeChat((text, now, hidden) -> onChat(text));
         observeHiddenChat((text, now, hidden) -> onChat(text));

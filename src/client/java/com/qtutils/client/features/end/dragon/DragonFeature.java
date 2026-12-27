@@ -166,7 +166,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.showSpawn = registerSetting(new BooleanSetting("Spawn Timer", "", false).key("show_spawn_timer"));
         this.showHealthBar = registerSetting(new BooleanSetting("Health Bar", "", false).key("show_health_bar"));
         this.matchHealthBar = registerSetting(new BooleanSetting("Match Health Bar to Dragon",
-                "Color it by dragon type.", false));
+                "Colors it by dragon type.", false));
         this.hideVanillaBar = registerSetting(new BooleanSetting("Hide Vanilla Boss Bar", "", false));
         HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, this::withoutDragonBars);
 
@@ -174,7 +174,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         alerts.on().key("alerts_chat").formerKey(FORMER_PART);
         registerSetting(new HeadingSetting("Alerts"));
         this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
-                "Ender Dragon pets, Power VII and Pearlescent Dye.", false));
+                "Alerts you when you get an Ender Dragon pet, Power VII or Pearlescent Dye.", false));
         registerSetting(new HeadingSetting("Chat Messages"));
         this.lootQuality = registerSetting(new BooleanSetting("Loot Quality", "", false));
         this.fightStats = registerSetting(new BooleanSetting("Fight Time & DPS", "", false));
@@ -185,7 +185,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.highlight = new HighlightSettings(GuiTheme.current()::accent, HighlightMode.OFF);
         for (Setting<?> setting : highlight.all()) registerSetting(setting);
         this.matchHighlight = registerSetting(new BooleanSetting("Match Highlight to Dragon",
-                "Color it by dragon type.", false));
+                "Colors it by dragon type.", false));
         registerSetting(new HeadingSetting("End Crystal Highlight"));
         this.crystalHighlight = new HighlightSettings("Crystal", GuiTheme.current()::accent, HighlightMode.OFF);
         for (Setting<?> setting : crystalHighlight.all()) registerSetting(setting);
@@ -198,13 +198,13 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.hideArrows = registerSetting(new BooleanSetting("Hide Other Players' Arrows", "", false));
         this.hideEggBlocks = registerSetting(new BooleanSetting("Hide Egg Explosion", "", false));
         this.cleanBossBar = registerSetting(new BooleanSetting("Remove Stuck Boss Bar",
-                "When it stays with no dragon alive.", false));
+                "Hides the dragon's boss bar if it stays after the dragon is gone.", false));
 
         this.warps = startPart("Warps", "");
         warps.on().key("warps").formerKey(FORMER_PART);
         this.cancelOnSpawn = registerSetting(new BooleanSetting("Cancel Queued Warp on Dragon Spawn", "", false));
         this.cancelOnEyes = registerSetting(new BooleanSetting("Cancel Queued Warp on Eye Placed",
-                "Also when 5 or more are already in.", false));
+                "Also cancels it when 5 or more eyes are already in.", false));
         registerHudWidget(new SpawnCard(), showSpawn);
         registerHudWidget(new HealthBarWidget("dragon_health", "Dragon Health", 0.37, 0.07,
                 () -> isPartOn(hud) && showHealthBar.getValue(),

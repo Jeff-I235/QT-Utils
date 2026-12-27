@@ -38,20 +38,20 @@ public final class MuteSoundsFeature extends Feature {
 
     //Standing near a portal, standing in it and going through
     public static MuteSoundsFeature portals() {
-        return new MuteSoundsFeature("Mute Portal Sounds", "Near a portal and going through it, on SkyBlock.", false,
+        return new MuteSoundsFeature("Mute Portal Sounds", "Mutes the sounds of standing near a portal and going through it, on SkyBlock.", false,
                 SoundEvents.PORTAL_AMBIENT, SoundEvents.PORTAL_TRIGGER, SoundEvents.PORTAL_TRAVEL);
     }
 
     //Being hit and teleporting still sound
     public static MuteSoundsFeature endermen() {
-        return new MuteSoundsFeature("Mute Enderman Sounds", "Ambient, scream, stare and death, on SkyBlock.", false,
+        return new MuteSoundsFeature("Mute Enderman Sounds", "Mutes their ambient, scream, stare and death sounds on SkyBlock.", false,
                 SoundEvents.ENDERMAN_AMBIENT, SoundEvents.ENDERMAN_SCREAM, SoundEvents.ENDERMAN_STARE,
                 SoundEvents.ENDERMAN_DEATH);
     }
 
     //Lightning outside a Voidstorm, such as a slayer boss's, still sounds
     public static MuteSoundsFeature voidstormThunder() {
-        return new MuteSoundsFeature("Mute Thunder from Voidstorm", "Only while there is a Voidstorm in The End.", true,
+        return new MuteSoundsFeature("Mute Thunder from Voidstorm", "Thunder at other times still plays.", true,
                 SoundEvents.LIGHTNING_BOLT_THUNDER, SoundEvents.LIGHTNING_BOLT_IMPACT);
     }
 

@@ -202,13 +202,13 @@ public class GolemFeature extends Feature implements WarpRule {
         alerts.on().key("alerts_chat").formerKey(FORMER_PART);
         registerSetting(new HeadingSetting("Alerts"));
         this.alert = registerSetting(new BooleanSetting("Stage 4 / 5 Alert",
-                "Uses the sound, the banner or both.", false).key("s4_s5_alert"));
+                "Alerts you with a sound, a banner or both.", false).key("s4_s5_alert"));
         this.alertSound = registerSetting(new BooleanSetting("Alert Sound", "", false));
         this.alertBanner = registerSetting(new BooleanSetting("Alert Banner", "", false));
         this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
-                "Tier Boost Core, Protection VII and Pearlescent Dye.", false));
+                "Alerts you when you get a Tier Boost Core, Protection VII or Pearlescent Dye.", false));
         this.oldLobbyAlert = registerSetting(new BooleanSetting("Old Lobby Alert",
-                "A chat message at stage 4 if the lobby is 30 or more days old and may restart.", false));
+                "Warns you in chat at stage 4 if the lobby is 30 or more days old and may restart.", false));
         registerSetting(new HeadingSetting("Chat Messages"));
         this.s4Message = registerSetting(new BooleanSetting("Stage 4 Time", "", false).key("s4_time_in_chat"));
         this.lootWeight = registerSetting(new BooleanSetting("Loot Weight", "", false));
@@ -234,7 +234,7 @@ public class GolemFeature extends Feature implements WarpRule {
         this.warps = startPart("Warps", "");
         warps.on().key("warps").formerKey(FORMER_PART);
         this.confirmWarp = registerSetting(new BooleanSetting("Confirm Warp at Stage 4",
-                "Send a warp twice to leave the lobby.", false).key("confirm_warp_at_s4"));
+                "Makes you send a warp twice to leave the lobby.", false).key("confirm_warp_at_s4"));
         this.cancelQueuedWarp = registerSetting(new BooleanSetting("Cancel Queued Warp at Stage 4 / 5",
                 "", false).key("cancel_queued_warp_at_s4_s5"));
         observeTabList(tab -> tabList = tab);

@@ -47,7 +47,7 @@ public final class SmoothSkinsFeature extends Feature {
     private final Map<ItemStack, String> keys = new MapMaker().weakKeys().makeMap();
 
     public SmoothSkinsFeature() {
-        super("Smooth Animated Skins", "Stops heads with animated skins from flickering while the skin loads.",
+        super("Smooth Animated Skins", "Stops helmets, pets and other animated heads from flickering.",
                 Category.VISUALS, false);
         instance = this;
     }

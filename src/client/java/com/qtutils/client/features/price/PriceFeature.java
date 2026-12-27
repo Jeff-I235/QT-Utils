@@ -72,16 +72,16 @@ public final class PriceFeature extends Feature {
         this.labelColor = registerSetting(new ColorSetting("Label Color", "", GuiTheme.current()::accent));
         this.valueColor = registerSetting(new ColorSetting("Value Color", "", () -> LIGHT_GRAY));
 
-        this.auctionHouse = startPart("Auction House", "Show the lowest BIN in item tooltips.");
+        this.auctionHouse = startPart("Auction House", "Shows the lowest BIN in item tooltips.");
         this.usualPrice = registerSetting(new BooleanSetting("Usual Price",
-                "The middle price of recent sales.", true));
+                "Shows the middle price of recent sales.", true));
         this.oddPrices = registerSetting(new BooleanSetting("Odd Price Warning",
-                "When the lowest BIN is far from the usual price.", true));
+                "Warns you when the lowest BIN is far from the usual price.", true));
         registerSetting(new HeadingSetting("Creating a BIN"));
         this.copyLowest = registerSetting(new BooleanSetting("Copy Lowest BIN",
-                "When you open the price sign.", false));
+                "Copies the item's lowest BIN when you open the price sign.", false));
         this.fillSign = registerSetting(new BooleanSetting("Auto Paste Price",
-                "You still confirm the sign.", false));
+                "Types the price on the sign for you. You still confirm it.", false));
         this.copyOffset = registerSetting(new IntSetting("Copy Offset",
                 "How far to undercut the lowest BIN.", -1, -250_000, -1, 1, " coins"));
 

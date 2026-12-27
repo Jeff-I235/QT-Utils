@@ -36,7 +36,7 @@ public final class GuiTheme {
             "",
             100, 0, 100, 5, "%");
     private final IntSetting textSize = new IntSetting("Text Size",
-            "In this window.",
+            "Only changes this window.",
             100, 70, 150, 5, "%");
 
     /**

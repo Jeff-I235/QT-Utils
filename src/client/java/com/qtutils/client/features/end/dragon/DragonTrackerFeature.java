@@ -73,7 +73,7 @@ public final class DragonTrackerFeature extends Feature {
      */
     public DragonTrackerFeature(BossEvents bosses, LootScan<DragonDrops.Drop> drops) {
         super("Dragon Tracker",
-                "Counts even while this is off. See everything with /qt dragonstats.",
+                "Shows your dragon kills and pet drops. See everything with /qt dragonstats.",
                 Category.END, false);
         observeTabList(tab -> inTheEnd = AREA_THE_END.equals(tab.area()));
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",

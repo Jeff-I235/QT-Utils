@@ -121,16 +121,16 @@ public class ChatHistoryFeature extends Feature {
                 5000, 100, 20000, 100, " lines"));
         this.saveHidden = registerSetting(new BooleanSetting(
                 "Save Hidden Messages",
-                "Messages other mods removed.",
+                "Also saves messages other mods hide. They still don't show in chat.",
                 false));
         this.restoreSent = registerSetting(new BooleanSetting(
                 "Restore Sent Messages",
-                "For the up arrow.",
+                "Brings back what you typed, for the up arrow.",
                 false));
         registerSetting(new HeadingSetting("Search"));
         BooleanSetting searchOn = registerSetting(new BooleanSetting(
                 "Chat Search",
-                "Ctrl+F in chat.",
+                "Press Ctrl+F in chat to search it.",
                 false).formerFeature("chat_search"));
         registerHudWidget(new ChatSearch(() -> isEnabled() && searchOn.getValue()).place(), searchOn);
         ChatHistoryHooks.bind(this);

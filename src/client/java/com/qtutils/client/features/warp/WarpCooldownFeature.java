@@ -59,7 +59,7 @@ public final class WarpCooldownFeature extends Feature {
         observeSidebar(this::readSkyBlock);
         observeTabList(this::readArea);
         this.queueWarp = registerSetting(new BooleanSetting("Queue Warp",
-                "Sends the warp once the wait is over.", false));
+                "Sends the held back warp once the wait is over.", false));
         //It sends a command without a key press, which is automation
         queueWarp.markAyor();
         this.showMessage = registerSetting(new BooleanSetting("Show Message",

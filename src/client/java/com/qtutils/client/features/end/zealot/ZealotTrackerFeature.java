@@ -152,11 +152,11 @@ public class ZealotTrackerFeature extends Feature {
         //Pet bonuses are not settings: they are read from the Pets menu and the Kill Combo messages
         this.endOnly = registerSetting(new BooleanSetting(
                 "Only in Zealot Areas",
-                "Dragon's Nest and Zealot Bruiser Hideout.",
+                "Hides it outside the Dragon's Nest and Zealot Bruiser Hideout.",
                 false).key("only_in_end_areas"));
         registerSetting(new HeadingSetting("Lines"));
         this.showLobbyKills = registerSetting(new BooleanSetting(
-                "Lobby Kills", "", false).key("show_lobby_kills"));
+                "Lobby Kills", "Your kills since you joined this lobby.", false).key("show_lobby_kills"));
         this.showZealotsPerEye = registerSetting(new BooleanSetting(
                 "Zealots per Eye", "",
                 false).key("show_zealots_per_eye"));

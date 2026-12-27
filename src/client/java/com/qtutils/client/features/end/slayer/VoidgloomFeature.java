@@ -144,34 +144,34 @@ public final class VoidgloomFeature extends Feature {
         super("Voidgloom Tools", "", Category.END, false);
         this.hud = startPart("HUD", "Only for your own boss.");
         this.healthBar = registerSetting(new BooleanSetting("Health Bar",
-                "With the time left. Lines mark the shields, notches the lasers.", false));
+                "Shows your boss's health and time left. Lines mark when it shields, notches when it starts a laser.", false));
         this.shieldCounter = registerSetting(new BooleanSetting("Shield Counter",
-                "Hits left, your speed and when it breaks.", false));
+                "Shows the hits left, your hits per second and when the shield breaks.", false));
         this.glyphTimer = registerSetting(new BooleanSetting("Glyph Timer",
-                "Starts when the boss picks up the beacon.", false));
+                "Shows how long until a Yang Glyph kills you.", false));
         this.laserTimer = registerSetting(new BooleanSetting("Laser Timer",
-                "Until the beams start and until the laser is over.", false));
+                "Shows how long until the beams start and until the laser is over.", false));
         this.alerts = startPart("Alerts", "");
         this.glyphSound = registerSetting(new BooleanSetting("Glyph Sound",
-                "When the boss picks up a beacon and when it throws it.", false));
+                "Plays when the boss picks up a beacon and when it throws it.", false));
         this.lastLaserBanner = registerSetting(new BooleanSetting("Last Laser Banner",
-                "Counts down the time you have to kill it before the beams.", false));
+                "Counts down the time you have to kill the boss before its last laser.", false));
         this.lastLaserSound = registerSetting(new BooleanSetting("Last Laser Sound", "", false));
         this.visuals = startPart("Visuals", "");
         this.glyphHighlight = registerSetting(new BooleanSetting("Glyph Highlight",
-                "A box around your glyph, also through walls.", false));
+                "Draws a box around your glyph, also through walls.", false));
         this.glyphColor = registerSetting(new ColorSetting("Glyph Color", "", () -> GLYPH_RED));
         this.bossCountdown = registerSetting(new BooleanSetting("Laser Countdown on Boss",
-                "Floats on your boss until the laser is over.", false));
+                "Shows the time left of the laser, floating on your boss.", false));
         this.countdownPlace = registerSetting(new ChoiceSetting("Countdown Position", "",
                 List.of(new ChoiceSetting.Option(AT_FEET, "Feet"), new ChoiceSetting.Option(AT_CHEST, "Chest"),
                         new ChoiceSetting.Option(AT_HEAD, "Head")), AT_CHEST));
         this.hideOthers = registerSetting(new BooleanSetting("Hide Other Bosses",
-                "With their lasers. For safety they show again for the rest of a boss you have not damaged for 5 seconds.",
+                "Hides other players' bosses and lasers. They show again if you don't damage your boss for 5 seconds.",
                 false));
         this.hideLasers = registerSetting(new BooleanSetting("Hide Other Lasers",
-                "Only the lasers, with the same safety.", false));
-        this.hideWhen = registerSetting(new ChoiceSetting("Hide Others When", "For both settings above.",
+                "Hides only the lasers of other players' bosses, with the same 5 second rule.", false));
+        this.hideWhen = registerSetting(new ChoiceSetting("Hide Others When", "Applies to both settings above.",
                 List.of(new ChoiceSetting.Option(WITH_BOSS, "My Boss Is Up"), new ChoiceSetting.Option(ALWAYS, "Always")),
                 WITH_BOSS));
 

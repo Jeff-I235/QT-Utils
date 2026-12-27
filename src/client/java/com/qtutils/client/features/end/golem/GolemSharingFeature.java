@@ -37,7 +37,7 @@ public final class GolemSharingFeature extends Feature implements LobbyTopic {
      */
     public GolemSharingFeature(SharedS4 stage4, Feature online) {
         super("Golem Sharing",
-                "Tells the QTUtils players in your lobby when stage 4 began, and shows you what they know in the S4 timer of Golem Tools.",
+                "Shares when stage 4 began with QTUtils players in your lobby, so your S4 timer is right even if you join late.",
                 Category.API, true);
         this.stage4 = stage4;
         this.online = online;
