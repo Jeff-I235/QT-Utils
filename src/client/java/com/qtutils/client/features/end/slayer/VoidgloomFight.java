@@ -67,9 +67,9 @@ public final class VoidgloomFight {
         return tier == LASER_TIER ? LASERS : List.of();
     }
 
-    //Whether an enderman with this maximum health is a Voidgloom Seraph
+    //Whether an enderman with this maximum health is a Voidgloom Seraph. While Derpy is mayor it is doubled
     public static boolean isBossHealth(double max) {
-        return HEALTHS.contains(max);
+        return HEALTHS.contains(max) || HEALTHS.contains(max / 2);
     }
 
     /**

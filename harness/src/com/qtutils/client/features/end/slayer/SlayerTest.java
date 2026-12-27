@@ -28,7 +28,10 @@ public final class SlayerTest {
         check("counts on when the beams start", 128L, fight.laserEndTicks());
         check("the same as the beams then", fight.laserTicksLeft(), fight.laserEndTicks());
         check("tier 4 health", true, VoidgloomFight.isBossHealth(210_000_000));
-        check("a miniboss's health", false, VoidgloomFight.isBossHealth(15_000_000));
+        check("and while Derpy is mayor", true, VoidgloomFight.isBossHealth(420_000_000));
+        for (double health : new double[]{15_000_000, 30_000_000, 60_000_000}) {
+            check("a miniboss's health", false, VoidgloomFight.isBossHealth(health));
+        }
     }
 
     private static void beams() {
