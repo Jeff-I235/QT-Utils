@@ -71,6 +71,7 @@ exits non-zero on a failure.
 | `harness/dragon-test.sh` | Dragon eyes, spawns, leaderboard and essence, loot quality, drops for each dragon, loot labels, the tracker's totals, the queued-warp rules for a spawn and an eye, the stuck boss bar rule, the tab list reader, rare drops on two kills in a row | 87 |
 | `harness/golem-test.sh` | Golem stage, spots, tracker, spawn countdown, loot weight, leaderboard reader and top damagers, fight clock in real time and server ticks, waypoint, the rough spawn countdown, health reading from name tags and scoreboard lines, inferring the last spot, the shared stage 4 timer and finding out when stage 4 begins | 363 |
 | `harness/slayer-test.sh` | Voidgloom Seraph tags, its health on the entity, shield speed, laser and last laser timing, following a glyph, when other bosses may be hidden, whose a beam is | 138 |
+| `harness/lobby-zealots-test.sh` | Counting the lobby's Zealots toward a golem stage, when a count can be compared, and the estimate of kills out of view, what is shared with other players, combining two players' recordings | 64 |
 | `harness/zealot-highlight-test.sh` | Telling Zealots from other endermen, and which kind each is | 35 |
 | `harness/tracker-test.sh` | Golem Tracker stats and spawn waits, loot labels, boss events, once-per-kill loot counting, older labels left out, drop rates, `/qt golemstats set`, Warp Cooldown gate, queue and same-island warps, the golem's stage 4 warp confirmation and queued-warp cancel, the warp rule registry, the menu path to the Combat Wisdom and pity tab widgets, the missing-widget counter, reading the skill XP boost | 152 + 18 + 8 |
 | `harness/highlight-test.sh` | Highlight modes, settings, theme-following colors | 41 |
@@ -86,3 +87,9 @@ exits non-zero on a failure.
 | `harness/players-test.sh` | Player names and the lobby in the tab list, what is remembered about players, when to check in, waiting after failures, who glows | 76 |
 | `harness/arrow-test.sh` | Matching the extra arrows of a shot to their shooter, telling players from mobs built as players | 15 |
 | `harness/rules-test.sh` | The rules behind hiding and highlighting | 10 |
+
+## Two players' Lobby Zealots together
+
+`harness/pool-zealots.sh first.txt second.txt` compares two recordings of one lobby, made with only Lobby Zealot
+Lines on. For each stage that ended in both it shows what each player saw, what they saw together, and whether entity ids and the
+lobby's clock agree between the two.

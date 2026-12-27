@@ -34,6 +34,7 @@ import com.qtutils.client.features.end.golem.GolemFeature;
 import com.qtutils.client.features.end.golem.GolemSharingFeature;
 import com.qtutils.client.features.end.golem.GolemTrackerFeature;
 import com.qtutils.client.features.end.slayer.VoidgloomFeature;
+import com.qtutils.client.features.end.zealot.LobbyZealotsFeature;
 import com.qtutils.client.features.end.zealot.ZealotHighlightFeature;
 import com.qtutils.client.features.end.zealot.ZealotTrackerFeature;
 import com.qtutils.client.features.render.CustomHandFeature;
@@ -121,6 +122,8 @@ public class QTUtilsClient implements ClientModInitializer {
         ZealotTrackerFeature zealotTrackerFeature = new ZealotTrackerFeature();
         FEATURES.register(zealotTrackerFeature);
         FEATURES.register(new ZealotHighlightFeature());
+        LobbyZealotsFeature lobbyZealots = new LobbyZealotsFeature();
+        FEATURES.register(lobbyZealots);
 
         FEATURES.register(new VoidgloomFeature());
 

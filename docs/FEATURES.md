@@ -60,6 +60,12 @@ Its page is under The End, then Zealot. Each kind has its own switch and color:
 **Style** is a hitbox, a glow or both. Neither shows through walls: a Zealot peeking out from behind
 a block glows only where you can see it.
 
+### Lobby Zealots
+
+A prototype. Shows about how many Zealots the lobby has killed toward the golem's next stage, out of 1,000. Kills too far away
+to see are estimated. Near the Dragon's Nest gate it is usually within 50; from the edges of the map it can be off by more.
+A `+` means nobody counted from the start of the stage.
+
 ### Golem Tools
 
 Follows the End Stone Protector in the Dragon's Nest. Its pages are under The End, then Golem, and each

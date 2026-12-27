@@ -6,6 +6,7 @@ package com.qtutils.client.record;
 public enum RecordSource {
 
     ZEALOT(Group.TRACKER, "Zealot Replay Lines", "The lines the replay tool reads. Needs the Zealot Tracker on."),
+    LOBBY_ZEALOTS(Group.TRACKER, "Lobby Zealot Lines", "Zealot deaths and where you are, to combine with another player's. Needs Lobby Zealots on."),
 
     ENTITIES(Group.VIEW, "Entities", "Each entity that appears, changes or goes, and who shot projectiles."),
     POSITIONS(Group.VIEW, "Positions", "Where you and nearby entities are, twice a second."),
