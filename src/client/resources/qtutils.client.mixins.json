@@ -16,6 +16,7 @@
 		"GuiRendererCacheMixin",
 		"HudCacheMixin",
 		"HudSlotMixin",
+		"ItemFeatureRendererMixin",
 		"ItemInHandRendererMixin",
 		"ItemModelResolverMixin",
 		"LevelExtractorMixin",

@@ -24,6 +24,7 @@ public final class PlayersTest {
         looks();
         timer();
         backoff();
+        glow();
         System.out.println((passed + failed) + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -121,6 +122,19 @@ public final class PlayersTest {
         check("news waits 10 seconds", !timer.shouldLook(142_999) && timer.shouldLook(143_000) && timer.isDue(143_000, false));
         CheckInTimer late = new CheckInTimer();
         check("works far below zero", late.shouldLook(-9_000_000_000L) && late.isDue(-9_000_000_000L, false));
+    }
+
+    private static void glow() {
+        var choice = PlayerGlow.setting("");
+        check("everyone glows at first", PlayerGlow.includes(choice.getValue(), true) && PlayerGlow.includes(choice.getValue(), false));
+        choice.select(0);
+        check("none", "None".equals(choice.label()) && PlayerGlow.isOff(choice.getValue())
+                && !PlayerGlow.includes(choice.getValue(), true) && !PlayerGlow.includes(choice.getValue(), false));
+        choice.select(2);
+        check("everyone but me", !PlayerGlow.includes(choice.getValue(), true) && PlayerGlow.includes(choice.getValue(), false));
+        choice.select(3);
+        check("only me", !PlayerGlow.isOff(choice.getValue()) && PlayerGlow.includes(choice.getValue(), true)
+                && !PlayerGlow.includes(choice.getValue(), false));
     }
 
     private static void backoff() {

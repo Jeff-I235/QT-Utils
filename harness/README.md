@@ -83,6 +83,6 @@ exits non-zero on a failure.
 | `harness/hud-cache-test.sh` | HUD FPS Limit timing | 18 |
 | `harness/record-test.sh` | The recorder, packet sorting, writing unknown objects, naming skins | 39 |
 | `harness/price-test.sh` | Item price keys, odd price warnings, the listing price, the auction price sign, bazaar prices as text, last seen prices, amounts in sacks, price age | 61 |
-| `harness/players-test.sh` | Player names and the lobby in the tab list, what is remembered about players, when to check in, waiting after failures | 72 |
+| `harness/players-test.sh` | Player names and the lobby in the tab list, what is remembered about players, when to check in, waiting after failures, who glows | 76 |
 | `harness/arrow-test.sh` | Matching the extra arrows of a shot to their shooter, telling players from mobs built as players | 15 |
 | `harness/rules-test.sh` | The rules behind hiding and highlighting | 10 |

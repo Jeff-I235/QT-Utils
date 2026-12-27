@@ -407,6 +407,8 @@ you. Turning it off turns off everything below, and turning on anything below tu
   yours.
 - **QT Color:** the color of your own QT, which everyone with QTUtils sees. It follows your theme's primary color until
   you pick one. Others can take a few minutes to see a change.
+- **Player Glow:** a glow around QTUtils players in the color of their QT: around none, everyone, everyone but you or only
+  you. You see your own in third person. Blocks hide it, invisible players have none, and it needs Show Online Players on.
 
 SkyHanni's compact tab list shows the QTs too, unless its option to hide emblems is on. In other mods' tab lists the QT gets
 the closest of Minecraft's 16 text colors, or is not shown.

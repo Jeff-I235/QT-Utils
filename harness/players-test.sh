@@ -8,6 +8,7 @@ rm -rf "$out"
 mkdir -p "$out"
 client="$here/src/client/java/com/qtutils/client"
 players="$client/features/players"
-javac -encoding UTF-8 -d "$out" "$players"/PlayerRow.java "$players"/KnownPlayers.java "$players"/LobbyId.java "$players"/CheckInTimer.java "$players"/StandardColor.java "$players"/PlayerLook.java \
+javac -encoding UTF-8 -d "$out" "$players"/PlayerRow.java "$players"/KnownPlayers.java "$players"/LobbyId.java "$players"/CheckInTimer.java "$players"/StandardColor.java "$players"/PlayerLook.java "$players"/PlayerGlow.java \
+  "$client"/featuremanager/settings/Setting.java "$client"/featuremanager/settings/ChoiceSetting.java \
   "$client"/server/Backoff.java "$here"/harness/src/com/qtutils/client/features/players/PlayersTest.java
 java -cp "$out" com.qtutils.client.features.players.PlayersTest

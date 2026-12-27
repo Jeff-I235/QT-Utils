@@ -1,12 +1,18 @@
 package com.qtutils.client.features.players;
 
+import com.qtutils.client.data.Sidebar;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
+import com.qtutils.client.featuremanager.settings.ChoiceSetting;
 import com.qtutils.client.featuremanager.settings.ColorSetting;
+import com.qtutils.client.features.highlight.HighlightMode;
+import com.qtutils.client.features.highlight.HighlightStyle;
+import com.qtutils.client.features.highlight.Highlights;
 import com.qtutils.client.gui.model.ChromaMath;
 import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.server.QtServer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -16,7 +22,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * Puts a QT tag behind the names of QTUtils players in the tab list, in the colors each of them
- * chose. Who they are comes from {@link OnlineFeature}. The player's own look is sent and seen by
+ * chose, and a glow in the same colors around them. Who they are comes from {@link OnlineFeature}. The player's own look is sent and seen by
  * the others even while this is off.
  */
 public final class PlayersFeature extends Feature {
@@ -24,12 +30,17 @@ public final class PlayersFeature extends Feature {
     private static final int RGB = 0xFFFFFF;
 
     private final ColorSetting color = registerSetting(new ColorSetting("QT Color",
-            "What everyone sees behind your name.", GuiTheme.current()::accent).key("name_color"));
+            "The color others see for your QT and your glow.", GuiTheme.current()::accent).key("name_color"));
+
+    //Blocks hide the glow, and invisible players have none, so it never shows more than can be seen without it
+    private final ChoiceSetting glow = registerSetting(PlayerGlow.setting(
+            "Puts a glow in the color of their QT around QTUtils players."));
 
     private final OnlineFeature online;
     private final SavedRows savedRows = new SavedRows();
     //Changes the plain one-color look before it is used
     private UnaryOperator<PlayerLook> style = UnaryOperator.identity();
+    private Sidebar sidebar;
 
     /**
      * Creates the feature.
@@ -38,10 +49,12 @@ public final class PlayersFeature extends Feature {
      */
     public PlayersFeature(OnlineFeature online) {
         super("QTUtils Players",
-                "Shows a QT behind the names of QTUtils players in your lobby. They see yours either way.", Category.API, true);
+                "Shows a QT behind the names of QTUtils players in the tab list. They see yours either way.", Category.API, true);
         this.online = online;
         online.sendLook(this::ownLook);
         TabNameHooks.bind(this);
+        observeSidebar(shown -> sidebar = shown);
+        Highlights.add(AbstractClientPlayer.class, this::isGlowOn, this::glowFor);
     }
 
     @Override
@@ -93,6 +106,20 @@ public final class PlayersFeature extends Feature {
         MutableComponent rebuilt = Component.empty().append(saved.before());
         appendTag(rebuilt, look, false);
         return rebuilt.append(saved.after());
+    }
+
+    private boolean isGlowOn() {
+        return isEnabled() && !PlayerGlow.isOff(glow.getValue()) && sidebar != null && sidebar.isSkyBlock();
+    }
+
+    //The glow moves along with the tag's first letter
+    private HighlightStyle glowFor(AbstractClientPlayer player) {
+        //A glow the server gives a player means something else, so it stays as it is
+        if (player.isInvisible() || player.isCurrentlyGlowing()) return null;
+        if (!PlayerGlow.includes(glow.getValue(), player == Minecraft.getInstance().player)) return null;
+        PlayerLook look = lookOf(player.getScoreboardName());
+        if (look == null) return null;
+        return new HighlightStyle(HighlightMode.GLOW, exactColor(look, 0, System.currentTimeMillis()), false, false);
     }
 
     //How a player's tag looks, or null if they are not known to use the mod

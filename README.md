@@ -65,8 +65,8 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
   search them with Ctrl+F.
 - **Item Prices:** shows the lowest BIN, the usual sale price and the bazaar prices in an item's tooltip.
 - **Item Cooldowns:** shows how long item abilities still need, on the hotbar or in a list on screen.
-- **QTUtils Players:** see who else in your lobby uses QTUtils by the QT behind their name in the tab list, and pick the
-  color of yours.
+- **QTUtils Players:** see who else in your lobby uses QTUtils by the QT behind their name in the tab list and the glow
+  around them, and pick the color of yours.
 - **Golem Sharing:** join a lobby during stage 4 and get the real timer from QTUtils players who were there first.
 - **Smooth Steps:** smooths the camera when the Autostep Talisman, a slab or a stair takes you up.
 - **Smooth Animated Skins:** stops helmets, pets and other heads with animated skins from flickering.
@@ -82,7 +82,8 @@ The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEA
 
 Online Features let QTUtils players in the same lobby help each other out:
 
-- **See who else has QTUtils:** a **QT** behind their name in the tab list, in a color each player picks.
+- **See who else has QTUtils:** a **QT** behind their name in the tab list and a glow around them, in a color each player
+  picks.
 - **Shared stage 4 timers:** join late and still see when stage 4 really began.
 - **Shared Zealot tracking** *(coming soon)*: a better count of how close the golem is, from what all of you see.
 
