@@ -18,6 +18,8 @@ public enum ZealotKind {
     private static final double BRUISER_HEALTH = 65_000;
     //Runic mobs have this many times the health
     private static final double RUNIC = 4;
+    //All mobs have this many times the health while Derpy is mayor
+    private static final double DERPY = 2;
 
     /**
      * Tells by the maximum health whether an enderman is a Zealot or a Bruiser.
@@ -26,8 +28,12 @@ public enum ZealotKind {
      * @return {@code true} if it is one
      */
     public static boolean isZealotHealth(double maxHealth) {
-        return maxHealth == ZEALOT_HEALTH || maxHealth == BRUISER_HEALTH
-                || maxHealth == ZEALOT_HEALTH * RUNIC || maxHealth == BRUISER_HEALTH * RUNIC;
+        return isHealth(maxHealth) || isHealth(maxHealth / DERPY);
+    }
+
+    private static boolean isHealth(double health) {
+        return health == ZEALOT_HEALTH || health == BRUISER_HEALTH
+                || health == ZEALOT_HEALTH * RUNIC || health == BRUISER_HEALTH * RUNIC;
     }
 
     //Whether a name tag is a Zealot's, for one whose health something else changed

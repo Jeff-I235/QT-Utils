@@ -1,17 +1,18 @@
 package com.qtutils.client.features.end.zealot;
 
-//Checks for telling the kinds of Zealot apart. The health values are from a recording
+//Checks for telling the kinds of Zealot apart. The health values are from a recording; while Derpy is mayor
+//they are doubled
 public final class ZealotKindTest {
 
     private static int checks;
     private static int failed;
 
     public static void main(String[] args) {
-        for (double health : new double[]{13_000, 65_000, 52_000, 260_000}) {
+        for (double health : new double[]{13_000, 65_000, 52_000, 260_000, 26_000, 130_000, 104_000, 520_000}) {
             check(ZealotKind.isZealotHealth(health), "a Zealot's health: " + health);
         }
         //New endermen have 40 for a moment. Then plain and Runic Endermen, Voidlings and slayer bosses
-        for (double health : new double[]{40, 1_024, 4_500, 6_000, 9_000, 18_000, 36_000, 300_000, 750_000, 3_000_000,
+        for (double health : new double[]{40, 1_024, 4_500, 6_000, 9_000, 12_000, 18_000, 36_000, 72_000, 300_000, 750_000, 3_000_000,
                 7_500_000, 8_000_000, 12_000_000, 15_000_000, 30_000_000, 32_000_000, 50_000_000, 210_000_000}) {
             check(!ZealotKind.isZealotHealth(health), "not a Zealot's health: " + health);
         }
