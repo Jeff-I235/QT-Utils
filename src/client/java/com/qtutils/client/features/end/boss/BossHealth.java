@@ -212,6 +212,11 @@ public final class BossHealth {
         return Math.max(0, Math.min(1, current / max));
     }
 
+    //The maximum health, or 1 while only a fraction is known
+    public double max() {
+        return max;
+    }
+
     /**
      * Returns the text under the bar: {@code 4.2M / 9M (47%)}, or just {@code 47%} when only a
      * fraction is known.

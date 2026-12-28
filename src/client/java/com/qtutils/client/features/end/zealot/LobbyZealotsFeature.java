@@ -5,9 +5,10 @@ import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.data.TabList;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
+import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.features.end.golem.GolemFight;
 import com.qtutils.client.features.end.golem.GolemStage;
 import com.qtutils.client.features.end.golem.GolemTracker;
-import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
 import com.qtutils.client.record.RecordSource;
@@ -17,7 +18,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
@@ -49,12 +49,12 @@ public final class LobbyZealotsFeature extends Feature {
     private static final int WATCH_TICKS = 20;
     private static final String NO_LOBBY = "?";
 
-    private final GolemTracker golem = new GolemTracker(ServerClock.shared());
+    private final GolemFight golem;
     private final LobbyZealots zealots = new LobbyZealots();
+    private final BooleanSetting stage4Only;
     private Iterable<Entity> nearby = List.of();
     private TabList tabList;
     private ClientLevel lastLevel;
-    private ClientPacketListener lastConnection;
     private int watchTicks;
     private String lobby = NO_LOBBY;
     //Whether the count is wanted for other players even while this is off
@@ -62,14 +62,18 @@ public final class LobbyZealotsFeature extends Feature {
 
     /**
      * Creates the feature and its HUD element. It starts off.
+     *
+     * @param golem follows the golem's stage
      */
-    public LobbyZealotsFeature() {
+    public LobbyZealotsFeature(GolemFight golem) {
         super("Lobby Zealots", "Estimates how many Zealots the lobby has killed toward the golem's next stage.",
                 Category.END, false);
+        this.golem = golem;
         observeEntities(entities -> nearby = entities);
         observeTabList(tab -> tabList = tab);
         observeChat((text, now, hidden) -> onChat(text));
         observeHiddenChat((text, now, hidden) -> onChat(text));
+        this.stage4Only = registerSetting(new BooleanSetting("Only Show During Stage 4", "", false));
         registerHudWidget(new Card());
     }
 
@@ -99,14 +103,11 @@ public final class LobbyZealotsFeature extends Feature {
 
     //Starts over, so that a count with a gap in it is never shown
     void forgetLobby() {
-        golem.onWorldChanged(false);
         zealots.reset();
         lastLevel = null;
-        lastConnection = null;
     }
 
     private void onChat(String text) {
-        golem.onChat(text);
         if (GolemTracker.isTremor(text)) zealots.onTremor();
     }
 
@@ -122,15 +123,10 @@ public final class LobbyZealotsFeature extends Feature {
             return;
         }
         if (client.level != lastLevel) {
-            //A new connection brings a new tab list, which cannot still show the old lobby
-            ClientPacketListener connection = client.getConnection();
-            golem.onWorldChanged(connection != lastConnection);
             zealots.reset();
             lastLevel = client.level;
-            lastConnection = connection;
             lobby = NO_LOBBY;
         }
-        golem.onTabRead(GolemStage.find(tabList.texts()));
         Map<Integer, Entity> dying = new HashMap<>();
         Set<Integer> defenders = new HashSet<>();
         Set<Integer> skeletons = new HashSet<>();
@@ -141,7 +137,7 @@ public final class LobbyZealotsFeature extends Feature {
                 dying.put(enderman.getId(), enderman);
             }
         }
-        Set<Integer> begun = zealots.onTick(golem.stage(), dying.keySet());
+        Set<Integer> begun = zealots.onTick(golem.tracker().stage(), dying.keySet());
         LobbyZealots.Step step = zealots.takeStep();
         //Before the kills, which are already the next stage's
         if (step != null) {
@@ -213,7 +209,7 @@ public final class LobbyZealotsFeature extends Feature {
 
         @Override
         public boolean isShown() {
-            return isLive();
+            return isLive() && (!stage4Only.getValue() || zealots.stage() == GolemStage.AWAKENING);
         }
 
         private boolean isLive() {

@@ -34,7 +34,7 @@ public final class ZealotSharingFeature extends Feature implements LobbyTopic {
         this.lobbyZealots = lobbyZealots;
         this.online = online;
         lobbyZealots.shareWhile(this::isEnabled);
-        LobbyTopics.register(this);
+        LobbyTopics.register(guard(), this);
     }
 
     @Override
@@ -106,12 +106,24 @@ public final class ZealotSharingFeature extends Feature implements LobbyTopic {
 
     @Override
     public void onAnswer(JsonObject answer) {
+        take(answer, true);
+    }
+
+    @Override
+    public void onNews(JsonObject news) {
+        take(news, false);
+    }
+
+    private void take(JsonObject answer, boolean toCheckIn) {
         GolemStage stage = zealots().stage();
         //The stage can have ended while the answer was on its way
         if (!isEnabled() || stage == null || answer.get("stage").getAsInt() != counting(stage)) return;
         int kills = answer.has("kills") ? answer.get("kills").getAsInt() : -1;
-        zealots().tally().answered(answer.get("since").getAsLong(), answer.get("until").getAsLong(), kills,
-                answer.get("whole").getAsBoolean());
+        long since = answer.get("since").getAsLong();
+        long until = answer.get("until").getAsLong();
+        boolean whole = answer.get("whole").getAsBoolean();
+        if (toCheckIn) zealots().tally().answered(since, until, kills, whole);
+        else zealots().tally().heard(since, until, kills, whole);
         zealots().refresh();
         if (kills >= 0 && DebugMode.isEnabled()) {
             QtChat.detail(String.format(Locale.ROOT, "Zealots with other players: %,d, alone %,d.", zealots().total(),

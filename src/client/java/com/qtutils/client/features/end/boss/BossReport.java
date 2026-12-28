@@ -35,7 +35,6 @@ public final class BossReport {
             hover.append(Component.literal(BossText.dps(dps)).withColor(primary()));
             hover.append(Component.literal(" (" + BossText.commas(damager.damage()) + ")").withStyle(ChatFormatting.DARK_GRAY));
         }
-        hover.append(Component.literal("\nTimed in server ticks, 20 a second.").withStyle(ChatFormatting.GRAY));
         if (!fromSpawn) {
             hover.append(Component.literal("\nTimed from when you arrived, so these run high.").withStyle(ChatFormatting.GRAY));
         }

@@ -3,48 +3,41 @@ package com.qtutils.client.features.end.golem;
 import com.google.gson.JsonObject;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.DebugMode;
-import com.qtutils.client.data.TabList;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.features.end.boss.FightClock;
-import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.server.LobbyTopic;
 import com.qtutils.client.server.LobbyTopics;
 import com.qtutils.client.server.QtServer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 
 /**
  * Tells the other QTUtils players in the lobby when stage 4 began, and hears it from them. Those who
- * do not share are not told either. It finds out about stage 4 itself, so the player shares it even
- * with Golem Tools off or its timer hidden. Golem Tools shows what is known.
+ * do not share are not told either. It works with Golem Tools off or its timer hidden. Golem Tools shows what is known.
  */
 public final class GolemSharingFeature extends Feature implements LobbyTopic {
 
     private final SharedS4 stage4;
     private final Feature online;
-    private final Stage4Watch watch;
-    private TabList tabList;
+    private final GolemFight fight;
     private ClientLevel lastLevel;
-    private ClientPacketListener lastConnection;
 
     /**
      * Creates the feature.
      *
-     * @param stage4       what is known about stage 4
+     * @param fight  follows the golem
+     * @param stage4 what is known about stage 4
      * @param online the feature whose check-in this goes along with
      */
-    public GolemSharingFeature(SharedS4 stage4, Feature online) {
+    public GolemSharingFeature(GolemFight fight, SharedS4 stage4, Feature online) {
         super("Golem Sharing",
                 "Shares when stage 4 began with QTUtils players in your lobby, so your S4 timer is right even if you join late.",
                 Category.API, true);
         this.stage4 = stage4;
         this.online = online;
-        this.watch = new Stage4Watch(ServerClock.shared(), stage4);
-        observeTabList(tab -> tabList = tab);
-        observeChat((text, now, hidden) -> watch.onChat(text, QtServer.now()));
-        LobbyTopics.register(this);
+        this.fight = fight;
+        LobbyTopics.register(guard(), this);
     }
 
     @Override
@@ -67,7 +60,6 @@ public final class GolemSharingFeature extends Feature implements LobbyTopic {
         forgetLobby();
     }
 
-    //Runs after Golem Tools, which still needs the start when stage 5 is reached
     @Override
     public void onClientTick(Minecraft client) {
         if (client.level == null || client.player == null) {
@@ -75,19 +67,17 @@ public final class GolemSharingFeature extends Feature implements LobbyTopic {
             return;
         }
         if (client.level != lastLevel) {
-            //A new connection brings a new tab list, which cannot still show the old lobby
-            ClientPacketListener connection = client.getConnection();
-            watch.lobbyChanged(connection != lastConnection);
+            stage4.reset();
             lastLevel = client.level;
-            lastConnection = connection;
         }
-        watch.onTick(GolemStage.find(tabList.texts()), QtServer.now());
+        GolemStage stage = fight.tracker().stage();
+        SharedS4.Start start = fight.stage4();
+        stage4.observe(stage == null ? SharedS4.UNKNOWN : stage.index(), start);
     }
 
     private void forgetLobby() {
-        watch.lobbyChanged(false);
+        stage4.reset();
         lastLevel = null;
-        lastConnection = null;
     }
 
     @Override

@@ -38,16 +38,15 @@ public final class SharedS4 {
     /**
      * Notes what the player sees. Called every tick.
      *
-     * @param now       the golem's stage, 0 to 5, or {@link #UNKNOWN}
-     * @param startedAt when the player saw stage 4 begin or arrived during it; ignored at any other stage
-     * @param seen      whether they saw it begin
+     * @param now   the golem's stage, 0 to 5, or {@link #UNKNOWN}
+     * @param start when the player saw stage 4 begin or arrived during it; ignored at any other stage
      */
-    public void observe(int now, long startedAt, boolean seen) {
+    public void observe(int now, Start start) {
         boolean began = now == STAGE_4 && stage != STAGE_4;
         boolean ended = now != STAGE_4 && now != UNKNOWN && stage == STAGE_4;
         if (began || ended) news = true;
         stage = now;
-        if (began) own = new Start(startedAt, seen);
+        if (began) own = start;
         if (now != STAGE_4) own = null;
         if (now != STAGE_4 && now != UNKNOWN) others = null;
     }

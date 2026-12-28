@@ -7,12 +7,15 @@ import com.qtutils.client.features.end.boss.LootScan;
 import com.qtutils.client.features.end.boss.LootWindow;
 import com.qtutils.client.features.end.dragon.DragonDrops;
 import com.qtutils.client.features.end.golem.GolemLootParser;
+import com.qtutils.client.features.end.golem.GolemTracker.Alert;
+import com.qtutils.client.features.end.golem.GolemWatch;
 import com.qtutils.client.features.end.golem.SharedS4;
+import com.qtutils.client.features.end.slayer.SeraphWatch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 
 /**
- * What the golem and dragon features share: the boss events, the loot found after a kill and stage 4. It
+ * What the End and slayer features share: the golem and the Voidgloom Seraph as they are followed, the boss events, the loot found after a kill and stage 4. It
  * belongs to none of them and runs whichever are on, so the trackers can count while the tools are
  * off.
  */
@@ -30,9 +33,16 @@ public final class EndServices {
     private final LootScan<DragonDrops.Drop> dragonLoot = new LootScan<>(new LootWindow<>(LOOT_TICKS,
             DragonDrops::parse, drop -> drop.item().key()), DRAGON_RADIUS);
     private final SharedS4 stage4 = new SharedS4();
+    private final GolemWatch golem = new GolemWatch();
+    private final SeraphWatch seraph = new SeraphWatch();
     private ClientLevel level;
 
     public EndServices() {
+        bosses.timeWith(Boss.GOLEM, golem::finishedFight);
+        bosses.onDeath(Boss.GOLEM, death -> golem.onDeath());
+        golem.fight().onStage((reached, start, waited) -> {
+            if (reached == Alert.STAGE_5) bosses.golemSpawnWaited(waited);
+        });
         bosses.onDeath(Boss.GOLEM, death -> openFor(golemLoot, death));
         bosses.onDeath(Boss.DRAGON, death -> openFor(dragonLoot, death));
     }
@@ -50,6 +60,16 @@ public final class EndServices {
         return bosses;
     }
 
+    //The golem, its stage and its fight
+    public GolemWatch golem() {
+        return golem;
+    }
+
+    //The player's own Voidgloom Seraph
+    public SeraphWatch seraph() {
+        return seraph;
+    }
+
     //The golem's drops
     public LootScan<GolemLootParser.Drop> golemLoot() {
         return golemLoot;
@@ -63,6 +83,12 @@ public final class EndServices {
     //When the golem's stage 4 began, also from other players
     public SharedS4 stage4() {
         return stage4;
+    }
+
+    //Follows the bosses, before the features look at them
+    public void follow(Minecraft client) {
+        golem.tick(client);
+        seraph.tick(client);
     }
 
     /**

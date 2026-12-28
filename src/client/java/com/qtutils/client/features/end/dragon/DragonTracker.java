@@ -21,6 +21,7 @@ public final class DragonTracker {
     private static final Pattern EYE = Pattern.compile(
             "^\u262C (\\S+) placed a (?:powerful )?Summoning Eye!(?: Brace yourselves!)? \\((\\d)/8\\)$");
     private static final Pattern SPAWN = Pattern.compile("^\u262C The (\\w+) Dragon has spawned!$");
+    private static final Pattern RECOVERED = Pattern.compile("^(?:\u262C )?You recovered a Summoning Eye!$");
     private static final String YOU = "You";
 
     private int placed;
@@ -38,9 +39,16 @@ public final class DragonTracker {
         String plain = FORMATTING.matcher(line).replaceAll("").trim();
         Matcher eye = EYE.matcher(plain);
         if (eye.matches()) {
+            //The altar was full or the dragon up, so this eye is for the next one and the last leaderboard was missed
+            if (type != null || placed >= 8) onDeath();
             placed = Integer.parseInt(eye.group(2));
             if (eye.group(1).equals(YOU)) yours++;
             return placed >= 8 ? Event.ALL_EYES : Event.EYE;
+        }
+        if (RECOVERED.matcher(plain).matches()) {
+            placed = Math.max(0, placed - 1);
+            yours = Math.max(0, yours - 1);
+            return Event.NONE;
         }
         Matcher spawn = SPAWN.matcher(plain);
         if (spawn.matches()) {

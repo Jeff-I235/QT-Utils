@@ -173,16 +173,16 @@ public class ZealotTrackerFeature extends Feature {
         //Kept between games, but read from chat and not chosen
         eventPercent.hide();
 
-        bestiaryScreen.register();
-        promptGuide.register();
+        bestiaryScreen.register(guard());
+        promptGuide.register(guard());
         coinStore.load(coinSources);
         sessionStore.load(engine);
         readChat(new ChatRecorder(recorder));
         readChat(new ZealotChatObserver(engine));
         readChat(coinSources);
         //Hypixel only says it on joining SkyBlock, so it is read even while the tracker is off
-        GameData.shared().chat().observe(eventXp::onChat);
-        GameData.shared().chat().observeHidden(eventXp::onChat);
+        GameData.shared().chat().observe((text, now, hidden) -> guard().run(() -> eventXp.onChat(text, now, hidden)));
+        GameData.shared().chat().observeHidden((text, now, hidden) -> guard().run(() -> eventXp.onChat(text, now, hidden)));
         menus.add(coinSources);
         menus.add(new CoinMenuRecorder(recorder));
         Recorder.shared().addListener(new Recorder.Listener() {

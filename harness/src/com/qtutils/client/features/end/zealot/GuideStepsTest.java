@@ -24,13 +24,19 @@ public final class GuideStepsTest {
     }
 
     private static List<Integer> steps(String title, Set<String> missing, GuideSteps.Item... items) {
-        return GuideSteps.slotsToOutline(title, List.of(items), missing);
+        List<Integer> slots = GuideSteps.slotsToOutline(title, List.of(items), missing);
+        //The quick look at the title must never leave out a menu with a step
+        if (!slots.isEmpty()) check("the title is enough: " + title, GuideSteps.mayHoldStep(title, missing), true);
+        return slots;
     }
 
     public static void main(String[] args) {
         Set<String> pity = Set.of(GuideSteps.PITY_WIDGET);
         Set<String> wisdom = Set.of(GuideSteps.COMBAT_WISDOM);
 
+        check("other menus are not looked at", GuideSteps.mayHoldStep("Auction House", Set.of(GuideSteps.PITY_WIDGET,
+                GuideSteps.COMBAT_WISDOM, GuideSteps.BESTIARY, GuideSteps.PETS, GuideSteps.ACCESSORIES, GuideSteps.MIDAS)), false);
+        check("nor any while nothing is missing", GuideSteps.mayHoldStep("Bestiary", Set.of()), false);
         check("pity: tablist widgets", steps("Tablist Widgets", pity,
                 new GuideSteps.Item(11, "Widgets in The End"), new GuideSteps.Item(12, "Widgets in The Hub")), List.of(11));
         check("pity: widget on the page", steps("Widgets in The End", pity,

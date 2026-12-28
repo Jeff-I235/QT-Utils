@@ -208,7 +208,7 @@ public final class ZealotTally {
     }
 
     /**
-     * Takes in the server's answer.
+     * Takes in the server's answer to a check-in, which also means that the slots sent with it arrived.
      *
      * @param since the first slot it has
      * @param until the last slot it has
@@ -218,12 +218,22 @@ public final class ZealotTally {
     public void answered(long since, long until, int kills, boolean whole) {
         if (telling != NONE) told = Math.max(told, telling);
         //The server started again and lost the rest, so it is told once more
-        if (told != NONE && since > Math.max(slots.firstKey(), slots.lastKey() - KEPT)) {
+        if (startedAgain(since)) {
             told = NONE;
             telling = NONE;
             forgetOthers();
             return;
         }
+        heard(since, until, kills, whole);
+    }
+
+    private boolean startedAgain(long since) {
+        return told != NONE && since > Math.max(slots.firstKey(), slots.lastKey() - KEPT);
+    }
+
+    //Takes in what the server says by itself. The next check-in deals with one that started again
+    public void heard(long since, long until, int kills, boolean whole) {
+        if (startedAgain(since)) return;
         if (kills < 0) {
             forgetOthers();
             return;

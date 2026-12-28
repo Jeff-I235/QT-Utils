@@ -192,6 +192,13 @@ public final class LobbyZealotsTest {
         check(tally.tell().size() == 3, "slots whose check-in failed go out again");
         tally.answered(5, 12, 300, false);
         check(tally.tell().isEmpty(), "until they are there");
+        tally = watched(10, 13);
+        tally.tell();
+        tally.heard(5, 12, 300, false);
+        check(tally.isTogether() && tally.tell().size() == 3, "news from the server are no answer, so they are sent again");
+        tally.answered(5, 12, 300, false);
+        tally.heard(12, 12, 50, false);
+        check(tally.isTogether() && tally.tell().isEmpty(), "nor do they mean that it started again");
         tally.answered(12, 12, 50, false);
         check(!tally.isTogether() && tally.tell().size() == 3, "a server that started again is told everything");
 

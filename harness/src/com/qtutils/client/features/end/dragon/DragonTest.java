@@ -51,6 +51,27 @@ public final class DragonTest {
                 && tracker.onChat(null) == DragonTracker.Event.NONE, "other lines mean nothing");
         tracker.onDeath();
         check(tracker.placed() == 0 && tracker.yours() == 0 && tracker.type() == null, "a death starts over");
+        //The leaderboard of the last dragon was missed, so nothing said it died
+        tracker.onChat("\u262C You placed a Summoning Eye! (8/8)");
+        tracker.onChat("\u262C The Old Dragon has spawned!");
+        tracker.onChat("\u262C You placed a Summoning Eye! (1/8)");
+        check(tracker.placed() == 1 && tracker.yours() == 1 && tracker.type() == null, "an eye after a spawn is for the next dragon");
+        tracker.reset();
+        tracker.onChat("\u262C You placed a Summoning Eye! Brace yourselves! (8/8)");
+        tracker.onChat("\u262C BzzN_ placed a Summoning Eye! (2/8)");
+        check(tracker.placed() == 2 && tracker.yours() == 0, "and after a full altar, with the spawn missed too");
+        tracker.reset();
+        tracker.onChat("\u262C You placed a Summoning Eye! (4/8)");
+        tracker.onChat("\u262C You placed a Summoning Eye! (5/8)");
+        check(tracker.onChat("You recovered a Summoning Eye!") == DragonTracker.Event.NONE
+                && tracker.placed() == 4 && tracker.yours() == 1, "an eye taken back is not yours in the altar");
+        tracker.onChat("\u262C You placed a Summoning Eye! (5/8)");
+        check(tracker.placed() == 5 && tracker.yours() == 2, "and counts once when placed again");
+        tracker.onChat("Bob: You recovered a Summoning Eye!");
+        check(tracker.yours() == 2, "a player saying so means nothing");
+        tracker.reset();
+        tracker.onChat("You recovered a Summoning Eye!");
+        check(tracker.placed() == 0 && tracker.yours() == 0, "never below zero");
         check(DragonTracker.SPAWN_TICKS == 200, "the spawn comes 10 s after the eighth eye");
     }
 

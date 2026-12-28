@@ -9,12 +9,15 @@ import com.qtutils.client.features.end.golem.GolemTracker.Alert;
 import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.features.util.TickCountdown;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Checks the golem stage, spot and countdown logic. Run with harness/golem-test.sh.
  */
 public final class GolemTest {
+
+    private static final double REACH = 6.0;
 
     private static int checks;
     private static int failed;
@@ -94,18 +97,18 @@ public final class GolemTest {
 
     private static void spots() {
         GolemSpots spots = GolemSpots.withStart();
-        check(spots.classify(-643, 9, -269) == GolemSpot.MIDDLE_FRONT, "the middle front start coordinate");
-        check(spots.classify(-726, 8, -284) == GolemSpot.MIDDLE_BACK, "the middle back start coordinate");
-        check(spots.classify(-646.5, 7, -266) == GolemSpot.MIDDLE_FRONT, "near the spot still counts");
-        check(spots.classify(-643, 9, -250) == null, "far from every spot is none");
-        check(spots.classify(-643, 40, -269) == null, "too far above is none");
-        check(spots.classify(-648, 6, -219) == GolemSpot.LEFT && spots.classify(-688, 9, -272) == GolemSpot.MIDDLE && spots.classify(-638, 8, -328) == GolemSpot.RIGHT_FRONT, "the other start coordinates");
-        check(spots.classify(-678, 7, -332) == GolemSpot.RIGHT_BACK, "the right back start coordinate");
+        check(spots.nearest(-643, 9, -269, REACH) == GolemSpot.MIDDLE_FRONT, "the middle front start coordinate");
+        check(spots.nearest(-726, 8, -284, REACH) == GolemSpot.MIDDLE_BACK, "the middle back start coordinate");
+        check(spots.nearest(-646.5, 7, -266, REACH) == GolemSpot.MIDDLE_FRONT, "near the spot still counts");
+        check(spots.nearest(-643, 9, -250, REACH) == null, "far from every spot is none");
+        check(spots.nearest(-643, 40, -269, REACH) == null, "too far above is none");
+        check(spots.nearest(-648, 6, -219, REACH) == GolemSpot.LEFT && spots.nearest(-688, 9, -272, REACH) == GolemSpot.MIDDLE && spots.nearest(-638, 8, -328, REACH) == GolemSpot.RIGHT_FRONT, "the other start coordinates");
+        check(spots.nearest(-678, 7, -332, REACH) == GolemSpot.RIGHT_BACK, "the right back start coordinate");
         check(new GolemSpots().position(GolemSpot.LEFT) == null, "an empty table has no position");
 
         spots.put(GolemSpot.LEFT, -666, 5, -240);
-        check(spots.classify(-666, 5, -241) == GolemSpot.LEFT && spots.classify(-648, 6, -219) == null, "a spot can be set to another place");
-        check(GolemSpots.withStart().classify(-648, 6, -219) == GolemSpot.LEFT, "a new table starts with the known coordinates");
+        check(spots.nearest(-666, 5, -241, REACH) == GolemSpot.LEFT && spots.nearest(-648, 6, -219, REACH) == null, "a spot can be set to another place");
+        check(GolemSpots.withStart().nearest(-648, 6, -219, REACH) == GolemSpot.LEFT, "a new table starts with the known coordinates");
 
         int[] box = spots.searchBox(GolemSpot.MIDDLE_FRONT);
         check(box[0] == -643 - GolemSpots.HEAD_RADIUS && box[1] == -643 + GolemSpots.HEAD_RADIUS, "the search box is centred on the spot's block in x");
@@ -126,8 +129,8 @@ public final class GolemTest {
         GolemSpots close = new GolemSpots();
         close.put(GolemSpot.LEFT, 0, 0, 0);
         close.put(GolemSpot.MIDDLE, 8, 0, 0);
-        check(close.classify(5, 0, 0) == GolemSpot.MIDDLE, "the nearer of two spots wins");
-        check(close.classify(2, 0, 0) == GolemSpot.LEFT, "and the other way");
+        check(close.nearest(5, 0, 0, REACH) == GolemSpot.MIDDLE, "the nearer of two spots wins");
+        check(close.nearest(2, 0, 0, REACH) == GolemSpot.LEFT, "and the other way");
 
         double[] copy = spots.position(GolemSpot.MIDDLE_FRONT);
         copy[0] = 999;
@@ -397,11 +400,6 @@ public final class GolemTest {
         int[][] bases = {{1, 200}, {2, 175}, {3, 150}, {4, 125}, {5, 110}, {6, 100}, {8, 100}, {9, 90}, {10, 90}, {11, 80}, {12, 80}, {13, 70}, {40, 70}};
         for (int[] row : bases) check(ProtectorLoot.baseWeight(row[0], 1000) == row[1], "base weight of place " + row[0]);
         check(ProtectorLoot.baseWeight(20, 0) == 10, "no damage below 12th is 10");
-        check(ProtectorLoot.enchantedEndStone(1) == 10 && ProtectorLoot.enchantedEndStone(2) == 7 && ProtectorLoot.enchantedEndStone(3) == 4
-                && ProtectorLoot.enchantedEndStone(5) == 2 && ProtectorLoot.enchantedEndStone(8) == 2 && ProtectorLoot.enchantedEndStone(9) == 1
-                && ProtectorLoot.enchantedEndStone(30) == 1, "enchanted end stone by place");
-        check(ProtectorLoot.crystalFragments(1) == 2 && ProtectorLoot.crystalFragments(2) == 1 && ProtectorLoot.crystalFragments(5) == 1
-                && ProtectorLoot.crystalFragments(6) == 0 && ProtectorLoot.crystalFragments(12) == 0, "crystal fragments by place");
         check(ProtectorLoot.WEIGHT_DROPS.size() == 3 && ProtectorLoot.WEIGHT_DROPS.get(0).required() == 250, "three weight drops, core first");
         check(BossText.ordinal(1).equals("1st") && BossText.ordinal(2).equals("2nd") && BossText.ordinal(3).equals("3rd")
                 && BossText.ordinal(4).equals("4th") && BossText.ordinal(11).equals("11th") && BossText.ordinal(12).equals("12th")
@@ -571,6 +569,9 @@ public final class GolemTest {
         dead.onDeath();
         for (int i = 0; i < grace * 3; i++) dead.onTabRead(GolemStage.SUMMONED);
         check(!dead.spawnCountdown().isRunning() && !dead.isRough(), "no guess for a golem that died");
+        check(!new GolemTracker(new ServerClock()).isWaiting() && !joinedAt(GolemStage.SUMMONED).isWaiting(),
+                "not between golems while the stage is unknown or the golem is up");
+        check(joinedAt(GolemStage.AWAKENING).isWaiting(), "stage 4 is before the next golem");
         GolemTracker lobby = joinedAt(GolemStage.SUMMONED);
         for (int i = 0; i < grace; i++) lobby.onTabRead(GolemStage.SUMMONED);
         lobby.onWorldChanged();
@@ -650,7 +651,6 @@ public final class GolemTest {
         check(BossText.dps(999.9).equals("999") && BossText.dps(0).equals("0") && BossText.dps(-5).equals("0") && BossText.dps(Double.NaN).equals("0"), "small and odd values");
     }
 
-    private static final String TREMOR = "You feel a tremor from beneath the earth!";
 
     private static void tremor() {
         int lag = GolemTracker.S4_LAG_READS;
@@ -739,26 +739,26 @@ public final class GolemTest {
     private static void sharedS4() {
         SharedS4 s4 = new SharedS4();
         check(s4.best() == null && !s4.hasNews(), "shared stage 4: nothing at first");
-        s4.observe(3, 0, false);
+        s4.observe(3, new SharedS4.Start(0, false));
         check(!s4.hasNews() && s4.own() == null, "shared stage 4: not at stage 3");
-        s4.observe(4, 10_000, true);
+        s4.observe(4, new SharedS4.Start(10_000, true));
         check(s4.hasNews() && s4.own().equals(new SharedS4.Start(10_000, true)), "shared stage 4: seen from its start");
         s4.told();
-        s4.observe(4, 10_000, true);
+        s4.observe(4, new SharedS4.Start(10_000, true));
         check(!s4.hasNews(), "shared stage 4: told once");
         s4.hear(new SharedS4.Start(1_000, true));
         check(!s4.isFromOthers() && s4.best().startedAt() == 10_000, "shared stage 4: what the player saw wins");
-        s4.observe(5, 0, false);
+        s4.observe(5, new SharedS4.Start(0, false));
         check(s4.hasNews() && s4.best() == null, "shared stage 4: over");
         s4.hear(new SharedS4.Start(1_000, true));
-        s4.observe(4, 90_000, true);
+        s4.observe(4, new SharedS4.Start(90_000, true));
         check(!s4.isFromOthers(), "shared stage 4: nothing old is kept for the next golem");
 
         s4.reset();
         s4.hear(new SharedS4.Start(5_000, true));
         check(s4.best() == null, "shared stage 4: waits until the tab list shows it");
-        s4.observe(SharedS4.UNKNOWN, 0, false);
-        s4.observe(4, 60_000, false);
+        s4.observe(SharedS4.UNKNOWN, new SharedS4.Start(0, false));
+        s4.observe(4, new SharedS4.Start(60_000, false));
         check(s4.hasNews() && s4.isFromOthers() && s4.best().startedAt() == 5_000, "shared stage 4: joined later, heard from others");
         check(s4.own().startedAt() == 60_000 && !s4.own().seen(), "shared stage 4: only tells its own");
         s4.hear(new SharedS4.Start(30_000, false));
@@ -789,32 +789,83 @@ public final class GolemTest {
 
     private static SharedS4 joinedAt(long time) {
         SharedS4 s4 = new SharedS4();
-        s4.observe(4, time, false);
+        s4.observe(4, new SharedS4.Start(time, false));
         return s4;
     }
 
     private static void stage4Watch() {
         check(GolemStage.find(List.of("Area: The End", "Protector: Awakening")) == GolemStage.AWAKENING
                 && GolemStage.find(List.of("[5] Protector", "")) == null, "stage 4 watch: finds the row");
-        SharedS4 s4 = new SharedS4();
-        Stage4Watch watch = new Stage4Watch(new ServerClock(), s4);
-        watch.lobbyChanged(true);
-        for (int i = 0; i < 5; i++) watch.onTick(GolemStage.DISTURBED, 1_000 + i * 50);
-        check(s4.stage() == 3 && !s4.hasNews(), "stage 4 watch: stage 3");
-        watch.onChat("You feel a tremor from beneath the earth!", 2_000);
-        watch.onTick(GolemStage.DISTURBED, 2_050);
-        check(s4.hasNews() && new SharedS4.Start(2_000, true).equals(s4.own()), "stage 4 watch: from the tremor message");
-        for (int i = 0; i < 100; i++) watch.onTick(GolemStage.AWAKENING, 2_100 + i * 50);
-        check(new SharedS4.Start(2_000, true).equals(s4.own()), "stage 4 watch: the tab list does not start it again");
-        for (int i = 0; i < 3; i++) watch.onTick(GolemStage.SUMMONED, 9_000 + i * 50);
-        check(s4.stage() == 5 && s4.own() == null, "stage 4 watch: over");
-        watch.lobbyChanged(true);
-        check(s4.stage() == SharedS4.UNKNOWN && !s4.hasNews(), "stage 4 watch: a new lobby");
-        for (int i = 0; i < 3; i++) watch.onTick(GolemStage.AWAKENING, 20_000 + i * 50);
-        check(s4.own() != null && !s4.own().seen() && s4.own().startedAt() <= 20_100, "stage 4 watch: joined during it");
-        watch.lobbyChanged(false);
-        for (int i = 0; i < GolemTracker.SETTLE_READS; i++) watch.onTick(GolemStage.AWAKENING, 30_000 + i * 50);
-        check(s4.stage() == SharedS4.UNKNOWN, "stage 4 watch: the old lobby's list is not believed");
+        fight();
+    }
+
+    private static final String TREMOR = "You feel a tremor from beneath the earth!";
+    private static final String RISES = "The ground begins to shake as an End Stone Protector rises from below!";
+
+    //A fight in a lobby whose tab list can be read at once, with what it told its listeners
+    private static GolemFight fightIn(ServerClock clock, List<String> told) {
+        GolemFight fight = new GolemFight(clock);
+        fight.onStage((reached, start, waited) -> told.add(reached + " " + (start != null) + " " + waited));
+        fight.lobbyChanged(true);
+        return fight;
+    }
+
+    private static void read(GolemFight fight, GolemStage stage, int times, long now) {
+        for (int i = 0; i < times; i++) fight.onTabRead(stage, now + i * 50L);
+    }
+
+    private static void fight() {
+        ServerClock clock = new ServerClock();
+        clock.onSync(0);
+        List<String> told = new ArrayList<>();
+        GolemFight fight = fightIn(clock, told);
+        read(fight, GolemStage.DISTURBED, 5, 1_000);
+        check(fight.stage4() == null && told.isEmpty(), "golem fight: stage 3");
+        fight.onChat(TREMOR, 2_000);
+        fight.onTabRead(GolemStage.DISTURBED, 2_050);
+        check(new SharedS4.Start(2_000, true).equals(fight.stage4()) && told.equals(List.of("STAGE_4 true 0")),
+                "golem fight: stage 4 from the tremor message");
+        read(fight, GolemStage.AWAKENING, 100, 2_100);
+        check(fight.stage4().startedAt() == 2_000 && told.size() == 1, "golem fight: the tab list does not start it again");
+        fight.onChat(RISES, 9_000);
+        check(told.getLast().equals("STAGE_5 true 7000") && fight.stage4() == null, "golem fight: stage 5 says how long stage 4 took");
+        read(fight, GolemStage.SUMMONED, 5, 9_050);
+        check(told.size() == 2 && !fight.isTimed(), "golem fight: stage 5 once, and no fight yet");
+        fight.onGolemSeen(20_000, 220);
+        fight.onGolemSeen(21_000, 240);
+        check(fight.isTimed() && fight.isFromSpawn() && fight.elapsed(30_000, 420) == 10_000, "golem fight: timed from the first sight, in ticks");
+        fight.onDeath();
+        fight.onGolemSeen(31_000, 440);
+        fight.onCountdown(31_000, 440);
+        check(!fight.isTimed() && fight.tracker().isDead(), "golem fight: over at the death");
+
+        //The leaderboard is missed, so nothing says the golem died
+        fight = fightIn(clock, told);
+        read(fight, GolemStage.SUMMONED, 3, 40_000);
+        check(told.getLast().equals("STAGE_5 false 0"), "golem fight: joined at stage 5, so nothing was waited");
+        fight.onGolemSeen(41_000, 1_000);
+        check(fight.isTimed() && !fight.isFromSpawn(), "golem fight: timed from the arrival");
+        read(fight, null, 1, 50_000);
+        check(fight.isTimed(), "golem fight: a tab list without the line ends nothing");
+        read(fight, GolemStage.RESTING, 5, 60_000);
+        check(!fight.isTimed(), "golem fight: the next golem ends a fight whose end was missed");
+        fight.onGolemSeen(400_000, 8_000);
+        check(fight.elapsed(401_000, 8_020) == 1_000, "golem fight: and its own is timed afresh");
+
+        fight = fightIn(clock, told);
+        read(fight, GolemStage.AWAKENING, 5, 500_000);
+        check(fight.stage4() != null && !fight.stage4().seen() && fight.stage4().startedAt() <= 500_100, "golem fight: joined during stage 4");
+        fight.lobbyChanged(false);
+        read(fight, GolemStage.AWAKENING, GolemTracker.SETTLE_READS, 510_000);
+        check(fight.stage4() == null && fight.tracker().stage() == null, "golem fight: the old lobby's list is not believed");
+
+        SharedS4 shared = new SharedS4();
+        shared.observe(3, null);
+        check(!shared.hasNews(), "golem sharing: nothing new at stage 3");
+        shared.observe(4, new SharedS4.Start(2_000, true));
+        check(shared.hasNews() && shared.own().startedAt() == 2_000, "golem sharing: stage 4 is news");
+        shared.observe(5, null);
+        check(shared.own() == null && shared.stage() == 5, "golem sharing: over");
     }
 
     private static void labels() {

@@ -1,5 +1,6 @@
 package com.qtutils.client.features.end.golem;
 
+import com.qtutils.client.features.end.Rarity;
 import java.util.Locale;
 
 /**
@@ -17,33 +18,6 @@ public enum GolemLootItem {
     END_STONE_ROSE("End Stone Rose", Rarity.RARE, false, true),
     EPIC_GOLEM_PET("Epic Golem Pet", Rarity.EPIC, false, true),
     LEGENDARY_GOLEM_PET("Legendary Golem Pet", Rarity.LEGENDARY, false, true);
-
-    /**
-     * The color an item's name has in the game.
-     */
-    public enum Rarity {
-        UNCOMMON(0x55FF55),
-        RARE(0x5555FF),
-        EPIC(0xAA00AA),
-        LEGENDARY(0xFFAA00),
-        //Drawn as a moving rainbow, as the game shows the Protection VII drop
-        CHROMA(0xFF55FF);
-
-        private final int rgb;
-
-        Rarity(int rgb) {
-            this.rgb = rgb;
-        }
-
-        /**
-         * Returns the color, or the color to use where a rainbow cannot be drawn.
-         *
-         * @return the color as RGB
-         */
-        public int rgb() {
-            return rgb;
-        }
-    }
 
     private final String display;
     private final Rarity rarity;

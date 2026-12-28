@@ -5,6 +5,8 @@ import com.qtutils.client.features.end.boss.BossEvents;
 import com.qtutils.client.features.end.boss.BossEvents.Boss;
 import com.qtutils.client.features.end.boss.LootScan;
 import com.qtutils.client.chat.QtChat;
+import com.qtutils.client.config.ConfigFolder;
+import com.qtutils.client.config.PropertiesFile;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
@@ -15,7 +17,6 @@ import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -23,12 +24,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
-import java.io.IOException;
-import java.io.StringReader;
-import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,12 +41,12 @@ import java.util.Properties;
  */
 public final class DragonTrackerFeature extends Feature {
 
-    private static final String FILE_NAME = "qtutils-dragon-tracker.properties";
     private static final String WIDGET_ID = "dragon_tracker";
     private static final int SAVE_DELAY_TICKS = 100;
     private static final int DROP_RATE_COLOR = 0x555555;
     private static final String AREA_THE_END = "The End";
 
+    private final PropertiesFile file = new PropertiesFile(ConfigFolder.file("qtutils-dragon-tracker.properties"), "QTUtils Dragon Tracker");
     private final DragonTally tally = new DragonTally();
     private final BooleanSetting endOnly;
     private final BooleanSetting showKills;
@@ -87,12 +82,12 @@ public final class DragonTrackerFeature extends Feature {
         this.showLegendary = registerSetting(new BooleanSetting(DragonDrops.LEGENDARY_PET.display(), "", false));
         registerHudWidget(new TrackerCard());
         load();
-        bosses.onDeath(Boss.DRAGON, death -> countKill(death.result()));
-        drops.onDrop(drop -> {
+        bosses.onDeath(Boss.DRAGON, guard().consumer(death -> countKill(death.result())));
+        drops.onDrop(guard().consumer(drop -> {
             if (!killCounted) return;
             tally.add(drop.item(), drop.count());
             markDirty();
-        });
+        }));
     }
 
     /**
@@ -308,34 +303,17 @@ public final class DragonTrackerFeature extends Feature {
         }
     }
 
-    private static Path file() {
-        return FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
-    }
-
     private void load() {
-        Path file = file();
-        if (!Files.isRegularFile(file)) return;
-        try {
-            Properties properties = new Properties();
-            properties.load(new StringReader(Files.readString(file, StandardCharsets.UTF_8)));
+        file.load(properties -> {
             tally.load(properties);
-        } catch (IOException | RuntimeException exception) {
-            //A damaged file starts the totals over
-        }
+        });
     }
 
     private void save() {
-        dirty = false;
-        dirtyTicks = 0;
         Properties properties = new Properties();
         tally.save(properties);
-        try {
-            StringWriter text = new StringWriter();
-            properties.store(text, "QTUtils Dragon Tracker");
-            Files.writeString(file(), text.toString(), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            //The totals are tried again with the next change
-            dirty = true;
-        }
+        //Totals that could not be written are tried again
+        dirty = !file.save(properties);
+        dirtyTicks = 0;
     }
 }

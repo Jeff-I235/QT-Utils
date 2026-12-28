@@ -225,6 +225,11 @@ public final class GolemTracker {
         return dead;
     }
 
+    //Whether the lobby is at a stage before the golem rises
+    public boolean isWaiting() {
+        return stage != null && stage != GolemStage.SUMMONED;
+    }
+
     private void forget() {
         stage = null;
         spot = null;

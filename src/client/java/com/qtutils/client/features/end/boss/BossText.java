@@ -8,6 +8,8 @@ import java.util.Locale;
  */
 public final class BossText {
 
+    private static final String[] UNITS = {"", "k", "m", "b"};
+
     private BossText() {
     }
 
@@ -43,6 +45,22 @@ public final class BossText {
         if (dps < 1000) return commas((long) Math.floor(dps));
         long tenths = (long) Math.floor(dps / 100);
         return String.format(Locale.ROOT, "%,d.%dk", tenths / 10, tenths % 10);
+    }
+
+    /**
+     * Shortens a number to one decimal, cut (not rounded), in the largest unit it fills: 950.0, 78.1k, 7.4m, 1.2b.
+     *
+     * @param number the number
+     * @return the text
+     */
+    public static String compact(double number) {
+        double value = Math.max(0, number);
+        int unit = 0;
+        while (value >= 1000 && unit < UNITS.length - 1) {
+            value /= 1000;
+            unit++;
+        }
+        return String.format(Locale.ROOT, "%.1f", Math.floor(value * 10) / 10) + UNITS[unit];
     }
 
     /**

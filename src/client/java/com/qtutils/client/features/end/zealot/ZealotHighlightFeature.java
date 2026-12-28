@@ -34,8 +34,8 @@ public final class ZealotHighlightFeature extends Feature {
 
     private final ChoiceSetting style;
     private final Map<ZealotKind, Look> looks = new EnumMap<>(ZealotKind.class);
-    //The Zealots in view by entity id
-    private final Map<Integer, ZealotKind> kinds = new HashMap<>();
+    //How to highlight the Zealots in view, by entity id
+    private final Map<Integer, HighlightStyle> highlights = new HashMap<>();
 
     /**
      * Creates the feature. It starts off.
@@ -52,7 +52,8 @@ public final class ZealotHighlightFeature extends Feature {
         addLook(ZealotKind.SPECIAL, "Special Zealots", "", "Special Color", SPECIAL_GOLD);
 
         observeEntities(this::sort);
-        Highlights.add(EnderMan.class, () -> isEnabled() && anyOn(), this::styleFor);
+        Highlights.add(guard(), EnderMan.class, () -> isEnabled() && anyOn(),
+                enderman -> highlights.get(enderman.getId()));
     }
 
     private static ChoiceSetting.Option option(HighlightMode mode) {
@@ -76,7 +77,7 @@ public final class ZealotHighlightFeature extends Feature {
 
     @Override
     protected void onDisable() {
-        kinds.clear();
+        highlights.clear();
     }
 
     private boolean anyOn() {
@@ -87,21 +88,21 @@ public final class ZealotHighlightFeature extends Feature {
     }
 
     private void sort(Iterable<Entity> entities) {
-        kinds.clear();
+        highlights.clear();
         if (!anyOn()) return;
+        //One style for each kind that is on, shared by its Zealots
+        HighlightMode mode = HighlightMode.fromId(style.getValue());
+        Map<ZealotKind, HighlightStyle> styles = new EnumMap<>(ZealotKind.class);
+        looks.forEach((kind, look) -> {
+            if (look.on().getValue()) styles.put(kind, new HighlightStyle(mode, look.color().getValue(), false, false));
+        });
         for (Entity entity : entities) {
             if (!(entity instanceof EnderMan enderman) || enderman.isDeadOrDying() || !Zealots.isZealot(enderman)) continue;
             BlockState held = enderman.getCarriedBlock();
             ZealotKind kind = ZealotKind.holding(held != null && held.is(Blocks.ENDER_CHEST),
                     held != null && held.is(Blocks.END_PORTAL_FRAME));
-            if (!looks.get(kind).on().getValue()) continue;
-            kinds.put(enderman.getId(), kind);
+            HighlightStyle found = styles.get(kind);
+            if (found != null) highlights.put(enderman.getId(), found);
         }
-    }
-
-    private HighlightStyle styleFor(EnderMan enderman) {
-        ZealotKind kind = kinds.get(enderman.getId());
-        if (kind == null) return null;
-        return new HighlightStyle(HighlightMode.fromId(style.getValue()), looks.get(kind).color().getValue(), false, false);
     }
 }

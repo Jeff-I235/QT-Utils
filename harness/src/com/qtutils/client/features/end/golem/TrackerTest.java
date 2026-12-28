@@ -1,5 +1,6 @@
 package com.qtutils.client.features.end.golem;
 
+import com.qtutils.client.featuremanager.core.Guard;
 import com.qtutils.client.features.end.boss.BossEvents;
 import com.qtutils.client.features.end.boss.BossEvents.Boss;
 import com.qtutils.client.features.end.boss.LabelRules;
@@ -389,12 +390,15 @@ public final class TrackerTest {
             }
         };
         check(!WarpRules.holdsBack("hub") && WarpRules.watchQueued().isEmpty(), "no rules, nothing held and nothing watched");
-        WarpRules.register(holds);
-        WarpRules.register(watches);
+        Guard guard = new Guard("Test");
+        WarpRules.register(guard, holds);
+        WarpRules.register(guard, watches);
         check(WarpRules.holdsBack("hub") && !WarpRules.holdsBack("is"), "a rule holds back the warp it names");
         check("it changed".equals(WarpRules.cancelReason(WarpRules.watchQueued())), "a watch can drop a queued warp");
         check(WarpRules.watchQueued().size() == 1, "a rule that watches nothing adds no watch");
         check(WarpRules.cancelReason(java.util.List.of()) == null, "no watches keep the warp");
+        guard.stop(new IllegalStateException());
+        check(!WarpRules.holdsBack("hub") && WarpRules.watchQueued().isEmpty(), "the rules of a stopped feature are off");
         WarpRules.unregister(holds);
         WarpRules.unregister(watches);
         check(!WarpRules.holdsBack("hub"), "a rule taken away stops holding");
