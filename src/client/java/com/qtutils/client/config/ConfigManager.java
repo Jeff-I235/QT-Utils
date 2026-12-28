@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.qtutils.QTUtils;
 import com.qtutils.client.chat.QtChat;
@@ -22,14 +23,9 @@ import com.qtutils.client.gui.model.HudAlign;
 import com.qtutils.client.gui.model.HudLayout;
 import com.qtutils.client.record.RecordSource;
 import com.qtutils.client.record.Recorder;
-import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.io.Writer;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -42,14 +38,12 @@ import java.util.Set;
  * Loads and saves {@code config/qtutils.json}: every feature's on/off state and settings, the Theme
  * page, the GUI editor's places and looks, the folds of the settings window, the dismissed prompts and debug mode. Only values that
  * differ from the built-in ones are written for the HUD and colors. A file that cannot be read is
- * kept as {@code qtutils.json.unreadable} before the defaults are written.
+ * set aside by {@link SafeFile} before the defaults are written.
  */
 public final class ConfigManager {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path CONFIG_PATH = FabricLoader.getInstance()
-            .getConfigDir()
-            .resolve("qtutils.json");
+    private static final Path CONFIG_PATH = ConfigFolder.file("qtutils.json");
 
     //Top-level key of the prompt ids the player asked not to see again
     private static final String DISMISSED_PROMPTS_KEY = "dismissed_prompts";
@@ -75,35 +69,29 @@ public final class ConfigManager {
      * @param manager the feature manager holding registered features
      */
     public static void load(FeatureManager manager) {
-        if (Files.exists(CONFIG_PATH)) {
-            try (Reader reader = Files.newBufferedReader(CONFIG_PATH)) {
-                JsonElement parsed = JsonParser.parseReader(reader);
-                if (parsed != null && parsed.isJsonObject()) {
-                    JsonObject root = parsed.getAsJsonObject();
-                    loadDismissedPrompts(root);
-                    loadTheme(root);
-                    loadHud(root);
-                    loadEditor(root);
-                    loadFolds(root);
-                    loadRecordSources(root);
-                    if (root.has(DEBUG_MODE_KEY) && root.get(DEBUG_MODE_KEY).isJsonPrimitive()) {
-                        DebugMode.setEnabled(root.get(DEBUG_MODE_KEY).getAsBoolean());
-                    }
-
-                    for (Feature feature : manager.getFeatures()) {
-                        loadFormerFeatures(root, feature);
-                        loadFeature(root, feature);
-                    }
-                } else {
-                    keepUnreadable();
-                }
-            } catch (IOException | RuntimeException e) {
-                QTUtils.LOGGER.warn("Failed to load config, using defaults: {}", e.getMessage());
-                keepUnreadable();
-            }
-        }
+        SafeFile.read(CONFIG_PATH, text -> read(manager, text));
         manager.settleRequirements();
         save(manager);
+    }
+
+    private static void read(FeatureManager manager, String text) {
+        JsonElement parsed = JsonParser.parseString(text);
+        if (!parsed.isJsonObject()) throw new JsonParseException("not an object");
+        JsonObject root = parsed.getAsJsonObject();
+        loadDismissedPrompts(root);
+        loadTheme(root);
+        loadHud(root);
+        loadEditor(root);
+        loadFolds(root);
+        loadRecordSources(root);
+        if (root.has(DEBUG_MODE_KEY) && root.get(DEBUG_MODE_KEY).isJsonPrimitive()) {
+            DebugMode.setEnabled(root.get(DEBUG_MODE_KEY).getAsBoolean());
+        }
+
+        for (Feature feature : manager.getFeatures()) {
+            loadFormerFeatures(root, feature);
+            loadFeature(root, feature);
+        }
     }
 
     /**
@@ -143,20 +131,6 @@ public final class ConfigManager {
             JsonElement former = root.get(flag.getFormerFeature());
             Boolean enabled = former != null && former.isJsonObject() ? readFlag(former.getAsJsonObject(), "enabled") : null;
             if (enabled != null) flag.setValue(enabled);
-        }
-    }
-
-    /**
-     * Copies a config file that could not be read next to it, before it is written over with the
-     * defaults, so a hand edit that went wrong can be fixed and put back.
-     */
-    private static void keepUnreadable() {
-        Path copy = CONFIG_PATH.resolveSibling("qtutils.json.unreadable");
-        try {
-            Files.copy(CONFIG_PATH, copy, StandardCopyOption.REPLACE_EXISTING);
-            QTUtils.LOGGER.warn("The unreadable config was kept as {}", copy.getFileName());
-        } catch (IOException e) {
-            QTUtils.LOGGER.warn("Could not keep the unreadable config: {}", e.getMessage());
         }
     }
 
@@ -214,7 +188,7 @@ public final class ConfigManager {
 
         for (Feature feature : manager.getFeatures()) {
             JsonObject featureObj = new JsonObject();
-            featureObj.addProperty("enabled", feature.isEnabled());
+            featureObj.addProperty("enabled", feature.isSwitchedOn());
 
             if (feature.hasSettings()) {
                 JsonObject settingsObj = new JsonObject();
@@ -225,7 +199,7 @@ public final class ConfigManager {
                     } else if (setting instanceof IntSetting intSetting) {
                         settingsObj.addProperty(settingKey, intSetting.getValue());
                     } else if (setting instanceof ChoiceSetting choice) {
-                        settingsObj.addProperty(settingKey, choice.getValue());
+                        if (choice.isSaved()) settingsObj.addProperty(settingKey, choice.getValue());
                     } else if (setting instanceof ColorSetting colorSetting) {
                         if (colorSetting.isCustom()) settingsObj.addProperty(settingKey, GuiTheme.toHex(colorSetting.getValue()));
                     }
@@ -286,10 +260,7 @@ public final class ConfigManager {
         if (!sources.isEmpty()) root.add(RECORD_SOURCES_KEY, sources);
 
         try {
-            Files.createDirectories(CONFIG_PATH.getParent());
-            try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) {
-                GSON.toJson(root, writer);
-            }
+            SafeFile.write(CONFIG_PATH, GSON.toJson(root));
         } catch (IOException e) {
             QTUtils.LOGGER.warn("Failed to save config: {}", e.getMessage());
         }

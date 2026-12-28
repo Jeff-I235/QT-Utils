@@ -47,6 +47,8 @@ public abstract class Feature {
     private Part currentPart;
     private boolean enabled;
     private boolean ayor;
+    private final Guard guard;
+    private boolean cleanedUp;
 
     /**
      * A part of a feature with its own page in the settings window and its own on and off switch,
@@ -69,6 +71,7 @@ public abstract class Feature {
      */
     protected Feature(String name, String description, Category category, boolean defaultEnabled) {
         this.name = name;
+        this.guard = new Guard(name);
         this.description = description;
         this.category = category;
         //A secret feature always starts off, whatever it asks for
@@ -204,16 +207,48 @@ public abstract class Feature {
      * @return {@code true} if on
      */
     public boolean isPartOn(Part part) {
+        return isEnabled() && part.on().getValue();
+    }
+
+    //Whether the player has a part switched on, also while an error keeps the feature from working
+    public boolean isPartSwitchedOn(Part part) {
         return enabled && part.on().getValue();
     }
 
+    //Whether the player has this feature switched on, which is what is saved. An error does not change it
+    public boolean isSwitchedOn() {
+        return enabled;
+    }
+
     /**
-     * Returns whether this feature is currently enabled.
+     * Returns what everything calls this feature through, so an error in it only stops this feature. Whatever the feature
+     * registers outside of itself must go through it as well.
      *
-     * @return {@code true} if enabled, otherwise {@code false}
+     * @return the guard
+     */
+    public final Guard guard() {
+        return guard;
+    }
+
+    //Whether an error stopped this feature, or the one it needs, until the game restarts
+    public final boolean isStopped() {
+        return guard.isStopped() || getRequirement() != null && getRequirement().isStopped();
+    }
+
+    //Lets go of what the feature holds once after it was stopped. Not at the error itself, which can be in the middle of anything
+    final void cleanUpIfStopped() {
+        if (cleanedUp || !isStopped()) return;
+        cleanedUp = true;
+        if (enabled) guard.attempt(this::onDisable);
+    }
+
+    /**
+     * Returns whether this feature is working: switched on, and not stopped by an error.
+     *
+     * @return {@code true} if it is
      */
     public boolean isEnabled() {
-        return enabled;
+        return enabled && !isStopped();
     }
 
     /**
@@ -228,11 +263,8 @@ public abstract class Feature {
             for (Part part : parts) part.on().setValue(true);
         }
         this.enabled = enabled;
-        if (enabled) {
-            onEnable();
-        } else {
-            onDisable();
-        }
+        if (isStopped()) return;
+        guard.run(enabled ? this::onEnable : this::onDisable);
     }
 
     /**
