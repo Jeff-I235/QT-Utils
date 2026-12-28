@@ -154,6 +154,11 @@ public final class LiveTest {
         check("then comes back", streams.poll(5, TimeUnit.SECONDS) != null && "open".equals(next()));
         live.keep("two", false, QtServer.now() + 60_000);
         check("a silent one counts as ended", "ended".equals(next()) && !live.isLive(QtServer.now()));
+        //By that clock it was time to open it again, which must not mix with what follows
+        live.close();
+        Thread.sleep(200);
+        streams.clear();
+        heard.clear();
 
         refused(401, "login ended one", 0, "waits for the next login only");
         refused(404, null, 1_790_000, "an older server is left alone");
