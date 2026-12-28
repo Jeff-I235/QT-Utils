@@ -47,3 +47,4 @@ _to_delete/
 .github/modernize/
 harness/out/
 docs/dev
+deploy.bat
