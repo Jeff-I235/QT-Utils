@@ -50,27 +50,12 @@ public class ChoiceSetting extends Setting<String> {
     }
 
     /**
-     * Looks the options up again, for a choice whose options change. Called when its list is opened.
-     */
-    public void refresh() {}
-
-    /**
-     * Tells whether the config keeps what was chosen.
-     *
-     * @return {@code true} unless it only holds until the game closes
-     */
-    public boolean isSaved() {
-        return true;
-    }
-
-    /**
      * Returns where the chosen option is in the list.
      *
      * @return the index
      */
     public int index() {
         String current = getValue();
-        List<Option> options = options();
         for (int i = 0; i < options.size(); i++) {
             if (options.get(i).id().equals(current)) return i;
         }
@@ -83,7 +68,7 @@ public class ChoiceSetting extends Setting<String> {
      * @return the label
      */
     public String label() {
-        return options().get(index()).label();
+        return options.get(index()).label();
     }
 
     /**
@@ -92,7 +77,7 @@ public class ChoiceSetting extends Setting<String> {
      * @param index the index
      */
     public void select(int index) {
-        if (index >= 0 && index < options().size()) super.setValue(options().get(index).id());
+        if (index >= 0 && index < options.size()) super.setValue(options.get(index).id());
     }
 
     /**
@@ -104,7 +89,7 @@ public class ChoiceSetting extends Setting<String> {
     @Override
     public void setValue(String id) {
         if (id == null) return;
-        for (Option option : options()) {
+        for (Option option : options) {
             if (option.id().equals(id)) {
                 super.setValue(id);
                 return;

@@ -199,7 +199,7 @@ public final class ConfigManager {
                     } else if (setting instanceof IntSetting intSetting) {
                         settingsObj.addProperty(settingKey, intSetting.getValue());
                     } else if (setting instanceof ChoiceSetting choice) {
-                        if (choice.isSaved()) settingsObj.addProperty(settingKey, choice.getValue());
+                        settingsObj.addProperty(settingKey, choice.getValue());
                     } else if (setting instanceof ColorSetting colorSetting) {
                         if (colorSetting.isCustom()) settingsObj.addProperty(settingKey, GuiTheme.toHex(colorSetting.getValue()));
                     }
