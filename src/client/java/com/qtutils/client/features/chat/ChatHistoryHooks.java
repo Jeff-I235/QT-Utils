@@ -30,7 +30,7 @@ public final class ChatHistoryHooks {
      */
     public static void messageStored(GuiMessage message) {
         ChatHistoryFeature active = active();
-        if (active != null) active.onMessageStored(message);
+        if (active != null) active.guard().run(() -> active.onMessageStored(message));
     }
 
     /**
@@ -39,7 +39,7 @@ public final class ChatHistoryHooks {
      */
     public static void reconfigurationStarted() {
         ChatHistoryFeature active = active();
-        if (active != null) active.onReconfiguration();
+        if (active != null) active.guard().run(active::onReconfiguration);
     }
 
     /**
@@ -49,7 +49,7 @@ public final class ChatHistoryHooks {
      */
     public static void sentMessage(String text) {
         ChatHistoryFeature active = active();
-        if (active != null) active.onSent(text);
+        if (active != null) active.guard().run(() -> active.onSent(text));
     }
 
     /**

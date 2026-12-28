@@ -1,5 +1,6 @@
 package com.qtutils.client.features.chat;
 
+import com.qtutils.client.featuremanager.core.Guard;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.qtutils.client.features.chat.search.ChatFilter;
 import com.qtutils.client.gui.model.Rect;
@@ -43,16 +44,19 @@ public final class ChatSearch {
     //The chat screen the box is open on, null while closed
     private Screen openScreen;
     private EditBox box;
+    private final Guard guard;
 
     /**
      * Creates the search and watches for chat screens.
      *
-     * @param on whether the player has it switched on
+     * @param guard the guard of the feature it belongs to
+     * @param on    whether the player has it switched on
      */
-    ChatSearch(BooleanSupplier on) {
+    ChatSearch(Guard guard, BooleanSupplier on) {
+        this.guard = guard;
         this.on = on;
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof ChatScreen) watch(screen);
+            if (screen instanceof ChatScreen) guard.run(() -> watch(screen));
         });
     }
 
@@ -72,7 +76,7 @@ public final class ChatSearch {
     }
 
     private void watch(Screen screen) {
-        ScreenKeyboardEvents.allowKeyPress(screen).register(this::onKey);
+        ScreenKeyboardEvents.allowKeyPress(screen).register((chat, event) -> guard.ask(true, () -> onKey(chat, event)));
         ScreenEvents.remove(screen).register(closed -> {
             if (closed == openScreen) close();
         });

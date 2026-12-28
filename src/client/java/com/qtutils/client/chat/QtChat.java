@@ -16,7 +16,7 @@ import java.util.TreeSet;
 
 /**
  * The one place QTUtils writes to chat, so every message looks the same. Messages start with
- * {@code [QT]}, where {@code QT} is bold blue. Text is white, details are gray. A green bold
+ * {@code [QT]}, where {@code QT} is bold blue and opens the settings when clicked. Text is white, details are gray. A green bold
  * {@code [BUTTON]} runs a command when clicked; a red bold one declines or dismisses.
  *
  * <p>Prompts ask the player to open a menu once, for values the mod cannot read passively. Each
@@ -49,13 +49,17 @@ public final class QtChat {
     }
 
     /**
-     * Builds the {@code [QT] } prefix: white brackets around a bold blue {@code QT}, then a space.
+     * Builds the {@code [QT] } prefix: white brackets around a bold blue {@code QT} that opens the settings, then a space.
      *
      * @return a new prefix component
      */
     public static MutableComponent prefix() {
         MutableComponent prefix = Component.literal("[").withStyle(TEXT_COLOR);
-        prefix.append(Component.literal("QT").withStyle(PREFIX_COLOR, ChatFormatting.BOLD));
+        prefix.append(Component.literal("QT").withStyle(Style.EMPTY
+                .withColor(PREFIX_COLOR)
+                .withBold(true)
+                .withClickEvent(new ClickEvent.RunCommand("/qt"))
+                .withHoverEvent(hoverText("Open QTUtils"))));
         //One space after the bracket so the message never touches it
         prefix.append(Component.literal("] ").withStyle(TEXT_COLOR));
         return prefix;

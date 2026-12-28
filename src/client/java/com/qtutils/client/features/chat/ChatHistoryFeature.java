@@ -63,6 +63,9 @@ import java.util.concurrent.Executors;
  */
 public class ChatHistoryFeature extends Feature {
 
+    //The heading of the chat pages in the settings window
+    static final String SUBGROUP = "Chat";
+
     private static final int VANILLA_LIMIT = 100;
     private static final int MAX_SENT_RESTORED = 2000;
     //Ticks between writes to the disk (20 ticks = 1 s)
@@ -132,9 +135,14 @@ public class ChatHistoryFeature extends Feature {
                 "Chat Search",
                 "Press Ctrl+F in chat to search it.",
                 false).formerFeature("chat_search"));
-        registerHudWidget(new ChatSearch(() -> isEnabled() && searchOn.getValue()).place(), searchOn);
+        registerHudWidget(new ChatSearch(guard(), () -> isEnabled() && searchOn.getValue()).place(), searchOn);
         ChatHistoryHooks.bind(this);
-        ClientReceiveMessageEvents.GAME_CANCELED.register(this::onHidden);
+        ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> guard().run(() -> onHidden(message, overlay)));
+    }
+
+    @Override
+    public String getSubgroup() {
+        return SUBGROUP;
     }
 
     /**
