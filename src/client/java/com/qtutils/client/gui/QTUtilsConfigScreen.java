@@ -56,7 +56,7 @@ public class QTUtilsConfigScreen extends Screen {
     private static final int KEY_ESCAPE = 256;
     //Where a foldable heading's name starts, after its arrow
     private static final int HEADING_FOLD_INDENT = 14;
-    //The + and - buttons on the first heading
+    //The + and - buttons on the About line
     private static final int FOLD_BUTTON = 12;
 
     private static PanelBackground background = PanelBackground.SOLID;
@@ -101,7 +101,7 @@ public class QTUtilsConfigScreen extends Screen {
 
     private enum LineKind { HEADING, SUBHEADING, PAGE }
 
-    //foldKey is null for a line that cannot be folded; controls is true on the heading that carries the + and - buttons
+    //foldKey is null for a line that cannot be folded; controls is true on the line that carries the + and - buttons
     private record SideLine(Page page, String label, LineKind kind, boolean nested, int y, int h, String foldKey,
                             boolean folded, boolean controls) {}
 
@@ -163,7 +163,7 @@ public class QTUtilsConfigScreen extends Screen {
         scale = GuiTheme.current().textScale();
 
         pages.clear();
-        pages.add(new AboutPage(ui, this::openEditor));
+        pages.add(new AboutPage(ui, this::openEditor, this::openList));
         for (Category category : Category.values()) {
             List<Page> inCategory = new ArrayList<>();
             for (Feature feature : QTUtilsClient.FEATURES.getByCategory(category)) {
@@ -263,7 +263,7 @@ public class QTUtilsConfigScreen extends Screen {
             Component heading = Component.literal(page.group()).withStyle(ChatFormatting.BOLD);
             widest = Math.max(widest, HEADING_FOLD_INDENT + this.font.width(heading) + 14);
         }
-        //Room for the + and - buttons beside the first heading
+        //Room for the + and - buttons beside About
         return Math.max(widest, 100);
     }
 
@@ -308,8 +308,14 @@ public class QTUtilsConfigScreen extends Screen {
     private void openEditor() {
         ui.clearFocus();
         if (this.minecraft != null) {
-            this.minecraft.setScreenAndShow(new HudEditScreen(this));
+            this.minecraft.gui.setScreen(new HudEditScreen(this));
         }
+    }
+
+    //Closing the lists comes back to this window too
+    private void openList(ListsScreen.Tab tab) {
+        ui.clearFocus();
+        if (this.minecraft != null) this.minecraft.gui.setScreen(new ListsScreen(this, tab));
     }
 
     //Opens the color popup beside a swatch; the anchor comes in page coordinates, so the page's scroll is taken off
@@ -324,6 +330,7 @@ public class QTUtilsConfigScreen extends Screen {
     private List<String> allFoldKeys() {
         List<String> keys = new ArrayList<>();
         for (Page page : pages) {
+            if (page.group().isEmpty()) continue;
             String group = FoldState.groupKey(page.group());
             if (!keys.contains(group)) keys.add(group);
             if (page.subgroup() != null) {
@@ -404,6 +411,12 @@ public class QTUtilsConfigScreen extends Screen {
         boolean subgroupFolded = false;
         int y = 0;
         for (Page page : shownPages) {
+            if (page.group().isEmpty()) {
+                sideLines.add(new SideLine(page, page.title(), LineKind.PAGE, false, y, ITEM_HEIGHT, null, false,
+                        sideLines.isEmpty() && !searching));
+                y += ITEM_HEIGHT;
+                continue;
+            }
             if (!page.group().equals(group)) {
                 group = page.group();
                 subgroup = null;
@@ -411,9 +424,8 @@ public class QTUtilsConfigScreen extends Screen {
                 String key = FoldState.groupKey(group);
                 groupFolded = !searching && FOLDS.isFolded(key);
                 if (!sideLines.isEmpty()) y += HEADING_GAP;
-                boolean first = sideLines.isEmpty();
                 sideLines.add(new SideLine(null, group, LineKind.HEADING, false, y, HEADING_HEIGHT,
-                        searching ? null : key, groupFolded, first && !searching));
+                        searching ? null : key, groupFolded, false));
                 y += HEADING_HEIGHT;
             }
             if (groupFolded) continue;
@@ -544,7 +556,7 @@ public class QTUtilsConfigScreen extends Screen {
             boolean foldable = line.foldKey() != null;
             boolean overLine = list.contains(mouseX, mouseY) && mouseY >= top && mouseY < top + line.h()
                     && mouseX < sidebar.right() - BAR_WIDTH - 2;
-            if (foldable && overLine && !(line.controls() && overFoldButton(line, mouseX, mouseY))) {
+            if (foldable && overLine) {
                 graphics.fill(sidebar.x(), top, sidebar.right() - 1, top + line.h(),
                         GuiTheme.withAlpha(GuiTheme.lighten(ui.color(ThemeColor.SIDEBAR), 0.5f), 0x30));
             }
@@ -553,10 +565,6 @@ public class QTUtilsConfigScreen extends Screen {
                 Component heading = Component.literal(line.label()).withStyle(ChatFormatting.BOLD);
                 graphics.text(this.font, heading, sidebar.x() + (foldable ? HEADING_FOLD_INDENT : 10), textY,
                         ui.color(ThemeColor.TEXT));
-                if (line.controls()) {
-                    drawFoldButton(graphics, plusButton(line), "+", mouseX, mouseY);
-                    drawFoldButton(graphics, minusButton(line), "-", mouseX, mouseY);
-                }
                 continue;
             }
             if (line.kind() == LineKind.SUBHEADING) {
@@ -577,7 +585,8 @@ public class QTUtilsConfigScreen extends Screen {
                         GuiTheme.withAlpha(GuiTheme.lighten(ui.color(ThemeColor.SIDEBAR), 0.5f), 0x30));
             }
             int textColor = line.page().isDimmed() ? ui.color(ThemeColor.TEXT_DIM) : ui.color(ThemeColor.TEXT);
-            int indent = ITEM_INDENT;
+            //A page without a group lines up with the names of the headings
+            int indent = line.page().group().isEmpty() ? HEADING_FOLD_INDENT : ITEM_INDENT;
             if (line.nested()) {
                 //A thin line ties a page to the subgroup above it
                 int guideX = sidebar.x() + ITEM_INDENT + 2;
@@ -588,6 +597,10 @@ public class QTUtilsConfigScreen extends Screen {
             int tagReserve = risky ? tagWidth() + this.font.width(" ") : 0;
             String label = fit(line.label(), sidebar.w() - indent - BAR_WIDTH - 8 - tagReserve);
             graphics.text(this.font, label, sidebar.x() + indent, textY, textColor);
+            if (line.controls()) {
+                drawFoldButton(graphics, plusButton(line), "+", mouseX, mouseY);
+                drawFoldButton(graphics, minusButton(line), "-", mouseX, mouseY);
+            }
             if (risky) {
                 Rect tag = RiskTag.area(sidebar.x() + indent, this.font.width(label), this.font.width(" "), textY,
                         tagWidth(), this.font.lineHeight);
@@ -597,10 +610,6 @@ public class QTUtilsConfigScreen extends Screen {
         }
         graphics.disableScissor();
         drawScrollbar(graphics, sideBarTrack(), sideScroll);
-    }
-
-    private boolean overFoldButton(SideLine line, int mouseX, int mouseY) {
-        return plusButton(line).contains(mouseX, mouseY) || minusButton(line).contains(mouseX, mouseY);
     }
 
     //A bold + or - that lights up in the primary color under the cursor
@@ -726,10 +735,6 @@ public class QTUtilsConfigScreen extends Screen {
             double listY = y - list.y() + sideScroll.offset();
             for (SideLine line : sideLines) {
                 if (listY < line.y() || listY >= line.y() + line.h()) continue;
-                if (line.kind() == LineKind.PAGE) {
-                    select(line.page());
-                    return;
-                }
                 if (line.controls() && plusButton(line).contains(x, y)) {
                     FOLDS.expandAll();
                     ui.save();
@@ -740,6 +745,10 @@ public class QTUtilsConfigScreen extends Screen {
                     FOLDS.collapseAll(allFoldKeys());
                     ui.save();
                     layoutSidebar();
+                    return;
+                }
+                if (line.kind() == LineKind.PAGE) {
+                    select(line.page());
                     return;
                 }
                 if (line.foldKey() != null) {
@@ -887,7 +896,7 @@ public class QTUtilsConfigScreen extends Screen {
         if (ui != null) ui.clearFocus();
         ConfigManager.save(QTUtilsClient.FEATURES);
         if (this.minecraft != null) {
-            this.minecraft.setScreenAndShow(this.parent);
+            this.minecraft.gui.setScreen(this.parent);
         }
     }
 }

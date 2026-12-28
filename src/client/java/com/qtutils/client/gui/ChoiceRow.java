@@ -62,16 +62,22 @@ final class ChoiceRow extends LabeledRow {
     void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         drawLabel(graphics);
         Rect button = button();
-        ui.button(graphics, button, setting.label(), button.contains(mouseX, mouseY), true);
+        ui.button(graphics, button, fitting(setting.label(), BUTTON_WIDTH - 2 * (ARROW_MARGIN + 4)), button.contains(mouseX, mouseY), true);
         drawArrow(graphics, button);
         if (!open) return;
         List<ChoiceSetting.Option> options = setting.options();
         int accent = ui.color(ThemeColor.ACCENT);
         for (int i = 0; i < options.size(); i++) {
             Rect item = item(i);
-            ui.button(graphics, item, options.get(i).label(), item.contains(mouseX, mouseY), true);
+            ui.button(graphics, item, fitting(options.get(i).label(), BUTTON_WIDTH - 8), item.contains(mouseX, mouseY), true);
             if (i == setting.index()) graphics.outline(item.x(), item.y(), item.w(), item.h(), accent);
         }
+    }
+
+    //A label cut to a width, for the names of windows, which can be long
+    private String fitting(String label, int width) {
+        if (ui.font.width(label) <= width) return label;
+        return ui.font.plainSubstrByWidth(label, width - ui.font.width("..")) + "..";
     }
 
     //A small triangle pointing down, or up while the list is open
@@ -92,6 +98,7 @@ final class ChoiceRow extends LabeledRow {
         double y = event.y();
         if (button().contains(x, y)) {
             open = !open;
+            if (open) setting.refresh();
             ui.relayout();
             return true;
         }

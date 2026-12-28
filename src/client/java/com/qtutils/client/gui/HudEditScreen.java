@@ -137,7 +137,7 @@ public class HudEditScreen extends Screen {
     private void refilter() {
         entries.clear();
         for (Entry entry : all) {
-            if (options.shows(isOn(entry), entry.feature.getIsland())) entries.add(entry);
+            if (!entry.feature.isStopped() && options.shows(isOn(entry), entry.feature.getIsland())) entries.add(entry);
         }
     }
 
@@ -149,7 +149,7 @@ public class HudEditScreen extends Screen {
     private void openSettings(Entry entry) {
         if (this.minecraft == null) return;
         BooleanSetting shownBy = entry.feature.getHudSwitch(entry.widget);
-        this.minecraft.setScreenAndShow(QTUtilsConfigScreen.forTarget(this, shownBy != null ? shownBy : entry.feature));
+        this.minecraft.gui.setScreen(QTUtilsConfigScreen.forTarget(this, shownBy != null ? shownBy : entry.feature));
     }
 
     //Puts the elements that are shown back to their built-in place, size and look
@@ -165,7 +165,7 @@ public class HudEditScreen extends Screen {
      */
     private void refresh() {
         for (Entry entry : entries) {
-            HudWidget.Size size = entry.widget.measure(this.font);
+            HudWidget.Size size = entry.feature.guard().ask(new HudWidget.Size(entry.boxW, entry.boxH), () -> entry.widget.measure(this.font));
             entry.boxW = size.w();
             entry.boxH = size.h();
             entry.bounds = HudLayout.bounds(HudLayout.current().get(entry.widget.id()),
@@ -318,7 +318,7 @@ public class HudEditScreen extends Screen {
         Entry hovered = dragging != null ? dragging : resizing != null ? resizing.entry()
                 : popupHovered ? null : entryAt(mouseX, mouseY);
         for (Entry entry : entries) {
-            HudRenderer.draw(graphics, this.font, entry.widget, entry.bounds);
+            entry.feature.guard().run(() -> HudRenderer.draw(graphics, this.font, entry.widget, entry.bounds));
             boolean active = entry == hovered;
             int outline = active ? ui.color(ThemeColor.ACCENT) : GuiTheme.withAlpha(ui.color(ThemeColor.TEXT_DIM), 0xAA);
             graphics.outline(entry.bounds.x() - 1, entry.bounds.y() - 1, entry.bounds.w() + 2, entry.bounds.h() + 2, outline);
@@ -640,7 +640,7 @@ public class HudEditScreen extends Screen {
     @Override
     public void onClose() {
         if (this.minecraft != null) {
-            this.minecraft.setScreenAndShow(this.parent);
+            this.minecraft.gui.setScreen(this.parent);
         }
     }
 }

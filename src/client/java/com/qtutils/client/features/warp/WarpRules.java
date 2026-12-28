@@ -1,5 +1,6 @@
 package com.qtutils.client.features.warp;
 
+import com.qtutils.client.featuremanager.core.Guard;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -11,7 +12,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class WarpRules {
 
-    private static final List<WarpRule> RULES = new CopyOnWriteArrayList<>();
+    private record Entry(Guard guard, WarpRule rule) {}
+
+    private static final List<Entry> RULES = new CopyOnWriteArrayList<>();
 
     private WarpRules() {
     }
@@ -19,10 +22,11 @@ public final class WarpRules {
     /**
      * Adds a rule.
      *
-     * @param rule the rule
+     * @param guard the guard of whatever adds it
+     * @param rule  the rule
      */
-    public static void register(WarpRule rule) {
-        RULES.add(rule);
+    public static void register(Guard guard, WarpRule rule) {
+        RULES.add(new Entry(guard, rule));
     }
 
     /**
@@ -31,7 +35,7 @@ public final class WarpRules {
      * @param rule the rule
      */
     public static void unregister(WarpRule rule) {
-        RULES.remove(rule);
+        RULES.removeIf(entry -> entry.rule() == rule);
     }
 
     /**
@@ -41,8 +45,8 @@ public final class WarpRules {
      * @return {@code true} to drop it instead of sending it
      */
     public static boolean holdsBack(String command) {
-        for (WarpRule rule : RULES) {
-            if (rule.holdsBack(command)) return true;
+        for (Entry entry : RULES) {
+            if (entry.guard().test(() -> entry.rule().holdsBack(command))) return true;
         }
         return false;
     }
@@ -54,9 +58,9 @@ public final class WarpRules {
      */
     public static List<WarpRule.QueuedWatch> watchQueued() {
         List<WarpRule.QueuedWatch> watches = new ArrayList<>();
-        for (WarpRule rule : RULES) {
-            WarpRule.QueuedWatch watch = rule.watchQueued();
-            if (watch != null) watches.add(watch);
+        for (Entry entry : RULES) {
+            WarpRule.QueuedWatch watch = entry.guard().ask(null, entry.rule()::watchQueued);
+            if (watch != null) watches.add(() -> entry.guard().ask(null, watch::cancelReason));
         }
         return watches;
     }

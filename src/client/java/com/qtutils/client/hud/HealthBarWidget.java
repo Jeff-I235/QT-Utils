@@ -8,7 +8,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
-import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
@@ -27,31 +26,14 @@ public final class HealthBarWidget extends HudWidget {
      * @param name     the boss's name
      * @param fraction how full the bar is, 0 to 1
      * @param value    the text across the bar
-     * @param lines    where to draw a line across the bar, each 0 to 1
-     * @param notches  where to draw a small notch at the top and bottom of the bar, each 0 to 1
      */
-    public record Display(String name, double fraction, String value, List<Double> lines, List<Double> notches) {
-
-        /**
-         * A bar without lines or notches.
-         *
-         * @param name     the boss's name
-         * @param fraction how full the bar is, 0 to 1
-         * @param value    the text across the bar
-         */
-        public Display(String name, double fraction, String value) {
-            this(name, fraction, value, List.of(), List.of());
-        }
-    }
+    public record Display(String name, double fraction, String value) {}
 
     private static final int BAR_WIDTH = 120;
     private static final int BAR_HEIGHT = 11;
     private static final int TRACK = 0xFF1A1A24;
     private static final int EDGE = 0xFF000000;
     private static final int TEXT_ON_TRACK = 0xFFFFFFFF;
-    private static final int MARK_ON_TRACK = 0xFF6C6C80;
-    //How far a notch reaches into the bar
-    private static final int NOTCH = 2;
 
     private final BooleanSupplier on;
     private final Supplier<Display> live;
@@ -142,18 +124,6 @@ public final class HealthBarWidget extends HudWidget {
         }
         //Each character is colored for what it sits on: white on the dark track, and white or black on the fill
         int onFill = TextContrast.onColor(fill);
-        int top = barY + 1;
-        int bottom = barY + BAR_HEIGHT - 1;
-        for (double at : shown.lines()) {
-            int markX = barX + 1 + (int) Math.round(at * (barWidth - 2));
-            graphics.fill(markX, top, markX + 1, bottom, markX < barX + 1 + filled ? onFill : MARK_ON_TRACK);
-        }
-        for (double at : shown.notches()) {
-            int markX = barX + 1 + (int) Math.round(at * (barWidth - 2));
-            int color = markX < barX + 1 + filled ? onFill : MARK_ON_TRACK;
-            graphics.fill(markX, top, markX + 1, top + NOTCH, color);
-            graphics.fill(markX, bottom - NOTCH, markX + 1, bottom, color);
-        }
         String value = shown.value();
         int textX = barX + (barWidth - font.width(value)) / 2;
         int textY = barY + (BAR_HEIGHT - font.lineHeight) / 2 + 1;

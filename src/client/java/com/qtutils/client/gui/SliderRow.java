@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
 /**
- * A row for a whole-number setting: a slider and a box to type the number in.
+ * A row for a number setting: a slider and a box to type the number in.
  */
 final class SliderRow extends LabeledRow {
 
@@ -50,7 +50,8 @@ final class SliderRow extends LabeledRow {
         this.setting = setting;
         this.onCommit = onCommit;
         this.field = new TextField(ui, 11, this::commitTyped).numeric();
-        this.field.setText(String.valueOf(setting.getValue()));
+        if (setting.isDecimal()) field.decimal();
+        this.field.setText(setting.valueText());
     }
 
     @Override
@@ -60,7 +61,8 @@ final class SliderRow extends LabeledRow {
 
     @Override
     int measure(int width) {
-        unitWidth = unit().isEmpty() ? 0 : ui.font.width(unit()) + UNIT_SLACK;
+        String unit = setting.unitText();
+        unitWidth = unit.isEmpty() ? 0 : ui.font.width(unit) + UNIT_SLACK;
         return super.measure(width);
     }
 
@@ -75,21 +77,10 @@ final class SliderRow extends LabeledRow {
         track = new Rect(trackLeft, nameTop() + 3, trackRight - trackLeft, 4);
     }
 
-    /**
-     * Returns the unit shown after the number, such as {@code ticks (1.25s)}.
-     *
-     * @return the unit text, possibly empty
-     */
-    private String unit() {
-        String formatted = setting.formatValue();
-        String number = String.valueOf(setting.getValue());
-        return formatted.startsWith(number) ? formatted.substring(number.length()).trim() : "";
-    }
-
     @Override
     void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         drawLabel(graphics);
-        if (!field.isFocused()) field.setText(String.valueOf(setting.getValue()));
+        if (!field.isFocused()) field.setText(setting.valueText());
 
         int accent = ui.color(ThemeColor.ACCENT);
         graphics.fill(track.x(), track.y(), track.right(), track.bottom(), ui.color(ThemeColor.TRACK));
@@ -106,8 +97,8 @@ final class SliderRow extends LabeledRow {
         graphics.fill(knobX, knobY + 1, knobX + KNOB, knobY + KNOB - 1, knobColor);
 
         field.render(graphics, mouseX, mouseY);
-        String unit = unit();
-        if (!unit.isEmpty()) {
+        String unit = setting.unitText();
+        if (!unit.isEmpty() && !setting.isUnlimited()) {
             graphics.text(ui.font, unit, unitX, nameTop(), ui.color(ThemeColor.TEXT_DIM), false);
         }
     }
@@ -118,7 +109,12 @@ final class SliderRow extends LabeledRow {
 
     @Override
     boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (field.mouseClicked(event, doubleClick)) return true;
+        boolean wasFocused = field.isFocused();
+        if (field.mouseClicked(event, doubleClick)) {
+            //A word cannot be edited into a number
+            if (!wasFocused && setting.isUnlimited()) field.setText(setting.numberText());
+            return true;
+        }
         if (event.button() == 0 && hitArea().contains(event.x(), event.y())) {
             ui.clearFocus();
             dragging = true;
@@ -152,12 +148,12 @@ final class SliderRow extends LabeledRow {
      * @param text the typed text
      */
     private void commitTyped(String text) {
-        Integer typed = SliderMath.parse(text);
+        Integer typed = SliderMath.parse(text, setting.getDisplayDivisor());
         if (typed != null) {
             setting.setValue(SliderMath.snap(typed, setting.getMin(), setting.getMax(), setting.getStep()));
             ui.save();
         }
-        field.setText(String.valueOf(setting.getValue()));
+        field.setText(setting.valueText());
         if (typed != null) onCommit.run();
     }
 

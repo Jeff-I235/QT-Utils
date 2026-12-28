@@ -32,6 +32,7 @@ public final class GuiModelTest {
         cancelling();
         konami();
         riskTag();
+        settingTexts();
         settingFlags();
         folds();
         System.out.println(checks + " checks, " + failed + " failed");
@@ -262,6 +263,13 @@ public final class GuiModelTest {
         check(SliderMath.parse("99999999999") == null, "too long is refused");
         check(SliderMath.parse("2147483648") == null, "overflow is refused");
         check(SliderMath.parse(null) == null, "null is refused");
+        check(SliderMath.parse("1.5") == null, "no decimals for a whole number");
+        check(SliderMath.parse("1.5", 100) == 150 && SliderMath.parse("2", 100) == 200, "decimals into hundredths");
+        check(SliderMath.parse(".5", 100) == 50 && SliderMath.parse("1.", 100) == 100, "half-typed decimals");
+        check(SliderMath.parse("1.005", 100) == 101 && SliderMath.parse("-0.25", 100) == -25, "rounded, and below zero");
+        check(SliderMath.parse(".", 100) == null && SliderMath.parse("1.2.3", 100) == null
+                && SliderMath.parse("1e5", 100) == null && SliderMath.parse("", 100) == null, "not a decimal");
+        check(SliderMath.parse("999999999", 100) == null, "too large once in hundredths");
     }
 
     private static void hud() {
@@ -270,12 +278,11 @@ public final class GuiModelTest {
         layout.register("zealot", 0.9, 0.9);
         HudLayout.Placement start = layout.get("zealot");
         check(start.x() == 0.02 && start.y() == 0.03 && start.scale() == 100, "a registered element starts at its default");
-        check(layout.isRegistered("zealot") && !layout.isRegistered("nope"), "registered ids are known");
         check(layout.isDefault("zealot") && layout.saved().isEmpty(), "defaults save nothing");
         check(layout.get("nope").x() == 0 && layout.get("nope").scale() == 100, "an unknown id gives a harmless placement");
 
         layout.set("nope", new HudLayout.Placement(0.5, 0.5, 100));
-        check(!layout.isRegistered("nope") && layout.saved().isEmpty(), "an unknown id is not stored");
+        check(layout.saved().isEmpty(), "an unknown id is not stored");
         layout.set("zealot", new HudLayout.Placement(0.5, 0.25, 150));
         check(layout.get("zealot").x() == 0.5 && layout.get("zealot").scale() == 150, "set stores the placement");
         check(!layout.isDefault("zealot") && layout.saved().size() == 1, "a changed element is saved");
@@ -294,7 +301,7 @@ public final class GuiModelTest {
         layout.load("zealot", Double.NaN, Double.POSITIVE_INFINITY, 7);
         check(layout.get("zealot").x() == 0.02 && layout.get("zealot").y() == 0.03 && layout.get("zealot").scale() == 20, "bad saved numbers fall back");
         layout.load("ghost", 0.4, 0.6, 120);
-        check(!layout.isRegistered("ghost"), "a saved id nobody registered is ignored");
+        check(!layout.saved().containsKey("ghost"), "a saved id nobody registered is ignored");
 
         check(HudLayout.clampScale(100) == 100 && HudLayout.clampScale(103) == 105 && HudLayout.clampScale(102) == 100, "scale snaps to the step");
         check(HudLayout.clampScale(10) == 20 && HudLayout.clampScale(9000) == 300, "scale is kept in range");
@@ -350,7 +357,7 @@ public final class GuiModelTest {
         check(layout.accent("a") == themeNow.accent() && layout.accent("b") == themeNow.accent(), "elements follow the theme accent");
         check(layout.isAccentDefault("a"), "no custom accent at first");
         check(layout.accent("ghost") == themeNow.accent(), "an unknown id gives the theme accent");
-        check(layout.savedAccents().isEmpty(), "following the theme saves nothing");
+        check(layout.state().accents().isEmpty(), "following the theme saves nothing");
         int oldAccent = themeNow.accent();
         themeNow.setAccent(0xFF123456);
         check(layout.accent("a") == 0xFF123456 && layout.primary("a") == themeNow.secondary(), "a theme change shows at once");
@@ -362,13 +369,13 @@ public final class GuiModelTest {
         layout.setAccent("a", 0xFF112233);
         check(layout.accent("a") == 0xFF112233 && !layout.isAccentDefault("a"), "set changes the accent");
         check(layout.isDefault("a"), "a color change leaves the place alone");
-        check(layout.savedAccents().size() == 1 && layout.savedAccents().get("a") == 0xFF112233, "a changed accent is saved");
+        check(layout.state().accents().size() == 1 && layout.state().accents().get("a") == 0xFF112233, "a changed accent is saved");
         layout.setAccent("a", 0x00ABCDEF);
         check(layout.accent("a") == 0xFFABCDEF, "an accent is made opaque");
         layout.setAccent("ghost", 0xFF000000);
-        check(layout.savedAccents().size() == 1 && layout.accent("ghost") == GuiTheme.current().accent(), "an unknown id is not stored");
+        check(layout.state().accents().size() == 1 && layout.accent("ghost") == GuiTheme.current().accent(), "an unknown id is not stored");
         layout.resetAccent("a");
-        check(layout.isAccentDefault("a") && layout.savedAccents().isEmpty() && layout.accent("a") == themeNow.accent(), "reset follows the theme again");
+        check(layout.isAccentDefault("a") && layout.state().accents().isEmpty() && layout.accent("a") == themeNow.accent(), "reset follows the theme again");
 
         layout.setAccent("b", 0xFF0000FF);
         layout.reset("b");
@@ -384,7 +391,7 @@ public final class GuiModelTest {
         layout.loadAccent("a", 0xFF778899);
         check(layout.accent("a") == 0xFF778899, "load restores a saved accent");
         layout.loadAccent("ghost", 0xFF778899);
-        check(layout.savedAccents().size() == 1, "a saved accent for an unknown id is ignored");
+        check(layout.state().accents().size() == 1, "a saved accent for an unknown id is ignored");
     }
 
     private static void hudLooks() {
@@ -688,6 +695,21 @@ public final class GuiModelTest {
         check(RiskTag.area(0, 0, 0, 0, 5, 5).x() == 0, "an empty name puts the tag at the left edge");
         check(RiskTag.TEXT.equals("[AYOR]") && RiskTag.COLOR == 0xFF0000AA, "the tag reads [AYOR] in dark blue");
         check(RiskTag.TIP.equals("Use at your own risk"), "hovering says use at your own risk");
+    }
+
+    private static void settingTexts() {
+        IntSetting scale = new IntSetting("Scale", "", 100, 10, 200, 5, "x").decimal(100);
+        check(scale.valueText().equals("1.00") && scale.unitText().equals("x"), "hundredths read as a decimal");
+        scale.setValue(SliderMath.parse("1.5", scale.getDisplayDivisor()));
+        check(scale.getValue() == 150 && scale.valueText().equals("1.50"), "and are typed as one");
+        IntSetting fps = new IntSetting("FPS", "", 60, 20, 240, 10, " fps").unlimitedAtMax();
+        check(fps.valueText().equals("60") && fps.unitText().equals("fps") && !fps.isUnlimited(), "a limit");
+        fps.setValue(240);
+        check(fps.valueText().equals("Unlimited") && fps.numberText().equals("240") && fps.isUnlimited(), "no limit at the top");
+        IntSetting delay = new IntSetting("Delay", "", 25, 0, 100, 1, " ticks").showSeconds();
+        check(delay.valueText().equals("25") && delay.unitText().equals("ticks (1.25s)"), "ticks and seconds");
+        IntSetting offset = new IntSetting("Offset", "", -1, -250_000, -1, 1, " coins");
+        check(offset.valueText().equals("-1") && !offset.isUnlimited(), "only a setting that says so is unlimited at the top");
     }
 
     private static void settingFlags() {

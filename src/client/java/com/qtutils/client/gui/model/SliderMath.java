@@ -1,5 +1,8 @@
 package com.qtutils.client.gui.model;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 /**
  * The arithmetic of a whole-number slider: position to value, snapping to the step, and reading a
  * typed number. No game code.
@@ -60,12 +63,23 @@ public final class SliderMath {
      * @return the number, or {@code null} if the text is not one or is too large
      */
     public static Integer parse(String text) {
+        return parse(text, 1);
+    }
+
+    /**
+     * Reads a typed number for a setting that is stored as a whole number of parts, such as hundredths.
+     *
+     * @param text    the text, such as {@code 1.5}; decimals are only read if there are parts
+     * @param divisor how many parts make one, 1 for a whole number
+     * @return the stored number, or {@code null} if the text is not a number or is too large
+     */
+    public static Integer parse(String text, int divisor) {
         if (text == null) return null;
         String trimmed = text.trim();
-        if (trimmed.isEmpty() || trimmed.length() > 10) return null;
+        if (trimmed.length() > 10 || !trimmed.matches(divisor > 1 ? "-?(\\d+\\.?\\d*|\\.\\d+)" : "-?\\d+")) return null;
         try {
-            return Integer.valueOf(trimmed);
-        } catch (NumberFormatException e) {
+            return new BigDecimal(trimmed).multiply(BigDecimal.valueOf(divisor)).setScale(0, RoundingMode.HALF_UP).intValueExact();
+        } catch (ArithmeticException e) {
             return null;
         }
     }

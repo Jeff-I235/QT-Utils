@@ -51,10 +51,14 @@ public final class SmoothStepFeature extends Feature {
     public static void moved(LocalPlayer player, boolean groundBefore, double rise) {
         SmoothStepFeature feature = instance;
         if (feature == null || !feature.isEnabled()) return;
-        if (!feature.smooths(StepSmoother.kindOf(groundBefore, player.onGround(), rise))) return;
-        if (feature.stepping != player) feature.smoother.clear();
-        feature.stepping = player;
-        feature.smoother.add(rise, player.tickCount);
+        feature.guard().run(() -> feature.add(player, groundBefore, rise));
+    }
+
+    private void add(LocalPlayer player, boolean groundBefore, double rise) {
+        if (!smooths(StepSmoother.kindOf(groundBefore, player.onGround(), rise))) return;
+        if (stepping != player) smoother.clear();
+        stepping = player;
+        smoother.add(rise, player.tickCount);
     }
 
     /**
@@ -65,7 +69,7 @@ public final class SmoothStepFeature extends Feature {
      */
     public static double cameraBelow(float partialTick) {
         SmoothStepFeature feature = instance;
-        return feature == null || !feature.smoother.isActive() ? 0 : feature.below(partialTick);
+        return feature == null || !feature.smoother.isActive() ? 0 : feature.guard().ask(0.0, () -> feature.below(partialTick));
     }
 
     private boolean smooths(StepSmoother.Kind kind) {

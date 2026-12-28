@@ -19,12 +19,12 @@ public final class CooldownHooks {
 
     //The player left-clicked with the held item
     public static void leftClick() {
-        if (feature != null) feature.onClick(ItemAbility.Button.LEFT);
+        if (feature != null) feature.guard().run(() -> feature.onClick(ItemAbility.Button.LEFT));
     }
 
     //The player right-clicked with the held item
     public static void rightClick() {
-        if (feature != null) feature.onClick(ItemAbility.Button.RIGHT);
+        if (feature != null) feature.guard().run(() -> feature.onClick(ItemAbility.Button.RIGHT));
     }
 
     /**
@@ -36,6 +36,6 @@ public final class CooldownHooks {
      * @param stack    the item
      */
     public static void drawSlot(GuiGraphicsExtractor graphics, int x, int y, ItemStack stack) {
-        if (feature != null) feature.drawSlot(graphics, x, y, stack);
+        if (feature != null) feature.guard().run(() -> feature.drawSlot(graphics, x, y, stack));
     }
 }

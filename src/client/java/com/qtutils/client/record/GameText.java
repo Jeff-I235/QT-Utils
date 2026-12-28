@@ -26,7 +26,7 @@ import java.util.StringJoiner;
 /**
  * The wording of game types in a recording: names and ids instead of the objects' insides.
  */
-final class GameText {
+public final class GameText {
 
     private GameText() {}
 
@@ -74,7 +74,8 @@ final class GameText {
         return out.toString();
     }
 
-    private static String skin(ResolvableProfile profile) {
+    //The start of the hash of a head's texture, or "none"
+    public static String skin(ResolvableProfile profile) {
         if (profile == null) return "none";
         for (Property textures : profile.partialProfile().properties().get("textures")) return SkinText.of(textures.value());
         return "none";

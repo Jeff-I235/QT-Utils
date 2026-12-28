@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
  */
 final class AboutFactsRow extends Row {
 
-    private static final int HEIGHT = 30;
+    private static final int HEIGHT = 20;
 
     private final String version;
     private final String author;

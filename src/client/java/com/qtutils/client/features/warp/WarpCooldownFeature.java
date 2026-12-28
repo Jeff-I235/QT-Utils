@@ -63,7 +63,7 @@ public final class WarpCooldownFeature extends Feature {
         //It sends a command without a key press, which is automation
         queueWarp.markAyor();
         this.showMessage = registerSetting(new BooleanSetting("Show Message",
-                "", false));
+                "Tells you when a warp is queued.", false));
         instance = this;
     }
 
@@ -72,10 +72,13 @@ public final class WarpCooldownFeature extends Feature {
      */
     public static void noteJoin() {
         WarpCooldownFeature feature = instance;
-        if (feature == null) return;
-        feature.gate.onJoin(nowMillis());
-        feature.area = null;
-        feature.staleAreaEntry = currentAreaEntry();
+        if (feature != null) feature.guard().run(feature::onJoin);
+    }
+
+    private void onJoin() {
+        gate.onJoin(nowMillis());
+        area = null;
+        staleAreaEntry = currentAreaEntry();
     }
 
     /**
@@ -87,23 +90,25 @@ public final class WarpCooldownFeature extends Feature {
      */
     public static boolean intercept(String command) {
         WarpCooldownFeature feature = instance;
-        if (feature == null || !feature.isEnabled()) return false;
-        long now = nowMillis();
-        if (!feature.gate.blocks(command, now, feature.inSkyBlock, feature.area)) return false;
-        String bare = command.trim().startsWith("/") ? command.trim().substring(1) : command.trim();
-        if (feature.queueWarp.getValue()) {
-            long offset = ThreadLocalRandom.current().nextLong(WarpGate.QUEUE_EARLIEST_OFFSET, WarpGate.QUEUE_LATEST_OFFSET + 1);
-            long due = feature.gate.queue(bare, offset);
-            feature.queuedWatches = WarpRules.watchQueued();
-            feature.say(String.format(Locale.ROOT, "Warp queued: /%s in %.1fs.", bare, (due - now) / 1000.0));
-        } else {
-            feature.say(String.format(Locale.ROOT, "Warp held back, try again in %.1fs.", feature.gate.remaining(now) / 1000.0));
-        }
-        return true;
+        return feature != null && feature.isEnabled() && feature.guard().test(() -> feature.holdsBack(command));
     }
 
-    private void say(String text) {
-        if (showMessage.getValue()) QtChat.detail(text);
+    private boolean holdsBack(String command) {
+        long now = nowMillis();
+        if (!gate.blocks(command, now, inSkyBlock, area)) return false;
+        String bare = command.trim().startsWith("/") ? command.trim().substring(1) : command.trim();
+        if (queueWarp.getValue()) {
+            long offset = ThreadLocalRandom.current().nextLong(WarpGate.QUEUE_EARLIEST_OFFSET, WarpGate.QUEUE_LATEST_OFFSET + 1);
+            long due = gate.queue(bare, offset);
+            queuedWatches = WarpRules.watchQueued();
+            if (showMessage.getValue()) {
+                QtChat.detail(String.format(Locale.ROOT, "Warp queued: /%s in %.1fs.", bare, (due - now) / 1000.0));
+            }
+        } else {
+            //Always said, as the command would otherwise just vanish
+            QtChat.detail(String.format(Locale.ROOT, "Warp held back, try again in %.1fs.", gate.remaining(now) / 1000.0));
+        }
+        return true;
     }
 
     /**

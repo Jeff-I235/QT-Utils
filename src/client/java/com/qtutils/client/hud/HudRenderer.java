@@ -79,9 +79,12 @@ public final class HudRenderer {
     public static void draw(GuiGraphicsExtractor graphics, Font font, HudWidget widget, Rect bounds) {
         float scale = HudLayout.current().get(widget.id()).scale() / 100f;
         graphics.pose().pushMatrix();
-        graphics.pose().translate(bounds.x(), bounds.y());
-        graphics.pose().scale(scale, scale);
-        widget.draw(graphics, font);
-        graphics.pose().popMatrix();
+        try {
+            graphics.pose().translate(bounds.x(), bounds.y());
+            graphics.pose().scale(scale, scale);
+            widget.draw(graphics, font);
+        } finally {
+            graphics.pose().popMatrix();
+        }
     }
 }

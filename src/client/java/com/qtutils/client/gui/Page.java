@@ -35,7 +35,7 @@ abstract class Page {
     /**
      * Returns the sidebar group the page sits under.
      *
-     * @return the group name
+     * @return the group name, or an empty text to sit above the groups without a heading
      */
     abstract String group();
 

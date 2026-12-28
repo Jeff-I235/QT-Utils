@@ -55,8 +55,10 @@ public final class CustomHandHooks {
     public static void beginHand(PoseStack poseStack, Player player, InteractionHand hand, ItemStack stack) {
         blockPose = false;
         CustomHandFeature feature = active();
-        if (feature == null) return;
+        if (feature != null) feature.guard().run(() -> pose(feature, poseStack, player, hand, stack));
+    }
 
+    private static void pose(CustomHandFeature feature, PoseStack poseStack, Player player, InteractionHand hand, ItemStack stack) {
         boolean mainHand = hand == InteractionHand.MAIN_HAND;
         HumanoidArm arm = mainHand ? player.getMainArm() : player.getMainArm().getOpposite();
         float side = HandMath.side(arm == HumanoidArm.RIGHT);

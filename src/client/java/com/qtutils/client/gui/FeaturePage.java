@@ -23,6 +23,8 @@ import java.util.Set;
  */
 final class FeaturePage extends Page {
 
+    private static final String STOPPED = "Stopped by an error. Restart the game to use it again.";
+
     private final Feature feature;
     private final Feature.Part part;
     private final List<Row> rows = new ArrayList<>();
@@ -58,7 +60,7 @@ final class FeaturePage extends Page {
             settings = feature.getSettings();
         } else {
             rows.add(new ToggleRow(ui, feature.getSwitchName(), "",
-                    () -> feature.isPartOn(part), value -> {
+                    () -> feature.isPartSwitchedOn(part), value -> {
                         feature.setPartEnabled(part, value);
                         ui.save();
                     }));
@@ -68,7 +70,7 @@ final class FeaturePage extends Page {
         List<Feature.Part> parts = feature.getParts();
         if (part == null || part == parts.get(parts.size() - 1)) {
             for (Map.Entry<String, Runnable> action : feature.getPageActions().entrySet()) {
-                rows.add(new ConfirmButtonRow(ui, action.getKey(), action.getValue()));
+                rows.add(new ConfirmButtonRow(ui, action.getKey(), () -> feature.guard().attempt(action.getValue())));
             }
         }
         for (Feature dependent : dependents) {
@@ -79,7 +81,7 @@ final class FeaturePage extends Page {
     }
 
     private void addSwitch(UiContext ui, Feature feature, String description) {
-        Row row = new ToggleRow(ui, feature.getSwitchName(), description, feature::isEnabled, value -> {
+        Row row = new ToggleRow(ui, feature.getSwitchName(), description, feature::isSwitchedOn, value -> {
             QTUtilsClient.FEATURES.switchTo(feature, value);
             ui.save();
         });
@@ -153,6 +155,7 @@ final class FeaturePage extends Page {
 
     @Override
     String description() {
+        if (feature.isStopped()) return STOPPED;
         return part == null ? feature.getDescription() : part.description();
     }
 

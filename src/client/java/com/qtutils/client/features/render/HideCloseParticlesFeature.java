@@ -33,6 +33,10 @@ public final class HideCloseParticlesFeature extends Feature {
     public static boolean hides(Particle particle, Camera camera, float partialTick) {
         HideCloseParticlesFeature feature = instance;
         if (feature == null || !feature.isEnabled() || camera.isDetached()) return false;
+        return feature.guard().test(() -> isClose(particle, camera, partialTick));
+    }
+
+    private static boolean isClose(Particle particle, Camera camera, float partialTick) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || camera.entity() != player) return false;
         //Both where they are drawn, which between two ticks is not where they are

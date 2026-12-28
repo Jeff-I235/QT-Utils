@@ -127,16 +127,6 @@ public final class HudLayout {
     }
 
     /**
-     * Tells whether an id was registered.
-     *
-     * @param id the element id
-     * @return {@code true} if known
-     */
-    public boolean isRegistered(String id) {
-        return defaults.containsKey(id);
-    }
-
-    /**
      * Returns an element's current place and size.
      *
      * @param id the element id
@@ -270,15 +260,6 @@ public final class HudLayout {
      */
     public boolean isAccentDefault(String id) {
         return !accents.containsKey(id);
-    }
-
-    /**
-     * Returns the elements that have an accent color of their own, for saving.
-     *
-     * @return id to color, in the order they were set
-     */
-    public Map<String, Integer> savedAccents() {
-        return new LinkedHashMap<>(accents);
     }
 
     /**

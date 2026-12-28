@@ -6,7 +6,6 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.logging.LogUtils;
 import com.qtutils.client.mixin.GuiRendererAccessor;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -19,7 +18,6 @@ import net.minecraft.client.renderer.state.WindowRenderState;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import org.joml.Matrix3x2f;
-import org.slf4j.Logger;
 
 /**
  * What the mixins call for the HUD FPS Limit feature. The HUD is gathered and drawn into a picture
@@ -29,7 +27,6 @@ import org.slf4j.Logger;
  */
 public final class HudCacheHooks {
 
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int WHITE = 0xFFFFFFFF;
 
     private static GuiRenderState hudState;
@@ -193,7 +190,8 @@ public final class HudCacheHooks {
 
     private static void fail(RuntimeException e) {
         failed = true;
-        LOGGER.error("HUD FPS Limit hit an error and turned itself off until the game restarts", e);
+        HudFpsLimiterFeature feature = HudFpsLimiterFeature.get();
+        if (feature != null) feature.guard().stop(e);
         pictureValid = false;
         refreshPending = false;
         inHudPass = false;

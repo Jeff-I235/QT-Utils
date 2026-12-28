@@ -75,10 +75,7 @@ public final class SmoothSkinsFeature extends Feature {
      */
     public static ResolvableProfile onItem(ItemStack stack, ResolvableProfile skin) {
         SmoothSkinsFeature feature = active();
-        if (feature == null) return skin;
-        String id = feature.keys.computeIfAbsent(stack, SmoothSkinsFeature::keyOf);
-        Object key = id.isEmpty() ? holder : id;
-        return key == null ? skin : feature.onItems.choose(key, skin, feature.stateOf(skin), now());
+        return feature == null ? skin : feature.guard().ask(skin, () -> feature.chooseFor(stack, skin));
     }
 
     /**
@@ -90,7 +87,8 @@ public final class SmoothSkinsFeature extends Feature {
      */
     public static ResolvableProfile onWearer(LivingEntity wearer, ResolvableProfile skin) {
         SmoothSkinsFeature feature = active();
-        return feature == null ? skin : feature.worn.choose(wearer, skin, feature.stateOf(skin), now());
+        return feature == null ? skin
+                : feature.guard().ask(skin, () -> feature.worn.choose(wearer, skin, feature.stateOf(skin), now()));
     }
 
     /**
@@ -102,12 +100,21 @@ public final class SmoothSkinsFeature extends Feature {
      */
     public static RenderInfo drawn(ResolvableProfile skin, RenderInfo game) {
         SmoothSkinsFeature feature = active();
-        if (feature == null) return game;
+        return feature == null ? game : feature.guard().ask(game, () -> feature.lastLoaded(skin, game));
+    }
+
+    private ResolvableProfile chooseFor(ItemStack stack, ResolvableProfile skin) {
+        String id = keys.computeIfAbsent(stack, SmoothSkinsFeature::keyOf);
+        Object key = id.isEmpty() ? holder : id;
+        return key == null ? skin : onItems.choose(key, skin, stateOf(skin), now());
+    }
+
+    private RenderInfo lastLoaded(ResolvableProfile skin, RenderInfo game) {
         if (hasTexture(skin, game)) {
-            feature.loaded.put(skin, game);
+            loaded.put(skin, game);
             return game;
         }
-        RenderInfo before = feature.loaded.get(skin);
+        RenderInfo before = loaded.get(skin);
         return before == null ? game : before;
     }
 

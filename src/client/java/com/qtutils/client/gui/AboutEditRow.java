@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
  */
 final class AboutEditRow extends Row {
 
-    private static final int HEIGHT = 40;
+    private static final int HEIGHT = 26;
     private static final int BUTTON_WIDTH = 72;
     private static final int BUTTON_HEIGHT = 20;
     private static final String LABEL = "Edit GUI";

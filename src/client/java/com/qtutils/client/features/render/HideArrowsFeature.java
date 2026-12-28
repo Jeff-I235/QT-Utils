@@ -19,7 +19,7 @@ public class HideArrowsFeature extends Feature {
         super("Hide Other Players' Arrows",
                 "Hides them everywhere, not only in boss fights.",
                 Category.VISUALS, false);
-        EntityVisibility.shared().hideEntities(AbstractArrow.class, this::isEnabled,
+        EntityVisibility.shared().hideEntities(guard(), AbstractArrow.class, this::isEnabled,
                 GameData.shared().arrows()::isOtherPlayers);
     }
 }
