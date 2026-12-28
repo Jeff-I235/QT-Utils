@@ -11,6 +11,9 @@ package com.qtutils.client.features.price;
  */
 public record Price(long low, long second, long median, int sales, int hours) {
 
+    //The offset is at most one part in this many of the price
+    private static final int MOST_OFFSET = 10;
+
     //Fewer sales than this say too little about the usual price
     private static final int ENOUGH_SALES = 10;
     //How many times above or below the usual price counts as far
@@ -37,10 +40,15 @@ public record Price(long low, long second, long median, int sales, int hours) {
      *
      * @param count  how many are in the stack
      * @param offset how many coins to add to the price of the stack; negative to go below it
-     * @return the price of the stack, {@code 0} or less if the offset is more than it is worth
+     * @return the price of the stack, or one coin below the lowest BIN if the offset is more than a tenth of that
      */
     public long listingPrice(int count, int offset) {
-        return low * count + offset;
+        return Math.max(1, low * count + (offsetFits(count, offset) ? offset : -1));
+    }
+
+    //Whether the offset takes no more than a tenth off the price of the stack. A single coin always may
+    public boolean offsetFits(int count, int offset) {
+        return offset >= -1 || -(long) offset * MOST_OFFSET <= low * count;
     }
 
     //Whether the lowest BIN may be a mistake, or a clean one of an item that mostly sells upgraded

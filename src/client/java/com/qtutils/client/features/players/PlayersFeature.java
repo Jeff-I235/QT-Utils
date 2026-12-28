@@ -18,6 +18,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
@@ -54,7 +55,7 @@ public final class PlayersFeature extends Feature {
         online.sendLook(this::ownLook);
         TabNameHooks.bind(this);
         observeSidebar(shown -> sidebar = shown);
-        Highlights.add(AbstractClientPlayer.class, this::isGlowOn, this::glowFor);
+        Highlights.addMoving(guard(), AbstractClientPlayer.class, this::isGlowOn, this::glowFor);
     }
 
     @Override
@@ -113,12 +114,18 @@ public final class PlayersFeature extends Feature {
     }
 
     //The glow moves along with the tag's first letter
-    private HighlightStyle glowFor(AbstractClientPlayer player) {
+    private Supplier<HighlightStyle> glowFor(AbstractClientPlayer player) {
         //A glow the server gives a player means something else, so it stays as it is
         if (player.isInvisible() || player.isCurrentlyGlowing()) return null;
         if (!PlayerGlow.includes(glow.getValue(), player == Minecraft.getInstance().player)) return null;
         PlayerLook look = lookOf(player.getScoreboardName());
         if (look == null) return null;
+        if (look.moves()) return () -> glowOf(look);
+        HighlightStyle still = glowOf(look);
+        return () -> still;
+    }
+
+    private static HighlightStyle glowOf(PlayerLook look) {
         return new HighlightStyle(HighlightMode.GLOW, exactColor(look, 0, System.currentTimeMillis()), false, false);
     }
 

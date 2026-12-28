@@ -58,6 +58,9 @@ public final class PlayersTest {
         KnownPlayers known = new KnownPlayers();
         List<String> lobby = List.of("Amy", "Ben");
         PlayerLook look = new PlayerLook(0x4300FF, 0xFFFFFF, true, 100);
+        check("a rainbow and a fade move", look.moves() && new PlayerLook(1, 2, false, 100).moves()
+                && new PlayerLook(1, 1, true, 100).moves());
+        check("one color stays still", !new PlayerLook(1, 1, false, 100).moves() && !PlayerLook.UNKNOWN.moves());
         check("nobody known", known.lookOf("Ben", 0) == null && !known.hasNewcomer(0));
         known.look(lobby, 0);
         check("the server may not know them yet", !known.hasNewcomer(4_999) && known.hasNewcomer(5_000));

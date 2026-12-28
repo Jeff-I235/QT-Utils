@@ -25,7 +25,7 @@ public final class TabNameHooks {
      */
     public static Component decorateForMods(Component row) {
         original = row;
-        tagged = feature == null ? row : feature.decorate(row, true);
+        tagged = feature == null ? row : feature.guard().ask(row, () -> feature.decorate(row, true));
         return tagged;
     }
 
@@ -38,7 +38,8 @@ public final class TabNameHooks {
     public static Component decorate(Component row) {
         //Untagged, or changed by another mod since: either way it stays as it is
         if (tagged == original || row != tagged) return row;
-        return feature.decorate(original, false);
+        Component plain = original;
+        return feature.guard().ask(plain, () -> feature.decorate(plain, false));
     }
 
     /**
@@ -48,6 +49,6 @@ public final class TabNameHooks {
      * @return the row to draw
      */
     public static Component recolor(Component row) {
-        return feature == null || row == null ? row : feature.recolor(row);
+        return feature == null || row == null ? row : feature.guard().ask(row, () -> feature.recolor(row));
     }
 }

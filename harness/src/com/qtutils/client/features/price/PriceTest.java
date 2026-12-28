@@ -1,10 +1,12 @@
 package com.qtutils.client.features.price;
 
+import com.qtutils.client.server.PriceNews;
+
 import java.util.List;
 import java.util.Map;
 
 /**
- * Checks the item keys, the odd price rules and the age of the price list.
+ * Checks the item keys, the odd price rules, the age of the price list and when it is downloaded.
  */
 public final class PriceTest {
 
@@ -23,6 +25,7 @@ public final class PriceTest {
         age();
         lastSeen();
         sacks();
+        timer();
         System.out.println((passed + failed) + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
@@ -58,7 +61,15 @@ public final class PriceTest {
         Price price = new Price(1_500, 0, 0, 0, 0);
         check("one coin below", price.listingPrice(1, -1) == 1_499);
         check("whole stack, offset taken once", price.listingPrice(64, -1) == 95_999);
-        check("offset too big", price.listingPrice(1, -250_000) <= 0);
+        check("offset too big, one below the lowest", price.listingPrice(1, -250_000) == price.low() - 1);
+        check("which is said", !price.offsetFits(1, -250_000));
+        check("offset of a tenth", price.listingPrice(1, -150) == 1_350);
+        check("offset of more than a tenth", price.listingPrice(1, -151) == 1_499);
+        check("a stack is worth more", price.listingPrice(64, -9_600) == 86_400);
+        check("just over the offset", new Price(260_000, 0, 0, 0, 0).listingPrice(1, -250_000) == 259_999);
+        check("one coin off a cheap item is no reason to warn", new Price(5, 0, 0, 0, 0).offsetFits(1, -1));
+        check("an offset that fits", price.offsetFits(64, -1));
+        check("never below a coin", new Price(1, 0, 0, 0, 0).listingPrice(1, -1) == 1);
         check("billions", new Price(2_000_000_000L, 0, 0, 0, 0).listingPrice(64, -250_000) == 127_999_750_000L);
     }
 
@@ -119,6 +130,29 @@ public final class PriceTest {
         PriceTable<Price> table = new PriceTable<>(Map.of(), Map.of("A", last), 0);
         check("not for sale", table.get("A") == null && table.lastSeen("A") == last);
         check("never seen", table.lastSeen("B") == null);
+    }
+
+    private static void timer() {
+        PriceTimer timer = new PriceTimer();
+        check("due at first, far below zero too", timer.isDue(null, false, -9_000_000_000L));
+        timer.started();
+        check("one at a time", !timer.isDue(null, true, 0));
+        timer.finished(100, 1_000);
+        check("asked every minute without news", !timer.isDue(null, true, 60_999) && timer.isDue(null, false, 61_000));
+        PriceNews.Version same = new PriceNews.Version(100, 0);
+        PriceNews.Version next = new PriceNews.Version(120, 31_000);
+        check("nothing new, nothing downloaded", !timer.isDue(same, true, 900_000));
+        check("a new one once it is needed", !timer.isDue(next, false, 40_000) && timer.isDue(next, true, 40_000));
+        check("but not all players at once", !timer.isDue(next, true, 30_999) && timer.isDue(next, true, 31_000));
+        check("never far behind", !timer.isDue(next, false, 300_999) && timer.isDue(next, false, 301_000));
+        timer.started();
+        timer.failed(400_000, 60_000);
+        check("waits after a failure, needed or not", !timer.isDue(next, true, 459_999) && !timer.isDue(null, true, 459_999) && timer.isDue(next, true, 460_000));
+        timer.started();
+        timer.finished(140, 461_000);
+        check("got a newer one than asked for", !timer.isDue(next, true, 900_000) && !timer.isDue(new PriceNews.Version(140, 0), true, 900_000));
+        PriceTimer fresh = new PriceTimer();
+        check("the first download waits for nothing", fresh.isDue(same, false, 0));
     }
 
     private static Price.Verdict verdict(long low, long second, long median, int sales) {

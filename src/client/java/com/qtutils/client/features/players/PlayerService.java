@@ -48,6 +48,16 @@ final class PlayerService {
         return token != null;
     }
 
+    //The login the server knows the player by, or null
+    String token() {
+        return token;
+    }
+
+    //The server does not know this login any more; the next check-in logs in again
+    void loginEnded(String ended) {
+        if (ended.equals(token)) token = null;
+    }
+
     /**
      * Logs in. Until that is done the service is not ready, and a failure makes it wait.
      *
@@ -82,7 +92,13 @@ final class PlayerService {
      * @param online the other players in it with the mod, and their looks
      * @param body   the whole answer
      */
-    record Answer(Map<String, PlayerLook> online, JsonObject body) {}
+    record Answer(Map<String, PlayerLook> online, JsonObject body) {
+
+        //Reads an answer to a check-in, or what the server says by itself
+        static Answer read(JsonObject body) {
+            return new Answer(players(body), body);
+        }
+    }
 
     //Tells the server the player is gone, instead of letting it find out. Does not matter if it fails
     void leave() {
@@ -92,10 +108,7 @@ final class PlayerService {
 
     private void accept(HttpResponse<byte[]> response, Consumer<Answer> answer, Runnable failed) {
         switch (response.statusCode()) {
-            case 200 -> {
-                JsonObject body = object(response);
-                answer.accept(new Answer(online(body), body));
-            }
+            case 200 -> answer.accept(Answer.read(object(response)));
             //Nobody else is there
             case 204 -> answer.accept(new Answer(Map.of(), new JsonObject()));
             case 401 -> {
@@ -170,7 +183,7 @@ final class PlayerService {
         return HttpRequest.BodyPublishers.ofString(body.toString());
     }
 
-    private static Map<String, PlayerLook> online(JsonObject body) {
+    private static Map<String, PlayerLook> players(JsonObject body) {
         JsonObject looks = body.has("looks") ? body.getAsJsonObject("looks") : new JsonObject();
         Map<String, PlayerLook> online = new HashMap<>();
         for (JsonElement player : body.getAsJsonArray("players")) {

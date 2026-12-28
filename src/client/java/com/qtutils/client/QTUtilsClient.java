@@ -1,10 +1,12 @@
 package com.qtutils.client;
 
+import com.qtutils.client.featuremanager.core.Guard;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.qtutils.QTUtils;
 import com.qtutils.client.features.cooldown.ItemCooldownFeature;
 import com.qtutils.client.features.hud.HudInfoFeature;
 import com.qtutils.client.features.players.OnlineFeature;
@@ -16,39 +18,50 @@ import com.qtutils.client.features.render.HideArrowsFeature;
 import com.qtutils.client.features.render.HideCloseParticlesFeature;
 import com.qtutils.client.chat.QtChat;
 import com.qtutils.client.config.ConfigManager;
+import com.qtutils.client.config.SafeFile;
 import com.qtutils.client.record.ChunkTimer;
 import com.qtutils.client.record.Recorder;
 import com.qtutils.client.record.ViewRecorder;
 import com.qtutils.client.data.Chat;
 import com.qtutils.client.data.GameData;
+import com.qtutils.client.features.end.DropSharingFeature;
 import com.qtutils.client.features.end.EndServices;
+import com.qtutils.client.features.end.RareDrops;
 import com.qtutils.client.visibility.EntityVisibility;
+import com.qtutils.client.features.highlight.BodyColors;
 import com.qtutils.client.features.highlight.Highlights;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.core.FeatureManager;
 import com.qtutils.client.features.chat.ChatHistoryFeature;
+import com.qtutils.client.features.chat.CopyMessagesFeature;
 import com.qtutils.client.features.chat.DadJokeFeature;
+import com.qtutils.client.features.chat.HideMessagesFeature;
 import com.qtutils.client.features.end.dragon.DragonFeature;
 import com.qtutils.client.features.end.dragon.DragonTrackerFeature;
 import com.qtutils.client.features.end.golem.GolemFeature;
 import com.qtutils.client.features.end.golem.GolemSharingFeature;
 import com.qtutils.client.features.end.golem.GolemTrackerFeature;
+import com.qtutils.client.features.end.slayer.SlayerTrackerFeature;
 import com.qtutils.client.features.end.slayer.VoidgloomFeature;
 import com.qtutils.client.features.end.zealot.LobbyZealotsFeature;
 import com.qtutils.client.features.end.zealot.ZealotHighlightFeature;
 import com.qtutils.client.features.end.zealot.ZealotSharingFeature;
 import com.qtutils.client.features.end.zealot.ZealotTrackerFeature;
+import com.qtutils.client.features.lists.KeybindHooks;
+import com.qtutils.client.features.lists.ListCommands;
+import com.qtutils.client.features.lists.PlayerAlerts;
+import com.qtutils.client.features.lists.Waypoints;
 import com.qtutils.client.features.render.CustomHandFeature;
 import com.qtutils.client.features.render.HudFpsLimiterFeature;
 import com.qtutils.client.features.render.SmoothSkinsFeature;
 import com.qtutils.client.features.render.SmoothStepFeature;
 import com.qtutils.client.features.render.dark.DarkModeFeature;
-import com.qtutils.client.features.util.RareDropTest;
 import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.features.warp.WarpCooldownFeature;
 import com.qtutils.client.gui.HudEditScreen;
 import com.qtutils.client.gui.QTUtilsConfigScreen;
+import com.qtutils.client.hud.RareDrop;
 import com.qtutils.client.hud.RareDropAlert;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -60,10 +73,13 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public class QTUtilsClient implements ClientModInitializer {
@@ -72,21 +88,32 @@ public class QTUtilsClient implements ClientModInitializer {
 
     //Id of the one-time welcome tip, saved with the dismissed prompts
     private static final String WELCOME_TIP = "welcome";
+    private static final Identifier HIDE_CHAT = Identifier.fromNamespaceAndPath("qtutils", "hide_chat");
+    //What /qt raredroptest takes to try out Drop Sharing
+    private static final String SHARING_TEST = "sharing";
     //Ticks in a world before the welcome tip, so it lands after the join messages (20 ticks = 1 s)
     private static final int WELCOME_DELAY_TICKS = 100;
 
+    //For what is shared and belongs to no feature
+    private final Guard bossGuard = new Guard("Boss tracking");
+    private final Guard alertGuard = new Guard("Player alerts");
+    private final Guard rareDropGuard = new Guard("Rare Drop Alert");
     private int worldTicks;
+    private DropSharingFeature dropSharing;
 
     /**
      * Initializes all client-side features, loads persisted settings, and registers Fabric event observers.
      */
     @Override
     public void onInitializeClient() {
+        Guard.logTo((name, error) -> QTUtils.LOGGER.error("{} had an error and is off until the game restarts", name, error));
         DadJokeFeature dadJokeFeature = new DadJokeFeature();
         FEATURES.register(dadJokeFeature);
 
         ChatHistoryFeature chatHistoryFeature = new ChatHistoryFeature();
         FEATURES.register(chatHistoryFeature);
+        FEATURES.register(new HideMessagesFeature());
+        FEATURES.register(new CopyMessagesFeature());
 
         HudInfoFeature hudInfoFeature = new HudInfoFeature();
         FEATURES.register(hudInfoFeature);
@@ -99,7 +126,9 @@ public class QTUtilsClient implements ClientModInitializer {
         FEATURES.register(new SmoothStepFeature());
         FEATURES.register(new SmoothSkinsFeature());
 
-        FEATURES.register(new PriceFeature());
+        //Registered further down, as the settings window lists them in this order
+        OnlineFeature onlineFeature = new OnlineFeature();
+        FEATURES.register(new PriceFeature(onlineFeature));
         FEATURES.register(new ItemCooldownFeature());
 
         FEATURES.register(new DarkModeFeature());
@@ -108,7 +137,7 @@ public class QTUtilsClient implements ClientModInitializer {
         FEATURES.register(new HideCloseParticlesFeature());
 
         EndServices end = new EndServices();
-        GolemFeature golemFeature = new GolemFeature(end.bosses(), end.golemLoot(), end.stage4());
+        GolemFeature golemFeature = new GolemFeature(end.bosses(), end.golem(), end.golemLoot(), end.stage4());
         FEATURES.register(golemFeature);
 
         GolemTrackerFeature golemTrackerFeature =
@@ -125,21 +154,23 @@ public class QTUtilsClient implements ClientModInitializer {
         ZealotTrackerFeature zealotTrackerFeature = new ZealotTrackerFeature();
         FEATURES.register(zealotTrackerFeature);
         FEATURES.register(new ZealotHighlightFeature());
-        LobbyZealotsFeature lobbyZealots = new LobbyZealotsFeature();
+        LobbyZealotsFeature lobbyZealots = new LobbyZealotsFeature(end.golem().fight());
         FEATURES.register(lobbyZealots);
 
-        FEATURES.register(new VoidgloomFeature());
+        FEATURES.register(new VoidgloomFeature(end.seraph()));
+        FEATURES.register(new SlayerTrackerFeature(end.seraph()));
 
         WarpCooldownFeature warpCooldownFeature = new WarpCooldownFeature();
         FEATURES.register(warpCooldownFeature);
 
-        OnlineFeature onlineFeature = new OnlineFeature();
         FEATURES.register(onlineFeature);
         PlayersFeature playersFeature = new PlayersFeature(onlineFeature);
         FEATURES.register(playersFeature);
         FEATURES.register(new TagStyleFeature(playersFeature));
-        FEATURES.register(new GolemSharingFeature(end.stage4(), onlineFeature));
+        FEATURES.register(new GolemSharingFeature(end.golem().fight(), end.stage4(), onlineFeature));
         FEATURES.register(new ZealotSharingFeature(lobbyZealots, onlineFeature));
+        dropSharing = new DropSharingFeature(end, onlineFeature);
+        FEATURES.register(dropSharing);
 
         FEATURES.register(MuteSoundsFeature.portals());
         FEATURES.register(MuteSoundsFeature.endermen());
@@ -149,25 +180,38 @@ public class QTUtilsClient implements ClientModInitializer {
 
         GameData data = GameData.shared();
         data.arrows().register();
-        //The features read a message before the services, so a spawn is known before a death is announced
+        data.chat().observe((text, now, hidden) -> bossGuard.run(() -> end.golem().onChat(text)));
+        data.chat().observeHidden((text, now, hidden) -> bossGuard.run(() -> end.golem().onChat(text)));
+        //The features read a message before the leaderboards, so a spawn is known before a death is announced
         data.chat().observe(FEATURES::dispatchChat);
         data.chat().observeHidden(FEATURES::dispatchChat);
-        data.chat().observe((text, now, hidden) -> end.bosses().onChat(text));
+        data.chat().observe((text, now, hidden) -> bossGuard.run(() -> end.bosses().onChat(text)));
+        data.chat().observeHidden((text, now, hidden) -> bossGuard.run(() -> end.bosses().onChat(text)));
 
-        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !FEATURES.hidesChat(Chat.plain(message)));
+        //After the other mods, which never get to read a message once one of us hides it
+        ClientReceiveMessageEvents.ALLOW_GAME.addPhaseOrdering(Event.DEFAULT_PHASE, HIDE_CHAT);
+        ClientReceiveMessageEvents.ALLOW_GAME.register(HIDE_CHAT, (message, overlay) -> overlay || !FEATURES.hidesChat(Chat.plain(message)));
         ClientReceiveMessageEvents.MODIFY_GAME.register(this::handleGameMessage);
         ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
             if (!overlay) data.chat().receive(message, Recorder.now(), true);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> ServerClock.shared().onClientTick());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> data.newTick());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> bossGuard.run(() -> end.follow(client)));
         ClientTickEvents.END_CLIENT_TICK.register(FEATURES::dispatchClientTick);
-        ClientTickEvents.END_CLIENT_TICK.register(end::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> bossGuard.run(() -> end.tick(client)));
         //After the features, so what they hide and highlight follows what they saw this tick
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             EntityVisibility.shared().refresh();
-            Highlights.refresh();
+            Highlights.refresh(client.level);
+            BodyColors.refresh();
         });
+        Waypoints.register();
+        ClientTickEvents.END_CLIENT_TICK.register(KeybindHooks::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(Waypoints::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> alertGuard.run(() -> PlayerAlerts.tick(client)));
         ClientTickEvents.END_CLIENT_TICK.register(this::showWelcomeTip);
+        ClientTickEvents.END_CLIENT_TICK.register(QTUtilsClient::sayStopped);
         //After the features, so it sees what they saw this tick
         ViewRecorder views = new ViewRecorder();
         views.register();
@@ -182,7 +226,8 @@ public class QTUtilsClient implements ClientModInitializer {
         HudElement hudElement = (graphics, tickCounter) -> {
             float partialTick = tickCounter.getGameTimeDeltaPartialTick(true);
             FEATURES.dispatchRenderHud(graphics, partialTick);
-            RareDropAlert.draw(graphics);
+            rareDropGuard.run(() -> RareDropAlert.draw(graphics));
+            alertGuard.run(() -> PlayerAlerts.draw(graphics));
         };
         HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS, hudId, hudElement);
 
@@ -204,11 +249,29 @@ public class QTUtilsClient implements ClientModInitializer {
             worldTicks = 0;
             return;
         }
-        if (++worldTicks != WELCOME_DELAY_TICKS) return;
+        worldTicks++;
+        if (worldTicks >= WELCOME_DELAY_TICKS) sayFileNotices();
+        if (worldTicks != WELCOME_DELAY_TICKS) return;
         boolean shown = QtChat.tipOnce(WELCOME_TIP,
                 "QTUtils is on. Open the settings with /qt, and see every command with /qt help.",
                 "Open /qt", "/qt", "Open the QTUtils settings");
         if (shown) ConfigManager.save(FEATURES);
+    }
+
+    //Tells the player once what an error stopped
+    private static void sayStopped(Minecraft client) {
+        if (client.player == null || client.level == null) return;
+        for (String name : Guard.takeUntold()) {
+            QtChat.info(name + " had an error and is off until you restart the game. The details are in the game's log.");
+        }
+    }
+
+    //Tells the player which saved files could not be read
+    private static void sayFileNotices() {
+        for (String notice : SafeFile.takeNotices()) {
+            QTUtils.LOGGER.warn(notice);
+            QtChat.info(notice);
+        }
     }
 
     /**
@@ -242,7 +305,7 @@ public class QTUtilsClient implements ClientModInitializer {
         RequiredArgumentBuilder<FabricClientCommandSource, String> dropItem =
                 ClientCommands.argument("item", StringArgumentType.word());
         dropItem.suggests((context, builder) -> {
-            for (String id : RareDropTest.ids()) {
+            for (String id : testDrops()) {
                 if (id.startsWith(builder.getRemainingLowerCase())) builder.suggest(id);
             }
             return builder.buildFuture();
@@ -265,6 +328,7 @@ public class QTUtilsClient implements ClientModInitializer {
         root.then(debug);
         root.then(dontAsk);
         root.then(resetPrompts);
+        ListCommands.addTo(root);
         root.then(hidden);
         dispatcher.register(root);
     }
@@ -279,6 +343,7 @@ public class QTUtilsClient implements ClientModInitializer {
         QtChat.info("QTUtils commands (click one to put it in the chat box):");
         QtChat.commandHelp("/qt", "Open the QTUtils settings (same as /qtutils)");
         QtChat.commandHelp("/qt gui", "Move and resize the on-screen elements");
+        ListCommands.showHelp();
         QtChat.commandHelp("/qt help", "Show this list");
         QtChat.commandHelp("/qt resetprompts", "Show the tips you chose not to see again");
         QtChat.commandHelp("/qt debug", "Turn debug mode " + (DebugMode.isEnabled() ? "off" : "on")
@@ -302,9 +367,24 @@ public class QTUtilsClient implements ClientModInitializer {
      */
     private int testRareDrop(CommandContext<FabricClientCommandSource> context) {
         String item = StringArgumentType.getString(context, "item");
-        if (RareDropTest.show(item)) return 1;
-        QtChat.info("Unknown item. Try one of: " + String.join(", ", RareDropTest.ids()) + ".");
+        if (item.equals(SHARING_TEST)) {
+            QtChat.info(dropSharing.sendTest() ? "Sending a test drop. QTUtils players in your lobby see it if they have debug mode on."
+                    : "Share Rare Drops is off or no other QTUtils player is known to be in your lobby.");
+            return 1;
+        }
+        RareDrop drop = RareDrops.byId(item);
+        if (drop != null) {
+            RareDropAlert.show(drop, false);
+            return 1;
+        }
+        QtChat.info("Unknown item. Try one of: " + String.join(", ", testDrops()) + ".");
         return 0;
+    }
+
+    private static List<String> testDrops() {
+        List<String> ids = new ArrayList<>(RareDrops.ids());
+        ids.add(SHARING_TEST);
+        return ids;
     }
 
     /**
@@ -343,7 +423,7 @@ public class QTUtilsClient implements ClientModInitializer {
         }
         Minecraft client = Minecraft.getInstance();
         QTUtilsConfigScreen screen = QTUtilsConfigScreen.forRecorder();
-        client.execute(() -> client.setScreenAndShow(screen));
+        client.execute(() -> client.gui.setScreen(screen));
         return 1;
     }
 
@@ -400,7 +480,7 @@ public class QTUtilsClient implements ClientModInitializer {
     private int openHudEditor(CommandContext<FabricClientCommandSource> context) {
         Minecraft client = Minecraft.getInstance();
         HudEditScreen editor = new HudEditScreen(null);
-        client.execute(() -> client.setScreenAndShow(editor));
+        client.execute(() -> client.gui.setScreen(editor));
         return 1;
     }
 
@@ -413,7 +493,7 @@ public class QTUtilsClient implements ClientModInitializer {
     private int openConfigScreen(CommandContext<FabricClientCommandSource> context) {
         Minecraft client = Minecraft.getInstance();
         QTUtilsConfigScreen configScreen = new QTUtilsConfigScreen(null);
-        client.execute(() -> client.setScreenAndShow(configScreen));
+        client.execute(() -> client.gui.setScreen(configScreen));
         return 1;
     }
 }

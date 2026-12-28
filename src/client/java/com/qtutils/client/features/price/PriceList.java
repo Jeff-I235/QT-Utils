@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.qtutils.QTUtils;
 import com.qtutils.client.server.Backoff;
+import com.qtutils.client.server.PriceNews;
 import com.qtutils.client.server.QtServer;
 
 import java.io.ByteArrayInputStream;
@@ -32,33 +33,39 @@ final class PriceList<T> {
 
     private static final long REFRESH_MS = 60_000;
     private static final int MOST_WAIT = 5;
+    private static final long IN_USE_MS = 5_000;
 
+    private final String name;
     private final String path;
     private final Function<JsonObject, T> reader;
     private final Backoff backoff = new Backoff(REFRESH_MS, MOST_WAIT);
     private volatile PriceTable<T> table;
     private volatile String etag;
-    private volatile boolean fetching;
-    private volatile long nextFetch = Long.MIN_VALUE;
+    //The version of the prices there are, or 0
+    private volatile long received;
+    private final PriceTimer timer = new PriceTimer();
+    //When a price was last looked up
+    private volatile long usedAt = Long.MIN_VALUE / 2;
 
     /**
      * Creates an empty list.
      *
-     * @param path   where the server has it
+     * @param name   what the server calls it
      * @param reader reads what it says about one item
      */
-    PriceList(String path, Function<JsonObject, T> reader) {
-        this.path = path;
+    PriceList(String name, Function<JsonObject, T> reader) {
+        this.name = name;
+        this.path = "/v1/" + name;
         this.reader = reader;
     }
 
     //The auction house
     static PriceList<Price> auctions() {
-        return new PriceList<>("/v1/lowestbin", PriceList::price);
+        return new PriceList<>("lowestbin", PriceList::price);
     }
 
     static PriceList<BazaarPrice> bazaar() {
-        return new PriceList<>("/v1/bazaar", item -> new BazaarPrice(number(item, "buy"), number(item, "sell")));
+        return new PriceList<>("bazaar", item -> new BazaarPrice(number(item, "buy"), number(item, "sell")));
     }
 
     private static Price price(JsonObject item) {
@@ -68,33 +75,42 @@ final class PriceList<T> {
 
     //The latest prices, or null before the first download
     PriceTable<T> table() {
+        usedAt = QtServer.now();
         return table;
     }
 
-    boolean isDue(long now) {
-        return !fetching && now >= nextFetch;
+    /**
+     * Tells whether to download the list now.
+     *
+     * @param news   knows the latest version while the server tells
+     * @param needed whether prices may be looked up any moment
+     * @return {@code true} to call {@link #fetch}
+     */
+    boolean isDue(PriceNews news, boolean needed) {
+        long now = QtServer.now();
+        return timer.isDue(news.of(name), needed || now - usedAt < IN_USE_MS, now);
     }
 
     //Starts a download. Only called from the game thread
-    void fetch() {
-        fetching = true;
-        HttpRequest.Builder request = QtServer.request(path).header("Accept-Encoding", "gzip");
+    void fetch(PriceNews news) {
+        PriceNews.Version version = news.of(name);
+        timer.started();
+        long asked = version == null ? 0 : version.number();
+        HttpRequest.Builder request = QtServer.request(version == null ? path : path + "?v=" + asked).header("Accept-Encoding", "gzip");
         if (etag != null) request.header("If-None-Match", etag);
         QtServer.send(request.build())
                 .thenAccept(this::accept)
-                .whenComplete((done, error) -> finish(error));
+                .whenComplete((done, error) -> finish(asked, error));
     }
 
-    private void finish(Throwable error) {
-        long wait = REFRESH_MS;
+    private void finish(long asked, Throwable error) {
         if (error == null) {
             backoff.succeeded();
-        } else {
-            if (backoff.isWorking()) QTUtils.LOGGER.warn("Could not download {}: {}", path, error.toString());
-            wait = backoff.failed();
+            timer.finished(Math.max(asked, received), QtServer.now());
+            return;
         }
-        nextFetch = QtServer.now() + wait;
-        fetching = false;
+        if (backoff.isWorking()) QTUtils.LOGGER.warn("Could not download {}: {}", path, error.toString());
+        timer.failed(QtServer.now(), backoff.failed());
     }
 
     private void accept(HttpResponse<byte[]> response) {
@@ -121,7 +137,8 @@ final class PriceList<T> {
         if (prices.isEmpty()) throw new IllegalStateException("the price list is empty");
         //Added to one of the server's times, gives the same time on our own clock
         long offset = QtServer.now() - serverTime;
-        long updated = Math.min(serverTime, root.get("updated").getAsLong());
+        received = root.get("updated").getAsLong();
+        long updated = Math.min(serverTime, received);
         return new PriceTable<>(prices, lastSeen(root.getAsJsonObject("gone"), offset), updated + offset);
     }
 

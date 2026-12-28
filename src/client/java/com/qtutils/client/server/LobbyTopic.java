@@ -17,6 +17,11 @@ public interface LobbyTopic {
     //What to send now, which also counts as told, or null to leave it out
     JsonObject toSend();
 
-    //What the server answered, only while the player is still in the lobby it is about
+    //What the server answered to a check-in, only while the player is still in the lobby it is about
     void onAnswer(JsonObject answer);
+
+    //The same without a check-in, when something changed. It does not mean that the server got what was sent last
+    default void onNews(JsonObject news) {
+        onAnswer(news);
+    }
 }
