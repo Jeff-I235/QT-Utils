@@ -1,22 +1,35 @@
 package com.qtutils.client.features.end.slayer;
 
+import com.qtutils.client.hud.Banner;
+import com.qtutils.client.chat.QtChat;
+import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.ChoiceSetting;
 import com.qtutils.client.featuremanager.settings.ColorSetting;
+import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.features.end.boss.BossHealth;
+import com.qtutils.client.features.end.boss.BossReport;
+import com.qtutils.client.features.end.boss.BossText;
 import com.qtutils.client.features.end.slayer.GlyphWatch.State;
 import com.qtutils.client.features.end.slayer.VoidgloomFight.Laser;
+import com.qtutils.client.features.highlight.BodyColors;
+import com.qtutils.client.features.highlight.HighlightMode;
+import com.qtutils.client.features.highlight.HighlightStyle;
+import com.qtutils.client.features.highlight.Highlights;
 import com.qtutils.client.features.highlight.WorldGizmos;
+import com.qtutils.client.features.highlight.WorldShapes;
 import com.qtutils.client.features.util.ServerClock;
 import com.qtutils.client.features.util.TickCountdown;
 import com.qtutils.client.gui.model.GuiTheme;
-import com.qtutils.client.hud.HealthBarWidget;
 import com.qtutils.client.hud.HudRenderer;
 import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
+import com.qtutils.client.record.GameText;
 import com.qtutils.client.visibility.EntityVisibility;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -24,10 +37,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
-import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
@@ -36,6 +52,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Guardian;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -46,27 +63,25 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * Voidgloom Tools: follows the player's own Voidgloom Seraph. It shows its health, shield and laser,
- * and warns about the Yang Glyphs it throws. Other players' bosses are left alone, which the owner
+ * warns about the Yang Glyphs it throws and when its time runs out, says how long it took to kill, and colors it and its heads. Other players' bosses are left alone, which the owner
  * tag over each boss tells apart. What the boss does is read from the boss itself: its health, the
  * block it holds and whether it sits; only the shield hits and the time left come from its tags.
  */
 public final class VoidgloomFeature extends Feature {
 
+    private static final String HEALTH_ID = "voidgloom_health";
     private static final String SHIELD_ID = "voidgloom_shield";
     private static final String GLYPH_ID = "voidgloom_glyph";
     private static final String LASER_ID = "voidgloom_laser";
 
-    //The scoreboard says this from just before the boss spawns until it is dead
-    private static final String BOSS_IS_UP = "Slay the boss!";
-    private static final String BOSS_NAME = "Voidgloom Seraph";
+    private static final String BOSS_NAME = SeraphFinder.BOSS_NAME;
+    private static final String[] ROMAN = {"", "I", "II", "III", "IV"};
 
-    //How long the bar stays up after the boss died, and after it went out of sight (client ticks)
-    private static final int DEAD_TICKS = 60;
-    private static final int UNSEEN_TICKS = 100;
     //A thrown glyph starts this close to the boss (blocks)
     private static final double THROW_REACH = 5.0;
     //The block a glyph lands on is this close to where it was last seen (blocks)
@@ -80,7 +95,15 @@ public final class VoidgloomFeature extends Feature {
     //Glyph time at which its color turns to red and to yellow (server ticks)
     private static final int URGENT_TICKS = 60;
     private static final int SOON_TICKS = 100;
-    private static final int BANNER_SCALE = 4;
+    //How long the time warning stays (client ticks), and from how many seconds left it says a minute
+    private static final int WARNING_TICKS = 80;
+    private static final int ABOUT_A_MINUTE = 55;
+    //The start of the skin of a Nukekubi head
+    private static final String HEAD_SKIN = "eb07594e2df2";
+    //A head counts as new for this long (client ticks): what it wears can come a moment after it
+    private static final int NEW_HEAD_TICKS = 10;
+    private static final int HEAD_RED = 0xFFFF5555;
+    private static final int BOSS_PURPLE = 0xFFCC66FF;
 
     //Where on the boss the countdown can float
     private static final String AT_FEET = "feet";
@@ -94,19 +117,24 @@ public final class VoidgloomFeature extends Feature {
     //When other bosses and their lasers are hidden
     private static final String WITH_BOSS = "with_boss";
     private static final String ALWAYS = "always";
-    //The game draws floating text at this many pixels a block for scale 1, downward from its position
-    private static final double TEXT_PIXELS = 16.0;
 
     private final Part hud;
     private final Part alerts;
     private final Part visuals;
-    private final BooleanSetting healthBar;
+    private final BooleanSetting healthAndTime;
     private final BooleanSetting shieldCounter;
     private final BooleanSetting glyphTimer;
     private final BooleanSetting laserTimer;
     private final BooleanSetting glyphSound;
     private final BooleanSetting lastLaserBanner;
     private final BooleanSetting lastLaserSound;
+    private final BooleanSetting timeWarning;
+    private final BooleanSetting killTime;
+    private final BooleanSetting personalBest;
+    private final BooleanSetting colorBoss;
+    private final ColorSetting bossColor;
+    private final BooleanSetting headHighlight;
+    private final ColorSetting headColor;
     private final BooleanSetting glyphHighlight;
     private final ColorSetting glyphColor;
     private final BooleanSetting bossCountdown;
@@ -119,17 +147,23 @@ public final class VoidgloomFeature extends Feature {
     private VoidgloomFight fight = new VoidgloomFight();
     private GlyphWatch glyph = new GlyphWatch();
     private final DamageWatch damage = new DamageWatch();
+    private final SeraphWatch watch;
     //Other players' bosses, the tags over them and their beams, by entity id, while they are hidden
-    private final Set<Integer> hidden = new HashSet<>();
+    private final IntSet hidden = new IntOpenHashSet();
+    private String hidingSaid = "";
+    //The Nukekubi heads looked at so far, and those of the player's own boss, by entity id
+    private final Set<Integer> knownHeads = new HashSet<>();
+    private final Set<Integer> ownHeads = new HashSet<>();
 
     private Iterable<Entity> nearby = List.of();
-    private boolean bossIsUp;
     private ClientLevel lastLevel;
-    //The boss's entity id, or 0 without one; it keeps its id when it goes out of sight and comes back
+    //The boss the rest of this is about, see SeraphFollow, and how it was at this tick
     private int bossId;
-    private String bossName = BOSS_NAME;
-    private int tier;
     private String timeLeft = "";
+    //The shield hits left as the name tag writes them, such as "43 Hits"
+    private Component hitsText = Component.empty();
+    private String warning = "";
+    private int warningTicks;
     private boolean dead;
     private int unseen;
     private boolean lastChanceSaid;
@@ -139,25 +173,42 @@ public final class VoidgloomFeature extends Feature {
 
     /**
      * Creates the feature and its HUD elements.
+     *
+     * @param watch follows the player's own boss
      */
-    public VoidgloomFeature() {
-        super("Voidgloom Tools", "", Category.END, false);
+    public VoidgloomFeature(SeraphWatch watch) {
+        super("Voidgloom Tools", "", Category.SLAYER, false);
+        this.watch = watch;
+        watch.onKill(guard().consumer(this::sayKill));
+        watch.onMinuteLeft(left -> guard().run(() -> sayMinuteLeft(left)));
         this.hud = startPart("HUD", "Only for your own boss.");
-        this.healthBar = registerSetting(new BooleanSetting("Health Bar",
-                "Shows your boss's health and time left. Lines mark when it shields, notches when it starts a laser.", false));
+        this.healthAndTime = registerSetting(new BooleanSetting("Health & Time Left", "", false).key("health_bar"));
         this.shieldCounter = registerSetting(new BooleanSetting("Shield Counter",
                 "Shows the hits left, your hits per second and when the shield breaks.", false));
         this.glyphTimer = registerSetting(new BooleanSetting("Glyph Timer",
                 "Shows how long until a Yang Glyph kills you.", false));
         this.laserTimer = registerSetting(new BooleanSetting("Laser Timer",
                 "Shows how long until the beams start and until the laser is over.", false));
-        this.alerts = startPart("Alerts", "");
+        this.alerts = startPart("Alerts & Chat", "");
+        alerts.on().key("alerts");
+        registerSetting(new HeadingSetting("Alerts"));
+        this.timeWarning = registerSetting(new BooleanSetting("1 Minute Warning",
+                "Shows a red alert when your boss has 1 minute left.", false));
         this.glyphSound = registerSetting(new BooleanSetting("Glyph Sound",
                 "Plays when the boss picks up a beacon and when it throws it.", false));
         this.lastLaserBanner = registerSetting(new BooleanSetting("Last Laser Banner",
                 "Counts down the time you have to kill the boss before its last laser.", false));
         this.lastLaserSound = registerSetting(new BooleanSetting("Last Laser Sound", "", false));
+        registerSetting(new HeadingSetting("Chat"));
+        this.killTime = registerSetting(new BooleanSetting("Kill Time", "Says how long your boss took to kill.", false));
+        this.personalBest = registerSetting(new BooleanSetting("Personal Best",
+                "Says when you beat your fastest kill of a tier.", false));
         this.visuals = startPart("Visuals", "");
+        this.colorBoss = registerSetting(new BooleanSetting("Recolor Boss", "Only your own boss.", false));
+        this.bossColor = registerSetting(new ColorSetting("Boss Color", "", () -> BOSS_PURPLE));
+        this.headHighlight = registerSetting(new BooleanSetting("Nukekubi Head Highlight",
+                "Makes your boss's heads glow.", false));
+        this.headColor = registerSetting(new ColorSetting("Head Color", "", () -> HEAD_RED));
         this.glyphHighlight = registerSetting(new BooleanSetting("Glyph Highlight",
                 "Draws a box around your glyph, also through walls.", false));
         this.glyphColor = registerSetting(new ColorSetting("Glyph Color", "", () -> GLYPH_RED));
@@ -175,44 +226,31 @@ public final class VoidgloomFeature extends Feature {
                 List.of(new ChoiceSetting.Option(WITH_BOSS, "My Boss Is Up"), new ChoiceSetting.Option(ALWAYS, "Always")),
                 WITH_BOSS));
 
-        observeSidebar(sidebar -> bossIsUp = saysBossIsUp(sidebar.lines()));
         observeEntities(entities -> nearby = entities);
-        WorldGizmos.register(this::drawGlyph);
-        WorldGizmos.register(this::drawCountdown);
-        EntityVisibility.shared().hideEntities(EnderMan.class, this::hidesAny, boss -> hidden.contains(boss.getId()));
-        EntityVisibility.shared().hideEntities(ArmorStand.class, this::hidesAny, tag -> hidden.contains(tag.getId()));
+        WorldGizmos.register(guard(), this::drawGlyph);
+        WorldGizmos.register(guard(), this::drawCountdown);
+        EntityVisibility.shared().hideEntities(guard(), EnderMan.class, this::hidesAny, boss -> hidden.contains(boss.getId()));
+        EntityVisibility.shared().hideEntities(guard(), ArmorStand.class, this::hidesAny, tag -> hidden.contains(tag.getId()));
         //The game draws a guardian's beam with the guardian, even an invisible one's
-        EntityVisibility.shared().hideEntities(Guardian.class, this::hidesAny, beam -> hidden.contains(beam.getId()));
-        registerHudWidget(new HealthBarWidget("voidgloom_health", "Voidgloom Health", 0.37, 0.14,
-                () -> isPartOn(hud) && healthBar.getValue(), this::healthDisplay, () -> 0,
-                new HealthBarWidget.Display("Voidgloom Seraph IV  3:12", 0.71, "149.4M / 210M (71%)",
-                        VoidgloomFight.shieldMarks(), VoidgloomFight.laserMarks(4))), healthBar);
+        EntityVisibility.shared().hideEntities(guard(), Guardian.class, this::hidesAny, beam -> hidden.contains(beam.getId()));
+        Highlights.add(guard(), ArmorStand.class, () -> isPartOn(visuals) && headHighlight.getValue() && !ownHeads.isEmpty(),
+                stand -> ownHeads.contains(stand.getId())
+                        ? new HighlightStyle(HighlightMode.GLOW, headColor.getValue(), false, false) : null);
+        BodyColors.add(guard(), () -> isPartOn(visuals) && colorBoss.getValue() && bossId != 0,
+                boss -> boss.getId() == bossId ? bossColor.getValue() : null);
+        registerHudWidget(new HealthCard(), healthAndTime);
         registerHudWidget(new ShieldCard(), shieldCounter);
         registerHudWidget(new GlyphCard(), glyphTimer);
         registerHudWidget(new LaserCard(), laserTimer);
     }
 
     @Override
-    public String getSubgroup() {
-        return "Enderman Slayer";
-    }
-
-    @Override
     protected void onDisable() {
         forgetBoss();
         damage.reset();
+        warningTicks = 0;
         hidden.clear();
         lastLevel = null;
-    }
-
-    private static boolean saysBossIsUp(List<String> lines) {
-        boolean up = false;
-        boolean voidgloom = false;
-        for (String line : lines) {
-            up |= line.contains(BOSS_IS_UP);
-            voidgloom |= line.contains(BOSS_NAME);
-        }
-        return up && voidgloom;
     }
 
     private void forgetBoss() {
@@ -227,10 +265,12 @@ public final class VoidgloomFeature extends Feature {
         carrier = null;
         carrierAt = null;
         glyphPos = null;
+        knownHeads.clear();
+        ownHeads.clear();
     }
 
     /**
-     * Finds the boss and follows it.
+     * Reads the boss and hides the others.
      *
      * @param client the client
      */
@@ -241,35 +281,33 @@ public final class VoidgloomFeature extends Feature {
             lastLevel = client.level;
             forgetBoss();
             damage.reset();
+            warningTicks = 0;
         }
         if (client.level == null || client.player == null) return;
         followBoss(client);
         hideOthers(client);
     }
 
-    //Finds the player's own boss and reads it
+    //Reads the player's own boss, if there is one
     private void followBoss(Minecraft client) {
-        EnderMan boss = bossIn(client.level);
-        //A new boss replaces one that is dead or out of sight
-        if (bossIsUp && (boss == null || dead)) {
-            EnderMan found = findBoss(client.level, client.player.getScoreboardName());
-            if (found != null && found.getId() != bossId) {
-                forgetBoss();
-                bossId = found.getId();
-                boss = found;
-            }
-        }
-        if (bossId == 0) return;
-        unseen = boss == null || dead ? unseen + 1 : 0;
-        if (unseen > (dead ? DEAD_TICKS : UNSEEN_TICKS)) {
+        SeraphFollow follow = watch.follow();
+        if (follow.bossId() != bossId) {
             forgetBoss();
-            return;
+            bossId = follow.bossId();
         }
-        if (dead) return;
+        boolean wasDead = dead;
+        dead = follow.isDead();
+        unseen = follow.unseen();
+        if (bossId == 0 || wasDead) return;
+        EnderMan boss = watch.bossIn(client.level);
         if (boss != null) readBoss(client.level, boss);
         if (!dead) followGlyph(client.level, boss);
         warn(client);
-        if (dead) return;
+        if (dead) {
+            warningTicks = 0;
+            return;
+        }
+        if (boss != null) findHeads(client.level, boss);
         damage.update(bossId, ServerClock.shared().ticks(), health.fraction(), fight.hitsLeft(),
                 boss != null && fight.laser() == Laser.BEAMS);
     }
@@ -277,16 +315,31 @@ public final class VoidgloomFeature extends Feature {
     //Notes which bosses and beams are not the player's, to be left out of the drawing
     private void hideOthers(Minecraft client) {
         boolean followed = bossId != 0 && !dead;
-        damage.expect(bossIsUp, followed, ServerClock.shared().ticks());
+        damage.expect(watch.isBossUp(), followed, ServerClock.shared().ticks());
         boolean bosses = hideOthers.getValue();
-        if (!isPartOn(visuals) || !bosses && !hideLasers.getValue() || !damage.mayHide(followed)) return;
-        EnderMan own = followed ? bossIn(client.level) : null;
-        if (own == null && !ALWAYS.equals(hideWhen.getValue())) return;
+        if (!isPartOn(visuals) || !bosses && !hideLasers.getValue()) return;
+        EnderMan own = followed ? watch.bossIn(client.level) : null;
+        if (!damage.mayHide(followed)) {
+            sayHiding(followed ? "shown, no damage to yours for 5 s" : "shown, yours is up but was not found");
+            return;
+        }
+        if (own == null && !ALWAYS.equals(hideWhen.getValue())) {
+            sayHiding(watch.isBossUp() ? "shown, yours is not in sight" : "shown, you have no boss");
+            return;
+        }
+        sayHiding("hidden");
         //The bosses that are, or could be, the player's
         List<EnderMan> kept = new ArrayList<>();
         if (own != null) kept.add(own);
         //Hiding the bosses takes their lasers along, whatever the other switch says
         hideBeams(kept, findOthers(client.level, client.player.getScoreboardName(), bosses, own == null, kept));
+    }
+
+    //In debug mode, so a recording says why other bosses were there
+    private void sayHiding(String what) {
+        if (what.equals(hidingSaid)) return;
+        hidingSaid = what;
+        if (DebugMode.isEnabled()) QtChat.detail("Other bosses: " + what + ".");
     }
 
     private boolean hidesAny() {
@@ -354,41 +407,17 @@ public final class VoidgloomFeature extends Feature {
         return 0;
     }
 
-    private EnderMan bossIn(ClientLevel level) {
-        return bossId != 0 && level.getEntity(bossId) instanceof EnderMan boss ? boss : null;
-    }
-
-    //The boss with this player's name over it. Its owner tag has an id a little above its own
-    private EnderMan findBoss(ClientLevel level, String player) {
-        for (Entity entity : nearby) {
-            if (!(entity instanceof ArmorStand) || !player.equals(VoidgloomTag.owner(nameOf(entity)))) continue;
-            for (int offset = 1; offset <= VoidgloomTag.MAX_OWNER_OFFSET; offset++) {
-                int id = entity.getId() - offset;
-                if (!(level.getEntity(id) instanceof EnderMan boss)) continue;
-                String name = nameOf(level.getEntity(id + VoidgloomTag.NAME_OFFSET));
-                if (VoidgloomTag.tier(name) > 0 && !boss.isDeadOrDying()) return boss;
-            }
-        }
-        return null;
-    }
-
     private static String nameOf(Entity entity) {
-        Component name = entity == null ? null : entity.getCustomName();
-        return name == null ? "" : name.getString();
+        return SeraphFinder.nameOf(entity);
     }
 
     private void readBoss(ClientLevel level, EnderMan boss) {
         String tag = nameOf(level.getEntity(bossId + VoidgloomTag.NAME_OFFSET));
-        if (VoidgloomTag.tier(tag) > 0) {
-            bossName = VoidgloomTag.name(tag);
-            tier = VoidgloomTag.tier(tag);
-        }
         String time = VoidgloomTag.time(nameOf(level.getEntity(bossId + VoidgloomTag.TIMER_OFFSET)));
         if (!time.isEmpty()) timeLeft = time;
         health.feedEntity(boss.getHealth(), boss.getMaxHealth(), boss.getAttributeBaseValue(Attributes.MAX_HEALTH),
                 BossHealth.fromNameTag(tag));
-        if (boss.isDeadOrDying()) {
-            dead = true;
+        if (dead) {
             health.markDead();
             fight = new VoidgloomFight();
             glyph = new GlyphWatch();
@@ -397,6 +426,54 @@ public final class VoidgloomFeature extends Feature {
             return;
         }
         fight.update(ServerClock.shared().ticks(), health.fraction(), VoidgloomTag.hits(tag), boss.isPassenger());
+        int hitsStart = VoidgloomTag.hitsStart(tag);
+        if (hitsStart < 0) return;
+        //The display name is what the game draws; without a team it is the custom name
+        hitsText = styledFrom(level.getEntity(bossId + VoidgloomTag.NAME_OFFSET).getDisplayName(), tag, hitsStart);
+    }
+
+    //The end of a text from a position on, in its own colors
+    private static Component styledFrom(Component shown, String tag, int from) {
+        int start = Math.max(0, shown.getString().indexOf(tag)) + from;
+        MutableComponent end = Component.empty();
+        int[] at = {0};
+        shown.visit((style, part) -> {
+            int skipped = Math.max(0, start - at[0]);
+            at[0] += part.length();
+            if (skipped < part.length()) {
+                end.append(Component.literal(part.substring(skipped)).withStyle(looks(style)));
+            }
+            return Optional.<Object>empty();
+        }, Style.EMPTY);
+        return end;
+    }
+
+    //How the text looks. Without a color of its own the game draws a name tag white, not in the element's color
+    private static Style looks(Style style) {
+        Style looks = Style.EMPTY.withColor(style.getColor()).withBold(style.isBold()).withItalic(style.isItalic());
+        return style.getColor() == null ? looks.withColor(ChatFormatting.WHITE) : looks;
+    }
+
+    //Looks at the Nukekubi heads that just appeared. One starts on its boss and then flies off, so only then it shows whose it is
+    private void findHeads(ClientLevel level, EnderMan boss) {
+        if (!isPartOn(visuals) || !headHighlight.getValue()) return;
+        for (Entity entity : nearby) {
+            if (!(entity instanceof ArmorStand stand) || stand.tickCount > NEW_HEAD_TICKS) continue;
+            if (knownHeads.contains(stand.getId()) || !isNukekubi(stand)) continue;
+            knownHeads.add(stand.getId());
+            double toOther = Double.MAX_VALUE;
+            for (Entity other : nearby) {
+                if (other == boss || !(other instanceof EnderMan)) continue;
+                if (VoidgloomTag.tier(nameOf(level.getEntity(other.getId() + VoidgloomTag.NAME_OFFSET))) == 0) continue;
+                toOther = Math.min(toOther, stand.distanceTo(other));
+            }
+            if (VoidgloomFight.isOwnHead(stand.distanceTo(boss), toOther)) ownHeads.add(stand.getId());
+        }
+    }
+
+    private static boolean isNukekubi(ArmorStand stand) {
+        ItemStack head = stand.getItemBySlot(EquipmentSlot.HEAD);
+        return head.is(Items.PLAYER_HEAD) && HEAD_SKIN.equals(GameText.skin(head.get(DataComponents.PROFILE)));
     }
 
     /**
@@ -473,17 +550,40 @@ public final class VoidgloomFeature extends Feature {
             play(client, SoundEvents.PLAYER_LEVELUP, 2.0f);
         }
         lastChanceSaid = lastChance;
+        if (warningTicks > 0) warningTicks--;
+    }
+
+    private void sayMinuteLeft(int secondsLeft) {
+        if (!isEnabled()) return;
+        warning = secondsLeft >= ABOUT_A_MINUTE ? "1 MINUTE LEFT" : secondsLeft + " SECONDS LEFT";
+        warningTicks = WARNING_TICKS;
+    }
+
+    //Says how long a kill took, if the boss was seen from its start. The health is still that of the tick before
+    private void sayKill(SeraphWatch.Kill kill) {
+        if (kill.seconds() <= 0 || !isEnabled() || !isPartOn(alerts)) return;
+        if (killTime.getValue()) sayKillTime(kill);
+        if (personalBest.getValue() && kill.outcome().beaten()) {
+            QtChat.send(QtChat.line("New personal best! " + BOSS_NAME + " " + ROMAN[kill.tier()] + " in ")
+                    .append(Component.literal(KillBests.text(kill.seconds())).withStyle(ChatFormatting.GOLD))
+                    .append(Component.literal(" (was " + KillBests.text(kill.outcome().before()) + ")").withStyle(ChatFormatting.GRAY)));
+        }
+    }
+
+    private void sayKillTime(SeraphWatch.Kill kill) {
+        MutableComponent time = Component.literal(KillBests.text(kill.seconds())).withStyle(ChatFormatting.GOLD);
+        MutableComponent dps = Component.literal("DPS: ").withStyle(ChatFormatting.WHITE)
+                .append(Component.literal(BossText.compact(health.max() / kill.seconds())).withColor(BossReport.primary()));
+        if (kill.best() > 0) {
+            dps.append(Component.literal("\nPersonal Best: ").withStyle(ChatFormatting.WHITE))
+                    .append(Component.literal(KillBests.text(kill.best())).withStyle(ChatFormatting.GOLD));
+        }
+        time.setStyle(time.getStyle().withHoverEvent(new HoverEvent.ShowText(dps)));
+        QtChat.send(QtChat.line(BOSS_NAME + " slayed in ").append(time));
     }
 
     private static void play(Minecraft client, SoundEvent sound, float pitch) {
         client.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, 1.0f));
-    }
-
-    private HealthBarWidget.Display healthDisplay() {
-        if (bossId == 0 || !health.isKnown()) return null;
-        String name = timeLeft.isEmpty() || dead ? bossName : bossName + "  " + timeLeft;
-        return new HealthBarWidget.Display(name, health.fraction(), health.valueText(),
-                VoidgloomFight.shieldMarks(), VoidgloomFight.laserMarks(tier));
     }
 
     /**
@@ -518,36 +618,38 @@ public final class VoidgloomFeature extends Feature {
     private void drawCountdown(Minecraft client, ClientLevel level, float partialTick) {
         if (!isEnabled() || !isPartOn(visuals) || !bossCountdown.getValue() || level != lastLevel) return;
         if (dead || unseen > 0 || fight.laser() == Laser.NONE) return;
-        EnderMan boss = bossIn(level);
+        EnderMan boss = watch.bossIn(level);
         if (boss == null) return;
         double share = switch (countdownPlace.getValue()) {
             case AT_FEET -> FEET_HEIGHT;
             case AT_HEAD -> HEAD_HEIGHT;
             default -> CHEST_HEIGHT;
         };
-        double halfText = client.font.lineHeight * COUNTDOWN_SCALE / TEXT_PIXELS / 2;
+        //The game draws floating text downward from its position
+        double halfText = client.font.lineHeight * COUNTDOWN_SCALE / WorldShapes.TEXT_PIXELS / 2;
         Vec3 at = boss.getPosition(partialTick).add(0, boss.getBbHeight() * share + halfText, 0);
-        TextGizmo.Style look = TextGizmo.Style.forColorAndCentered(GuiTheme.current().accent()).withScale(COUNTDOWN_SCALE);
-        Gizmos.billboardText(TickCountdown.format(fight.laserEndTicks()), at, look).setAlwaysOnTop();
+        String text = TickCountdown.format(fight.laserEndTicks());
+        WorldShapes.outlinedText(client.gameRenderer.mainCamera(), text, at, GuiTheme.current().accent(), COUNTDOWN_SCALE);
     }
 
     /**
-     * Draws the last laser's banner.
+     * Draws the last laser's banner or, while there is none, the time warning.
      *
      * @param graphics    the graphics
      * @param partialTick the frame interpolation
      */
     @Override
     public void onRenderHud(GuiGraphicsExtractor graphics, float partialTick) {
-        if (unseen > 0 || !fight.isLastChance() || HudRenderer.isEditing() || !isPartOn(alerts) || !lastLaserBanner.getValue()) return;
-        Font font = Minecraft.getInstance().font;
-        Component text = Component.literal("FINISH IT " + TickCountdown.format(fight.laserTicksLeft()))
-                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(graphics.guiWidth() / 2f, graphics.guiHeight() * 0.22f);
-        graphics.pose().scale(BANNER_SCALE, BANNER_SCALE);
-        graphics.centeredText(font, text, 0, -font.lineHeight / 2, 0xFFFFFFFF);
-        graphics.pose().popMatrix();
+        if (HudRenderer.isEditing() || !isPartOn(alerts)) return;
+        if (unseen == 0 && fight.isLastChance() && lastLaserBanner.getValue()) {
+            drawBanner(graphics, "FINISH IT " + TickCountdown.format(fight.laserTicksLeft()));
+        } else if (warningTicks > 0 && bossId != 0 && timeWarning.getValue()) {
+            drawBanner(graphics, warning);
+        }
+    }
+
+    private static void drawBanner(GuiGraphicsExtractor graphics, String words) {
+        Banner.draw(graphics, Component.literal(words).withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
     }
 
     //A card that shows its live lines, or sample lines in the GUI editor
@@ -592,6 +694,34 @@ public final class VoidgloomFeature extends Feature {
         @Override
         public void draw(GuiGraphicsExtractor graphics, Font font) {
             drawCard(graphics, font, lines, size);
+        }
+    }
+
+    private final class HealthCard extends VoidgloomCard {
+
+        HealthCard() {
+            super(HEALTH_ID, "Voidgloom Health", 0.60, 0.30, healthAndTime);
+        }
+
+        @Override
+        boolean isLive() {
+            return bossId != 0 && health.isKnown();
+        }
+
+        @Override
+        List<Component> liveLines() {
+            List<Component> lines = new ArrayList<>();
+            lines.add(fight.isShielded() ? HudText.keyValue(id(), "Health", hitsText) : line("Health", health.valueText()));
+            if (dead || timeLeft.isEmpty()) return lines;
+            MutableComponent time = Component.literal(timeLeft);
+            if (VoidgloomTag.seconds(timeLeft) <= BossClock.WARN_SECONDS) time.withStyle(ChatFormatting.RED);
+            lines.add(HudText.keyValue(id(), "Time Left", time));
+            return lines;
+        }
+
+        @Override
+        List<Component> sampleLines() {
+            return List.of(line("Health", "149.4M / 210M (71%)"), line("Time Left", "3:12"));
         }
     }
 

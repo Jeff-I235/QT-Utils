@@ -1,5 +1,8 @@
 package com.qtutils.client.rules;
 
+import java.util.List;
+import java.util.Map;
+
 //Checks for the rules behind hiding and highlighting
 public final class TypeRulesTest {
 
@@ -56,6 +59,15 @@ public final class TypeRulesTest {
         for (int i = 0; i < 100; i++) rules.answerFor(theirs);
         check(onAsked == before, "whether a rule is on is only looked at in a refresh");
 
+        Arrow alsoTheirs = new Arrow(true);
+        List<Thing> things = List.of(theirs, new Enderman(), new Arrow(false), alsoTheirs);
+        Map<Thing, String> answers = rules.answersFor(things);
+        check(answers.size() == 2 && "fight".equals(answers.get(theirs)) && "fight".equals(answers.get(alsoTheirs)),
+                "asking about many keeps only the ones with an answer");
+        before = arrowsAsked;
+        for (int i = 0; i < 100; i++) answers.get(theirs);
+        check(arrowsAsked == before, "kept answers do not ask the rules again");
+
         always = true;
         rules.refresh();
         check("fight".equals(rules.answerFor(theirs)), "the first rule with an answer wins");
@@ -64,7 +76,7 @@ public final class TypeRulesTest {
         check("always".equals(rules.answerFor(theirs)), "another rule that is on still answers");
         always = false;
         rules.refresh();
-        check(rules.answerFor(theirs) == null && rules.isIdle(), "with every rule off there is no answer");
+        check(rules.answerFor(theirs) == null && rules.isIdle() && rules.answersFor(things).isEmpty(), "with every rule off there is no answer");
 
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);

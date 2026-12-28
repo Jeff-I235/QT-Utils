@@ -1,5 +1,6 @@
 package com.qtutils.client.features.highlight;
 
+import com.qtutils.client.featuremanager.core.Guard;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.extract.LevelExtractor;
@@ -38,10 +39,11 @@ public final class WorldGizmos {
     /**
      * Adds a drawer.
      *
+     * @param guard  the guard of whatever adds it
      * @param drawer the drawer
      */
-    public static void register(Drawer drawer) {
-        if (drawer != null) DRAWERS.add(drawer);
+    public static void register(Guard guard, Drawer drawer) {
+        DRAWERS.add((client, level, partialTick) -> guard.run(() -> drawer.draw(client, level, partialTick)));
     }
 
     /**

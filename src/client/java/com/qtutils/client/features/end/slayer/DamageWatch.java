@@ -3,8 +3,8 @@ package com.qtutils.client.features.end.slayer;
 /**
  * Watches whether the player's own boss is still being hurt. Other bosses are only hidden while it
  * is: if the wrong boss was taken for the player's own, the real one would be hidden and could kill
- * them. Once the damage stops for too long, the boss is not trusted again. Times are server ticks.
- * No game code.
+ * them. When the damage stops for too long they show, until the boss is hurt again. Times are server
+ * ticks. No game code.
  */
 public final class DamageWatch {
 
@@ -18,7 +18,7 @@ public final class DamageWatch {
     private boolean trusted;
     //The server tick since when the player's boss is up but not found, or -1
     private long missingSince = -1;
-    //Whether the player's boss went undamaged or unfound for too long, until it is gone
+    //Whether the player's boss went undamaged or unfound for too long, until it is hurt or gone
     private boolean gaveUp;
 
     /**
@@ -35,7 +35,10 @@ public final class DamageWatch {
             bossId = boss;
             trusted = true;
             lastDamage = now;
-        } else if (beams || health < lastHealth || (hits >= 0 && hits < lastHits)) {
+        } else if (health < lastHealth || (hits >= 0 && hits < lastHits)) {
+            trusted = true;
+            lastDamage = now;
+        } else if (beams && trusted) {
             lastDamage = now;
         }
         lastHealth = health;
@@ -59,7 +62,7 @@ public final class DamageWatch {
         }
         if (followed) {
             missingSince = -1;
-            if (!trusted) gaveUp = true;
+            gaveUp = !trusted;
             return;
         }
         if (missingSince < 0) missingSince = now;
@@ -70,7 +73,7 @@ public final class DamageWatch {
      * Tells whether other bosses may be hidden.
      *
      * @param followed whether the player's own boss was found and is alive
-     * @return {@code false} from 5 seconds without damage until that boss is gone
+     * @return {@code false} from 5 seconds without damage until that boss is hurt again or gone
      */
     public boolean mayHide(boolean followed) {
         return !gaveUp && (!followed || trusted);

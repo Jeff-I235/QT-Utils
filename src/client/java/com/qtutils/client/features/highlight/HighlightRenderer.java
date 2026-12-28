@@ -4,7 +4,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.gizmos.GizmoProperties;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -27,15 +26,14 @@ public final class HighlightRenderer {
      * @param partialTick the fraction of a tick since the last one
      */
     public static void emit(ClientLevel level, float partialTick) {
-        if (Highlights.isIdle()) return;
-        for (Entity entity : level.entitiesForRendering()) {
-            HighlightStyle style = Highlights.styleFor(entity);
-            if (style == null || !style.boxes()) continue;
+        Highlights.forEach((entity, style) -> {
+            //One that left since the last tick is no longer drawn
+            if (!style.boxes() || entity.isRemoved() || entity.level() != level) return;
             //The box follows the smooth position, not the position of the last tick
             Vec3 shift = entity.getPosition(partialTick).subtract(entity.position());
             AABB box = entity.getBoundingBox().move(shift.x, shift.y, shift.z);
             GizmoProperties shape = Gizmos.cuboid(box, GizmoStyle.stroke(style.argb(), LINE_WIDTH));
             if (style.throughWalls()) shape.setAlwaysOnTop();
-        }
+        });
     }
 }

@@ -31,12 +31,7 @@ public final class VoidgloomFight {
     //How far back the hit speed looks, and how much it needs before it says anything
     private static final int SPEED_TICKS = 20;
     private static final int MIN_SPEED_TICKS = 10;
-    //Shields start at two thirds and one third of the health in every tier
-    private static final List<Double> SHIELDS = List.of(2 / 3.0, 1 / 3.0);
-    //Lasers start halfway between the shields, in tier 4 only
-    private static final List<Double> LASERS = List.of(5 / 6.0, 1 / 2.0, 1 / 6.0);
-    private static final int LASER_TIER = 4;
-    //A little over the last laser's sixth, for rounding
+    //The last laser starts at a sixth of the health, in tier 4 only. A little over that, for rounding
     private static final double LAST_LASER = 1 / 6.0 + 0.005;
 
     //The maximum health of each tier
@@ -46,6 +41,8 @@ public final class VoidgloomFight {
     private static final double BEAM_REACH = 1.5;
     //A beam this close to the player's own boss could be its own
     private static final double OWN_BEAM_REACH = 3;
+    //A Nukekubi head starts about 2 blocks above its boss's feet and flies off from there (blocks)
+    private static final double HEAD_REACH = 5;
 
     //How many hits were left at a tick
     private record Hits(long tick, int left) {}
@@ -56,16 +53,6 @@ public final class VoidgloomFight {
     private int hits = -1;
     private long laserStart = -1;
     private long lastSat;
-
-    //The shares of health at which a shield goes up
-    public static List<Double> shieldMarks() {
-        return SHIELDS;
-    }
-
-    //The shares of health at which a laser starts, for a tier
-    public static List<Double> laserMarks(int tier) {
-        return tier == LASER_TIER ? LASERS : List.of();
-    }
 
     //Whether an enderman with this maximum health is a Voidgloom Seraph. While Derpy is mayor it is doubled
     public static boolean isBossHealth(double max) {
@@ -81,6 +68,17 @@ public final class VoidgloomFight {
      */
     public static boolean isOthersBeam(double toOther, double toOwn) {
         return toOther <= BEAM_REACH && toOwn > OWN_BEAM_REACH;
+    }
+
+    /**
+     * Tells whether a Nukekubi head that just appeared is from the player's own boss.
+     *
+     * @param toOwn   how far it is from the player's own boss
+     * @param toOther how far it is from the nearest other boss
+     * @return {@code true} if it is
+     */
+    public static boolean isOwnHead(double toOwn, double toOther) {
+        return toOwn <= HEAD_REACH && toOwn < toOther;
     }
 
     /**

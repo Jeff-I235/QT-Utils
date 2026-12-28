@@ -1,6 +1,7 @@
 package com.qtutils.client.rules;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -70,5 +71,21 @@ public final class TypeRules<E, A> {
             if (answer != null) return answer;
         }
         return null;
+    }
+
+    /**
+     * Asks the rules about many things at once, for answers that hold until the next tick.
+     *
+     * @param things what to ask about
+     * @return the ones a rule has an answer for, with that answer
+     */
+    public Map<E, A> answersFor(Iterable<? extends E> things) {
+        if (isIdle()) return Map.of();
+        Map<E, A> answers = new IdentityHashMap<>();
+        for (E thing : things) {
+            A answer = answerFor(thing);
+            if (answer != null) answers.put(thing, answer);
+        }
+        return answers;
     }
 }

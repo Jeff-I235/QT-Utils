@@ -24,12 +24,6 @@ public final class VoidgloomTag {
 
     private VoidgloomTag() {}
 
-    //The boss's name without its level and health, or null if this is not its tag
-    public static String name(String text) {
-        Matcher matcher = NAME.matcher(text);
-        return matcher.find() ? matcher.group() : null;
-    }
-
     //The boss's tier, 1 to 4, or 0 if this is not its tag
     public static int tier(String text) {
         Matcher matcher = NAME.matcher(text);
@@ -43,10 +37,22 @@ public final class VoidgloomTag {
         return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
     }
 
+    //Where the shield hits start in the tag, or -1 when it shows health instead
+    public static int hitsStart(String text) {
+        Matcher matcher = HITS.matcher(text.stripTrailing());
+        return matcher.find() ? matcher.start() : -1;
+    }
+
     //The time left like 3:59, or an empty string if this is not the timer
     public static String time(String text) {
         Matcher matcher = TIME.matcher(text.trim());
         return matcher.matches() ? Integer.parseInt(matcher.group(1)) + ":" + matcher.group(2) : "";
+    }
+
+    //The seconds in a time like 3:59, or -1 if it is empty
+    public static int seconds(String time) {
+        Matcher matcher = TIME.matcher(time);
+        return matcher.matches() ? Integer.parseInt(matcher.group(1)) * 60 + Integer.parseInt(matcher.group(2)) : -1;
     }
 
     //Whose boss the tag says it is, or null if it is another tag
