@@ -47,8 +47,6 @@ If Gradle complains about the Java version, set `JAVA_HOME` to a JDK 25.
 
 ## Features
 
-The full list, with every setting and command, is in [docs/FEATURES.md](docs/FEATURES.md).
-
 - **Zealot Tracker:** counts your Zealot kills in the Dragon's Nest and the Zealot Bruiser Hideout,
   with kills per hour and kills since the last Special Zealot.
 - **Lobby Zealots:** estimates how many Zealots your lobby still needs for the golem's next stage.
@@ -114,6 +112,3 @@ Item Prices only downloads price lists from the api service and never shares pri
 
 [MIT](LICENSE)
 
-QT Utils was made with the help of Claude AI, and as such will remain free and open source.
-That being said, we take no responsibility for any actions that happen as a consequence of using it. 
-Bug reports and suggestions can be forwarded to `jeffqt` on discord.

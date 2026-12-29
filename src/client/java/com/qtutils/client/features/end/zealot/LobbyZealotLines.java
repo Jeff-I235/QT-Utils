@@ -5,8 +5,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The lines Lobby Zealots writes to a recording, from which {@code harness/pool-zealots.sh} works out what
- * two players in one lobby know together. No game code.
+ * The lines Lobby Zealots writes to a recording. They tell what two players in one lobby know together.
+ * No game code.
  */
 public final class LobbyZealotLines {
 
