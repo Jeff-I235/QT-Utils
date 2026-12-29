@@ -20,7 +20,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * Holds back a command that moves the player to another server ({@code /warp <place>}, {@code /hub},
  * {@code /is}, {@code /island}) when it is sent within 3 seconds of joining a lobby on SkyBlock. A
  * warp to a place on the island the player is on, such as {@code /warp drag} in The End, stays on the
- * same server and always goes; the island is read from the tab list's Area line.
+ * same server and always goes; the island is read from the tab list's Area line, or known from the
+ * warp that led there until the tab list has it.
  * Hypixel answers such a command with "Couldn't warp you!" and restarts the wait, so it is not sent
  * at all. With Queue Warp on, the held-back command goes out by itself about 3.2 seconds after the
  * join instead, unless Golem Tools drops it because the golem reached stage 4 or 5 meanwhile, or a menu (your inventory, a chest or a SkyBlock menu, not the pause menu or the chat) is open at that moment. It
@@ -95,7 +96,10 @@ public final class WarpCooldownFeature extends Feature {
 
     private boolean holdsBack(String command) {
         long now = nowMillis();
-        if (!gate.blocks(command, now, inSkyBlock, area)) return false;
+        if (!gate.blocks(command, now, inSkyBlock, area)) {
+            gate.onSent(command, now, area);
+            return false;
+        }
         String bare = command.trim().startsWith("/") ? command.trim().substring(1) : command.trim();
         if (queueWarp.getValue()) {
             long offset = ThreadLocalRandom.current().nextLong(WarpGate.QUEUE_EARLIEST_OFFSET, WarpGate.QUEUE_LATEST_OFFSET + 1);

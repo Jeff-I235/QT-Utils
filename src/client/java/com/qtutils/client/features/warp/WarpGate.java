@@ -17,6 +17,8 @@ public final class WarpGate {
     //How far a queued command may go out before or after that time; the late side leaves room for a tick
     public static final long QUEUE_EARLIEST_OFFSET = -100L;
     public static final long QUEUE_LATEST_OFFSET = 150L;
+    //A lobby joined this soon after a warp went out is the one it leads to
+    private static final long ARRIVE_MILLIS = 5_000L;
 
     //"warp hub", "/warp drag": a warp to a place; a bare "/warp" only opens the menu
     private static final Pattern WARP = Pattern.compile("^/?warp\\s+\\S.*$");
@@ -27,15 +29,36 @@ public final class WarpGate {
     private long joinedAt = NEVER;
     private String queued;
     private long queuedFor = NEVER;
+    //The last warp to another lobby that went out
+    private String sent;
+    private long sentAt = NEVER;
+    //The warp that led to this lobby, or null
+    private String arrivedBy;
 
     /**
-     * Notes that a lobby was just joined. A command queued for the last lobby is dropped.
+     * Notes that a lobby was just joined, and which warp led to it. A command queued for the last lobby is dropped.
      *
      * @param nowMillis the current time in milliseconds
      */
     public void onJoin(long nowMillis) {
         joinedAt = nowMillis;
+        arrivedBy = nowMillis - sentAt <= ARRIVE_MILLIS ? sent : null;
+        sent = null;
+        sentAt = NEVER;
         cancelQueue();
+    }
+
+    /**
+     * Notes a command that is going out, to know where the player is before the tab list says so.
+     *
+     * @param command   the command
+     * @param nowMillis the current time in milliseconds
+     * @param area      the tab list's Area line without "Area:", or {@code null} if it is not known
+     */
+    public void onSent(String command, long nowMillis, String area) {
+        if (!isWarp(command) || staysHere(command, area)) return;
+        sent = command;
+        sentAt = nowMillis;
     }
 
     /**
@@ -72,7 +95,12 @@ public final class WarpGate {
      */
     public boolean blocks(String command, long nowMillis, boolean inSkyBlock, String area) {
         return inSkyBlock && isWarp(command) && remaining(nowMillis) > 0
-                && !WarpIslands.staysOnIsland(command, area);
+                && !staysHere(command, area);
+    }
+
+    //The tab list names the island only about a second after the join; until then, the warp that led here tells
+    private boolean staysHere(String command, String area) {
+        return WarpIslands.staysOnIsland(command, area) || WarpIslands.leadsBack(command, arrivedBy, area);
     }
 
     /**

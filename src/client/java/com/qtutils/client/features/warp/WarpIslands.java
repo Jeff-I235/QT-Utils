@@ -51,6 +51,10 @@ public final class WarpIslands {
                     "torrhus_springs")),
             new Island(List.of("lotus atoll"), List.of("lotus", "atoll")));
 
+    //The player's own island and garden, known only by the warp that led there
+    private static final Island OWN_ISLAND = new Island(List.of("private island"), List.of("island", "is", "home"));
+    private static final Island OWN_GARDEN = new Island(List.of("garden"), List.of("garden"));
+
     private static final Map<String, Island> BY_WARP = new HashMap<>();
     private static final Map<String, Island> BY_AREA = new HashMap<>();
 
@@ -87,13 +91,33 @@ public final class WarpIslands {
         return target != null && target == BY_AREA.get(areaKey(area));
     }
 
+    /**
+     * Tells whether a warp leads to the island the player just came to by another warp. Needed until the tab list names
+     * the island, and for the player's own island and garden, which it can't tell from someone else's.
+     *
+     * @param command   the command, with or without its slash
+     * @param arrivedBy the warp that led to this lobby, or {@code null} if none did
+     * @param area      the tab list's Area line without "Area:", or {@code null} if it is not known
+     * @return {@code true} if both lead to the same island and the tab list does not name another one
+     */
+    public static boolean leadsBack(String command, String arrivedBy, String area) {
+        Island target = anyIsland(destination(command));
+        return target != null && target == anyIsland(destination(arrivedBy))
+                && (area == null || target.areas().contains(areaKey(area)));
+    }
+
+    private static Island anyIsland(String warp) {
+        if (OWN_ISLAND.warps().contains(warp)) return OWN_ISLAND;
+        return OWN_GARDEN.warps().contains(warp) ? OWN_GARDEN : BY_WARP.get(warp);
+    }
+
     //The place a warp names: "drag" for "/warp drag", "hub" for "/hub"
     private static String destination(String command) {
         if (command == null) return "";
         String text = command.trim().toLowerCase(Locale.ROOT);
         if (text.startsWith("/")) text = text.substring(1);
         String[] words = text.split("\\s+");
-        if (words.length == 1) return words[0].equals("hub") ? "hub" : "";
+        if (words.length == 1) return List.of("hub", "is", "island").contains(words[0]) ? words[0] : "";
         return words.length == 2 && words[0].equals("warp") ? words[1] : "";
     }
 
