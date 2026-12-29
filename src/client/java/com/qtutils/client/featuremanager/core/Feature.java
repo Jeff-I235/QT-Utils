@@ -17,6 +17,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,11 +41,14 @@ public abstract class Feature {
     private final Category category;
     private final List<Setting<?>> settings = new ArrayList<>();
     private final List<HudWidget> hudWidgets = new ArrayList<>();
+    private final Map<HudWidget, BooleanSetting> hudSwitches = new HashMap<>();
     private final List<Part> parts = new ArrayList<>();
     //The part settings are being registered into, or null before the first one
     private Part currentPart;
     private boolean enabled;
     private boolean ayor;
+    private final Guard guard;
+    private boolean cleanedUp;
 
     /**
      * A part of a feature with its own page in the settings window and its own on and off switch,
@@ -67,6 +71,7 @@ public abstract class Feature {
      */
     protected Feature(String name, String description, Category category, boolean defaultEnabled) {
         this.name = name;
+        this.guard = new Guard(name);
         this.description = description;
         this.category = category;
         //A secret feature always starts off, whatever it asks for
@@ -158,6 +163,18 @@ public abstract class Feature {
     }
 
     /**
+     * Returns the feature this one cannot work without. When the player turns this one on, the other
+     * comes on too, and when they turn the other off, this one goes off; see
+     * {@link FeatureManager#switchTo}. It has no page of its own: its switch and settings are on the
+     * other's page, under this one's page title. For features without parts.
+     *
+     * @return the other feature, or {@code null}
+     */
+    public Feature getRequirement() {
+        return null;
+    }
+
+    /**
      * Returns the parts of this feature, each with its own page, in order.
      *
      * @return the parts; empty for a feature with a single page
@@ -190,16 +207,48 @@ public abstract class Feature {
      * @return {@code true} if on
      */
     public boolean isPartOn(Part part) {
+        return isEnabled() && part.on().getValue();
+    }
+
+    //Whether the player has a part switched on, also while an error keeps the feature from working
+    public boolean isPartSwitchedOn(Part part) {
         return enabled && part.on().getValue();
     }
 
+    //Whether the player has this feature switched on, which is what is saved. An error does not change it
+    public boolean isSwitchedOn() {
+        return enabled;
+    }
+
     /**
-     * Returns whether this feature is currently enabled.
+     * Returns what everything calls this feature through, so an error in it only stops this feature. Whatever the feature
+     * registers outside of itself must go through it as well.
      *
-     * @return {@code true} if enabled, otherwise {@code false}
+     * @return the guard
+     */
+    public final Guard guard() {
+        return guard;
+    }
+
+    //Whether an error stopped this feature, or the one it needs, until the game restarts
+    public final boolean isStopped() {
+        return guard.isStopped() || getRequirement() != null && getRequirement().isStopped();
+    }
+
+    //Lets go of what the feature holds once after it was stopped. Not at the error itself, which can be in the middle of anything
+    final void cleanUpIfStopped() {
+        if (cleanedUp || !isStopped()) return;
+        cleanedUp = true;
+        if (enabled) guard.attempt(this::onDisable);
+    }
+
+    /**
+     * Returns whether this feature is working: switched on, and not stopped by an error.
+     *
+     * @return {@code true} if it is
      */
     public boolean isEnabled() {
-        return enabled;
+        return enabled && !isStopped();
     }
 
     /**
@@ -214,11 +263,8 @@ public abstract class Feature {
             for (Part part : parts) part.on().setValue(true);
         }
         this.enabled = enabled;
-        if (enabled) {
-            onEnable();
-        } else {
-            onDisable();
-        }
+        if (isStopped()) return;
+        guard.run(enabled ? this::onEnable : this::onDisable);
     }
 
     /**
@@ -270,6 +316,39 @@ public abstract class Feature {
     protected <T extends HudWidget> T registerHudWidget(T widget) {
         hudWidgets.add(widget);
         return widget;
+    }
+
+    /**
+     * Registers an on-screen element together with the setting that shows it, so the GUI editor can
+     * open that setting.
+     *
+     * @param widget  the widget to register
+     * @param shownBy the setting that switches it on and off, registered on this feature
+     * @param <T>     the concrete widget type
+     * @return the registered widget
+     */
+    protected <T extends HudWidget> T registerHudWidget(T widget, BooleanSetting shownBy) {
+        hudSwitches.put(widget, shownBy);
+        return registerHudWidget(widget);
+    }
+
+    /**
+     * Returns the setting that shows an on-screen element.
+     *
+     * @param widget one of this feature's widgets
+     * @return the setting, or {@code null} if the feature's own switch shows it
+     */
+    public BooleanSetting getHudSwitch(HudWidget widget) {
+        return hudSwitches.get(widget);
+    }
+
+    /**
+     * Returns the island this feature works on, which the GUI editor can filter by.
+     *
+     * @return the island's name as the tab list has it, or {@code null} if it works on all of them
+     */
+    public String getIsland() {
+        return category.getIsland();
     }
 
     /**
@@ -329,7 +408,7 @@ public abstract class Feature {
         chatObservers.add(observer);
     }
 
-    //Subscribes to the chat messages another mod cancelled, handed over like the rest of chat
+    //Subscribes to the chat messages a feature or another mod cancelled, handed over like the rest of chat
     protected final void observeHiddenChat(ChatObserver observer) {
         hiddenChatObservers.add(observer);
     }
@@ -375,6 +454,17 @@ public abstract class Feature {
      * @param pitch   the sound pitch
      */
     public void onSoundEvent(Identifier soundId, double x, double y, double z, float volume, float pitch) {}
+
+    /**
+     * Asks whether a chat message should not be shown. Features still read it through
+     * {@link #observeHiddenChat}, not {@link #observeChat}.
+     *
+     * @param text the message without formatting
+     * @return {@code true} to hide it
+     */
+    public boolean hidesChat(String text) {
+        return false;
+    }
 
     /**
      * Asks whether a sound should not be played, whether the server sent it or the game plays it on

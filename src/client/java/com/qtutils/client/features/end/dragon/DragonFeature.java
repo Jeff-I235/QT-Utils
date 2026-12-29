@@ -1,9 +1,9 @@
 package com.qtutils.client.features.end.dragon;
 
+import com.qtutils.client.features.end.RareDrops;
 import com.qtutils.client.features.end.boss.BossEvents;
 import com.qtutils.client.features.end.boss.BossEvents.Boss;
 import com.qtutils.client.features.end.boss.LootScan;
-import com.qtutils.client.features.end.golem.GolemLootItem;
 import com.qtutils.client.visibility.EntityVisibility;
 import com.qtutils.client.data.TabList;
 import com.qtutils.client.data.Sidebar;
@@ -32,8 +32,8 @@ import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.hud.HealthBarWidget;
 import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
+import com.qtutils.client.hud.RareDrop;
 import com.qtutils.client.hud.RareDropAlert;
-import com.qtutils.client.hud.RareDropIcons;
 import com.qtutils.client.mixin.BossHealthOverlayAccessor;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -85,7 +85,6 @@ public final class DragonFeature extends Feature implements WarpRule {
     private static final double EGG_Z = -276.0;
     private static final double EGG_RADIUS = 20.0;
     //Gold, the color of a legendary dye
-    private static final int DYE_RGB = 0xFFAA00;
 
     //The config key of the page Alerts & Chat, Visuals and Warps used to be
     private static final String FORMER_PART = "utilities";
@@ -166,7 +165,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.showSpawn = registerSetting(new BooleanSetting("Spawn Timer", "", false).key("show_spawn_timer"));
         this.showHealthBar = registerSetting(new BooleanSetting("Health Bar", "", false).key("show_health_bar"));
         this.matchHealthBar = registerSetting(new BooleanSetting("Match Health Bar to Dragon",
-                "Color it by dragon type.", false));
+                "Colors it by dragon type.", false));
         this.hideVanillaBar = registerSetting(new BooleanSetting("Hide Vanilla Boss Bar", "", false));
         HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, this::withoutDragonBars);
 
@@ -174,7 +173,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         alerts.on().key("alerts_chat").formerKey(FORMER_PART);
         registerSetting(new HeadingSetting("Alerts"));
         this.rareDropAlert = registerSetting(new BooleanSetting("Rare Drop Alert",
-                "Ender Dragon pets, Power VII and Pearlescent Dye.", false));
+                "Alerts you when you get an Ender Dragon pet, Power VII or Pearlescent Dye.", false));
         registerSetting(new HeadingSetting("Chat Messages"));
         this.lootQuality = registerSetting(new BooleanSetting("Loot Quality", "", false));
         this.fightStats = registerSetting(new BooleanSetting("Fight Time & DPS", "", false));
@@ -185,45 +184,47 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.highlight = new HighlightSettings(GuiTheme.current()::accent, HighlightMode.OFF);
         for (Setting<?> setting : highlight.all()) registerSetting(setting);
         this.matchHighlight = registerSetting(new BooleanSetting("Match Highlight to Dragon",
-                "Color it by dragon type.", false));
+                "Colors it by dragon type.", false));
         registerSetting(new HeadingSetting("End Crystal Highlight"));
         this.crystalHighlight = new HighlightSettings("Crystal", GuiTheme.current()::accent, HighlightMode.OFF);
         for (Setting<?> setting : crystalHighlight.all()) registerSetting(setting);
         //Any Ender Dragon, which on Hypixel only fly in the Dragon's Nest, and the end crystals on the pillars
-        Highlights.add(EnderDragon.class, () -> isPartOn(visuals) && highlight.style().active(),
-                dragon -> dragonHighlight());
-        Highlights.add(EndCrystal.class, () -> isPartOn(visuals) && crystalHighlight.style().active(),
+        Highlights.add(guard(), EnderDragon.class, () -> isPartOn(visuals) && highlight.style().active(),
+                dragon -> isUp(dragon) ? dragonHighlight() : null);
+        Highlights.add(guard(), EndCrystal.class, () -> isPartOn(visuals) && crystalHighlight.style().active(),
                 crystal -> crystalHighlight.style());
         registerSetting(new HeadingSetting("During the Fight"));
         this.hideArrows = registerSetting(new BooleanSetting("Hide Other Players' Arrows", "", false));
         this.hideEggBlocks = registerSetting(new BooleanSetting("Hide Egg Explosion", "", false));
         this.cleanBossBar = registerSetting(new BooleanSetting("Remove Stuck Boss Bar",
-                "When it stays with no dragon alive.", false));
+                "Hides the dragon's boss bar if it stays after the dragon is gone.", false));
 
         this.warps = startPart("Warps", "");
         warps.on().key("warps").formerKey(FORMER_PART);
         this.cancelOnSpawn = registerSetting(new BooleanSetting("Cancel Queued Warp on Dragon Spawn", "", false));
         this.cancelOnEyes = registerSetting(new BooleanSetting("Cancel Queued Warp on Eye Placed",
-                "Also when 5 or more are already in.", false));
-        registerHudWidget(new SpawnCard());
+                "Also cancels it when 5 or more eyes are already in.", false));
+        registerHudWidget(new SpawnCard(), showSpawn);
         registerHudWidget(new HealthBarWidget("dragon_health", "Dragon Health", 0.37, 0.07,
                 () -> isPartOn(hud) && showHealthBar.getValue(),
                 this::healthDisplay, this::healthBarRgb,
-                new HealthBarWidget.Display("Superior Dragon", 0.47, "4.2M / 9M (47%)")));
+                new HealthBarWidget.Display("Superior Dragon", 0.47, "4.2M / 9M (47%)")), showHealthBar);
         observeSidebar(shown -> sidebar = shown);
         observeTabList(shown -> tabList = shown);
         observeEntities(entities -> nearby = entities);
+        //Also while another mod hides the lines
         observeChat((text, now, hidden) -> onChat(text));
+        observeHiddenChat((text, now, hidden) -> onChat(text));
         this.bosses = bosses;
-        bosses.onDeath(Boss.DRAGON, death -> onDragonDied(death.result()));
-        loot.onDrop(this::showRareDrop);
-        EntityVisibility.shared().hideEntities(AbstractArrow.class,
+        bosses.onDeath(Boss.DRAGON, guard().consumer(death -> onDragonDied(death.result())));
+        loot.onDrop(guard().consumer(this::showRareDrop));
+        EntityVisibility.shared().hideEntities(guard(), AbstractArrow.class,
                 () -> isEnabled() && isPartOn(visuals) && hideArrows.getValue() && inFight(),
                 GameData.shared().arrows()::isOtherPlayers);
-        EntityVisibility.shared().hideEntities(Display.BlockDisplay.class,
+        EntityVisibility.shared().hideEntities(guard(), Display.BlockDisplay.class,
                 () -> isEnabled() && isPartOn(visuals) && hideEggBlocks.getValue() && eggMayExplode(),
                 DragonFeature::isByEgg);
-        WarpRules.register(this);
+        WarpRules.register(guard(), this);
     }
 
     /**
@@ -272,6 +273,8 @@ public final class DragonFeature extends Feature implements WarpRule {
                 eggTicks = EGG_LINGER_TICKS;
                 health.reset();
                 healthLinger = 0;
+                //Still running if the last leaderboard was missed
+                fightClock.reset();
                 fightClock.start(nowMillis(), ServerClock.shared().ticks(), true);
             }
         }
@@ -330,20 +333,10 @@ public final class DragonFeature extends Feature implements WarpRule {
 
     //Shows the rare drop notice for an Ender Dragon pet, a Power VII book or a dye
     private void showRareDrop(DragonDrops.Drop drop) {
-        DragonDrops.Item item = drop.item();
-        boolean pet = item.group() == DragonDrops.Group.PET;
-        if (!pet && item != DragonDrops.POWER_VII && item != DragonDrops.PEARLESCENT_DYE) return;
+        RareDrop rare = RareDrops.byId(drop.item().key());
+        if (rare == null) return;
         boolean streak = rareStreak.onRareDrop();
-        if (!isEnabled() || !isPartOn(alerts) || !rareDropAlert.getValue()) return;
-        if (pet) {
-            int rgb = (item == DragonDrops.LEGENDARY_PET ? DragonLoot.Pet.LEGENDARY : DragonLoot.Pet.EPIC).rgb();
-            RareDropAlert.show(item.display(), rgb, false, RareDropIcons.dragonPet(), streak);
-        } else if (item == DragonDrops.POWER_VII) {
-            //The same rainbow as the golem's Protection VII book
-            RareDropAlert.show(item.display(), GolemLootItem.Rarity.CHROMA.rgb(), true, RareDropIcons.enchantedBook(), streak);
-        } else {
-            RareDropAlert.show(item.display(), DYE_RGB, false, RareDropIcons.dye(), streak);
-        }
+        if (isEnabled() && isPartOn(alerts) && rareDropAlert.getValue()) RareDropAlert.show(rare, streak);
     }
 
     //The egg's flying blocks are block displays around the altar
@@ -412,7 +405,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         if (client.level == null || client.player == null || !isPartOn(hud) && !isPartOn(visuals)) return;
         boolean alive = false;
         for (Entity entity : nearby) {
-            if (entity instanceof EnderDragon dragon && dragon.isAlive() && !dragon.isDeadOrDying()) {
+            if (entity instanceof EnderDragon dragon && isUp(dragon)) {
                 alive = true;
                 break;
             }
@@ -446,6 +439,11 @@ public final class DragonFeature extends Feature implements WarpRule {
             hiddenBars.clear();
         }
         readHealth(client, alive, fill);
+    }
+
+    //Not once it is dead: its body stays for the death animation
+    private static boolean isUp(EnderDragon dragon) {
+        return dragon.isAlive() && !dragon.isDeadOrDying();
     }
 
     //A boss bar's name and fill, to tell whether the server has changed it

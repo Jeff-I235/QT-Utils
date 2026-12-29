@@ -1,13 +1,12 @@
 package com.qtutils.client.features.end.dragon;
 
+import com.qtutils.client.features.end.boss.LootCount;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Every item a dragon can drop, and how to read one from the floating loot label it shows, such as
@@ -78,12 +77,6 @@ public final class DragonDrops {
         BY_NAME.put("power vii", POWER_VII);
     }
 
-    private static final Pattern FORMATTING = Pattern.compile("\u00A7.");
-    //A count behind the name: "Ender Pearl x3", "Ender Pearl (3)"
-    private static final Pattern COUNT_LAST = Pattern.compile("^(.+?)\\s*(?:x\\s*(\\d[\\d,]*)|\\((\\d[\\d,]*)\\))$");
-    //A count in front of the name: "3x Ender Pearl"
-    private static final Pattern COUNT_FIRST = Pattern.compile("^(\\d[\\d,]*)\\s*x\\s+(.+)$");
-
     private DragonDrops() {
     }
 
@@ -116,28 +109,8 @@ public final class DragonDrops {
         if (label == null) return null;
         DragonLoot.Pet pet = DragonLoot.petIn(label);
         if (pet != null) return new Drop(pet == DragonLoot.Pet.LEGENDARY ? LEGENDARY_PET : EPIC_PET, 1);
-        String plain = FORMATTING.matcher(label).replaceAll("").trim();
-        int count = 1;
-        String name = plain;
-        Matcher last = COUNT_LAST.matcher(plain);
-        Matcher first = COUNT_FIRST.matcher(plain);
-        if (last.matches()) {
-            name = last.group(1);
-            count = number(last.group(2) != null ? last.group(2) : last.group(3));
-        } else if (first.matches()) {
-            count = number(first.group(1));
-            name = first.group(2);
-        }
-        Item item = BY_NAME.get(name.trim().toLowerCase(Locale.ROOT));
-        if (item == null || count <= 0) return null;
-        return new Drop(item, count);
-    }
-
-    private static int number(String digits) {
-        try {
-            return Math.min(1_000_000, Integer.parseInt(digits.replace(",", "")));
-        } catch (NumberFormatException exception) {
-            return 0;
-        }
+        LootCount loot = LootCount.of(label);
+        Item item = BY_NAME.get(loot.name().toLowerCase(Locale.ROOT));
+        return item == null || loot.count() <= 0 ? null : new Drop(item, loot.count());
     }
 }

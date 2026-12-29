@@ -97,32 +97,6 @@ public final class ProtectorLoot {
     }
 
     /**
-     * Returns the Enchanted End Stone a placement always gets.
-     *
-     * @param position the damage placement, 1 for first
-     * @return the amount
-     */
-    public static int enchantedEndStone(int position) {
-        if (position == 1) return 10;
-        if (position == 2) return 7;
-        if (position == 3) return 4;
-        if (position >= 4 && position <= 8) return 2;
-        return 1;
-    }
-
-    /**
-     * Returns the Crystal Fragments a placement always gets.
-     *
-     * @param position the damage placement, 1 for first
-     * @return the amount
-     */
-    public static int crystalFragments(int position) {
-        if (position == 1) return 2;
-        if (position >= 2 && position <= 5) return 1;
-        return 0;
-    }
-
-    /**
      * Returns the loot weight a leaderboard gives the player.
      *
      * @param result what the leaderboard said

@@ -225,6 +225,11 @@ public final class GolemTracker {
         return dead;
     }
 
+    //Whether the lobby is at a stage before the golem rises
+    public boolean isWaiting() {
+        return stage != null && stage != GolemStage.SUMMONED;
+    }
+
     private void forget() {
         stage = null;
         spot = null;
@@ -252,7 +257,7 @@ public final class GolemTracker {
      */
     public boolean onChat(String text) {
         if (text == null) return false;
-        if (TREMOR_MESSAGE.matcher(text).find()) {
+        if (isTremor(text)) {
             onTremor();
             return false;
         }
@@ -270,6 +275,11 @@ public final class GolemTracker {
             chatAlert = Alert.STAGE_5;
         }
         return true;
+    }
+
+    //Whether a chat line is the tremor message
+    public static boolean isTremor(String text) {
+        return text != null && TREMOR_MESSAGE.matcher(text).find();
     }
 
     //The tremor message comes at every stage; only from stage 3 does it mean the golem is awake, and then the

@@ -8,8 +8,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 import java.util.List;
 
 /**
- * Gives the chat history feature the list of messages the chat window keeps, newest first, so
- * saved messages can be put behind them.
+ * Gives the chat features the messages the chat window keeps, newest first, so saved messages can be
+ * put behind them, and the wrapped lines it shows of them.
  */
 @Mixin(ChatComponent.class)
 public interface ChatComponentAccessor {
@@ -21,4 +21,8 @@ public interface ChatComponentAccessor {
      */
     @Accessor("allMessages")
     List<GuiMessage> qtutils$getAllMessages();
+
+    //The wrapped lines, newest first, also not a copy
+    @Accessor("trimmedMessages")
+    List<GuiMessage.Line> qtutils$getLines();
 }

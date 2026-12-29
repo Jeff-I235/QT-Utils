@@ -1,5 +1,6 @@
 package com.qtutils.client.features.end.zealot;
 
+import com.qtutils.client.featuremanager.core.Guard;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -39,10 +40,10 @@ final class PromptGuideScreen {
     }
 
     //Hooks the outline drawing into every screen
-    void register() {
+    void register(Guard guard) {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
                 ScreenEvents.afterExtract(screen).register(
-                        (current, graphics, mouseX, mouseY, tickProgress) -> draw(current, graphics)));
+                        (current, graphics, mouseX, mouseY, tickProgress) -> guard.run(() -> draw(current, graphics))));
     }
 
     /**
@@ -54,12 +55,15 @@ final class PromptGuideScreen {
     private void draw(Screen screen, GuiGraphicsExtractor graphics) {
         if (!(screen instanceof AbstractContainerScreen<?> container)) return;
         Set<String> needed = missing.get();
-        if (needed.isEmpty()) return;
-        List<GuideSteps.Item> items = new ArrayList<>();
-        for (BestiaryCheckpoint.Entry entry : BestiaryScreen.entries(container)) {
-            items.add(new GuideSteps.Item(entry.slot(), entry.name()));
-        }
         String title = screen.getTitle().getString();
+        if (!GuideSteps.mayHoldStep(title, needed)) return;
+        List<GuideSteps.Item> items = new ArrayList<>();
+        List<Slot> all = container.getMenu().slots;
+        for (int i = 0; i < all.size(); i++) {
+            Slot slot = all.get(i);
+            if (slot.container instanceof Inventory || !slot.hasItem()) continue;
+            items.add(new GuideSteps.Item(i, slot.getItem().getHoverName().getString()));
+        }
         List<Integer> slots = GuideSteps.slotsToOutline(title, items, needed);
         if (slots.isEmpty()) return;
 

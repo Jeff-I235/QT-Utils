@@ -65,6 +65,17 @@ public final class WarpIslands {
     }
 
     /**
+     * Returns the islands of SkyBlock as the tab list's Area line writes them, for a list to pick from.
+     *
+     * @return their names
+     */
+    public static List<String> names() {
+        return List.of("Hub", "Dungeon Hub", "Private Island", "Garden", "The Farming Islands", "The Park", "Gold Mine", "Deep Caverns",
+                "Dwarven Mines", "Crystal Hollows", "Spider's Den", "The End", "Crimson Isle", "Jerry's Workshop", "The Rift",
+                "Backwater Bayou", "Galatea", "Torrhus Canyon", "Lotus Atoll");
+    }
+
+    /**
      * Tells whether a warp keeps the player on the island the tab list says they are on.
      *
      * @param command the command, with or without its slash, such as {@code /warp drag} or {@code /hub}

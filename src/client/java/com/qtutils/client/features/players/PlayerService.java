@@ -1,6 +1,5 @@
 package com.qtutils.client.features.players;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -15,7 +14,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -46,22 +44,60 @@ final class PlayerService {
         return !busy && now >= notBefore;
     }
 
+    boolean isLoggedIn() {
+        return token != null;
+    }
+
+    //The login the server knows the player by, or null
+    String token() {
+        return token;
+    }
+
+    //The server does not know this login any more; the next check-in logs in again
+    void loginEnded(String ended) {
+        if (ended.equals(token)) token = null;
+    }
+
     /**
-     * Marks the player online and asks which of the names are too, logging in first if needed.
+     * Logs in. Until that is done the service is not ready, and a failure makes it wait.
      *
      * @param player the player's name
      * @param joiner confirms the player with Mojang
-     * @param look   how others should see the player's tag
-     * @param names  the names to ask about
-     * @param answer gets the ones that are online with the mod and their looks, on another thread; not called on a failure
      */
-    void checkIn(String player, Joiner joiner, PlayerLook look, List<String> names, Consumer<Map<String, PlayerLook>> answer) {
+    void logIn(String player, Joiner joiner) {
         busy = true;
-        String known = token;
-        CompletableFuture<String> login = known != null ? CompletableFuture.completedFuture(known) : login(player, joiner);
-        login.thenCompose(current -> QtServer.send(checkInRequest(current, look, names)))
-                .thenAccept(response -> accept(response, answer))
-                .whenComplete((done, error) -> finish(error));
+        login(player, joiner).whenComplete((done, error) -> finish(error));
+    }
+
+    /**
+     * Marks the player online in their lobby. Only after logging in.
+     *
+     * @param body   the lobby and everything else to tell
+     * @param answer gets the server's answer, on another thread; not called on a failure
+     * @param failed called instead if it did not count, on another thread
+     */
+    void checkIn(JsonObject body, Consumer<Answer> answer, Runnable failed) {
+        busy = true;
+        QtServer.send(authorized(token).POST(json(body)).build())
+                .thenAccept(response -> accept(response, answer, failed))
+                .whenComplete((done, error) -> {
+                    finish(error);
+                    if (error != null) failed.run();
+                });
+    }
+
+    /**
+     * What the server knows about the lobby.
+     *
+     * @param online the other players in it with the mod, and their looks
+     * @param body   the whole answer
+     */
+    record Answer(Map<String, PlayerLook> online, JsonObject body) {
+
+        //Reads an answer to a check-in, or what the server says by itself
+        static Answer read(JsonObject body) {
+            return new Answer(players(body), body);
+        }
     }
 
     //Tells the server the player is gone, instead of letting it find out. Does not matter if it fails
@@ -70,18 +106,24 @@ final class PlayerService {
         if (known != null) QtServer.send(authorized(known).DELETE().build());
     }
 
-    private void accept(HttpResponse<byte[]> response, Consumer<Map<String, PlayerLook>> answer) {
+    private void accept(HttpResponse<byte[]> response, Consumer<Answer> answer, Runnable failed) {
         switch (response.statusCode()) {
-            case 200 -> answer.accept(online(response));
-            case 204 -> answer.accept(Map.of());
+            case 200 -> answer.accept(Answer.read(object(response)));
+            //Nobody else is there
+            case 204 -> answer.accept(new Answer(Map.of(), new JsonObject()));
             case 401 -> {
                 //A day has passed or the server restarted; the next check-in logs in again
                 token = null;
-                notBefore = QtServer.now() + SHORT_WAIT_MS;
+                retrySoon(failed);
             }
-            case 429 -> notBefore = QtServer.now() + SHORT_WAIT_MS;
+            case 429 -> retrySoon(failed);
             default -> throw new IllegalStateException("check-in: HTTP " + response.statusCode());
         }
+    }
+
+    private void retrySoon(Runnable failed) {
+        notBefore = QtServer.now() + SHORT_WAIT_MS;
+        failed.run();
     }
 
     private void finish(Throwable error) {
@@ -95,7 +137,7 @@ final class PlayerService {
         busy = false;
     }
 
-    private CompletableFuture<String> login(String player, Joiner joiner) {
+    private CompletableFuture<Void> login(String player, Joiner joiner) {
         HttpRequest start = QtServer.request("/v1/login/start").POST(HttpRequest.BodyPublishers.noBody()).build();
         return QtServer.send(start).thenApply(response -> {
             String challenge = text(response, "login start", "challenge");
@@ -106,11 +148,7 @@ final class PlayerService {
             body.addProperty("name", player);
             body.addProperty("challenge", challenge);
             return QtServer.send(QtServer.request("/v1/login").POST(json(body)).build());
-        }).thenApply(response -> {
-            String received = text(response, "login", "token");
-            token = received;
-            return received;
-        });
+        }).thenAccept(response -> token = text(response, "login", "token"));
     }
 
     private static void join(Joiner joiner, String serverId) {
@@ -137,18 +175,6 @@ final class PlayerService {
         }
     }
 
-    private static HttpRequest checkInRequest(String token, PlayerLook look, List<String> names) {
-        JsonArray array = new JsonArray();
-        names.forEach(array::add);
-        JsonObject body = new JsonObject();
-        body.add("names", array);
-        body.addProperty("color", PlayerLook.hex(look.rgb()));
-        body.addProperty("secondary", PlayerLook.hex(look.secondary()));
-        body.addProperty("chroma", look.chroma());
-        body.addProperty("speed", look.speed());
-        return authorized(token).POST(json(body)).build();
-    }
-
     private static HttpRequest.Builder authorized(String token) {
         return QtServer.request("/v1/players").header("Authorization", "Bearer " + token);
     }
@@ -157,8 +183,7 @@ final class PlayerService {
         return HttpRequest.BodyPublishers.ofString(body.toString());
     }
 
-    private static Map<String, PlayerLook> online(HttpResponse<byte[]> response) {
-        JsonObject body = object(response);
+    private static Map<String, PlayerLook> players(JsonObject body) {
         JsonObject looks = body.has("looks") ? body.getAsJsonObject("looks") : new JsonObject();
         Map<String, PlayerLook> online = new HashMap<>();
         for (JsonElement player : body.getAsJsonArray("players")) {

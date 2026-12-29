@@ -21,7 +21,7 @@ final class ThemePage extends Page {
     ThemePage(UiContext ui) {
         GuiTheme theme = GuiTheme.current();
         rows.add(new ColorRow(ui, theme));
-        rows.add(new ColorRow(ui, "Secondary Color", "For the values on HUD elements.",
+        rows.add(new ColorRow(ui, "Secondary Color", "Colors the values on HUD elements.",
                 theme::secondary, theme::setSecondary, GuiTheme.DEFAULT_SECONDARY));
         rows.add(new SliderRow(ui, theme.backgroundOpacity()));
         rows.add(new SliderRow(ui, theme.textSize(), ui::themeCommitted));

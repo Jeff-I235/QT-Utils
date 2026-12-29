@@ -40,6 +40,25 @@ final class GuideSteps {
     }
 
     /**
+     * Tells from its title alone whether a menu can hold a step, so the items of any other are not looked at.
+     *
+     * @param title   the menu title
+     * @param missing the ids of the values still missing and not dismissed
+     * @return {@code false} if {@link #slotsToOutline} finds nothing in it, whatever is in the menu
+     */
+    static boolean mayHoldStep(String title, Set<String> missing) {
+        boolean wisdom = missing.contains(COMBAT_WISDOM);
+        boolean pity = missing.contains(PITY_WIDGET);
+        if ((wisdom || pity) && (title.equals("Tablist Widgets") || title.startsWith("Widgets in "))) return true;
+        if (wisdom && (title.startsWith("Stats Widget Settings") || title.startsWith("Shown Stats Setting"))) return true;
+        if (pity && (title.startsWith("Pity Widget Settings") || title.startsWith("Shown Pity Setting"))) return true;
+        return missing.contains(BESTIARY) && title.equals("Bestiary")
+                || missing.contains(PETS) && title.endsWith("Pets")
+                || missing.contains(ACCESSORIES) && title.contains("Accessory Bag")
+                || missing.contains(MIDAS) && title.contains("Attribute");
+    }
+
+    /**
      * Returns the slots to outline in the open menu.
      *
      * @param title   the menu title

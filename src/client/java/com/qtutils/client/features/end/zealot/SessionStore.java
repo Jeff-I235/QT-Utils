@@ -1,13 +1,8 @@
 package com.qtutils.client.features.end.zealot;
 
-import net.fabricmc.loader.api.FabricLoader;
+import com.qtutils.client.config.ConfigFolder;
+import com.qtutils.client.config.PropertiesFile;
 
-import java.io.IOException;
-import java.io.StringReader;
-import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Properties;
 
 /**
@@ -20,8 +15,9 @@ final class SessionStore {
     private static final long NEVER = -1_000_000_000_000L;
     //Wait this long after a change before writing, so a busy farm does not write every kill
     private static final long SAVE_DELAY_MS = 10_000L;
-    private static final String FILE_NAME = "qtutils-zealot-session.properties";
 
+    private final PropertiesFile file = new PropertiesFile(ConfigFolder.file("qtutils-zealot-session.properties"),
+            "QTUtils Zealot Tracker session");
     private ZealotKillEngine.Saved written;
     private long changedSince = NEVER;
 
@@ -35,19 +31,13 @@ final class SessionStore {
      * @param engine the engine to restore into
      */
     void load(ZealotKillEngine engine) {
-        Path file = file();
-        if (!Files.isRegularFile(file)) return;
-        try {
-            Properties properties = new Properties();
-            properties.load(new StringReader(Files.readString(file, StandardCharsets.UTF_8)));
+        file.load(properties -> {
             ZealotKillEngine.Saved saved = new ZealotKillEngine.Saved(
                     intOf(properties, "kills"), intOf(properties, "specials"), intOf(properties, "eyes"),
                     intOf(properties, "total_at_special"), longOf(properties, "active_millis"));
             engine.restore(saved);
             written = saved;
-        } catch (IOException | RuntimeException exception) {
-            //A damaged file starts a fresh session
-        }
+        });
     }
 
     /**
@@ -105,14 +95,8 @@ final class SessionStore {
         properties.setProperty("eyes", String.valueOf(saved.eyes()));
         properties.setProperty("total_at_special", String.valueOf(saved.totalAtSpecial()));
         properties.setProperty("active_millis", String.valueOf(saved.activeMillis()));
-        try {
-            StringWriter text = new StringWriter();
-            properties.store(text, "QTUtils Zealot Tracker session");
-            Files.writeString(file(), text.toString(), StandardCharsets.UTF_8);
-            written = saved;
-        } catch (IOException exception) {
-            //Saving is a convenience only; the next change tries again
-        }
+        //If it fails, the counts still differ from what was written, so it is tried again
+        if (file.save(properties)) written = saved;
     }
 
     /**
@@ -135,14 +119,5 @@ final class SessionStore {
      */
     private static long longOf(Properties properties, String key) {
         return Long.parseLong(properties.getProperty(key, "0").trim());
-    }
-
-    /**
-     * Returns the session file in the config folder.
-     *
-     * @return the path
-     */
-    private static Path file() {
-        return FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
     }
 }

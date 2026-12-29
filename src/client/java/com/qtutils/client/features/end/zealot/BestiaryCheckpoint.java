@@ -163,6 +163,12 @@ final class BestiaryCheckpoint {
         return matcher.replaceFirst("");
     }
 
+    //Whether a title can be that of a menu that leads on to others, for which the items need not be read
+    static boolean mayLeadOn(String title) {
+        String plain = clean(title);
+        return plain.endsWith(Page.THE_END.label) || plain.equals(Page.ROOT.label);
+    }
+
     /**
      * Works out which menu is open.
      *

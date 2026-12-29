@@ -3,7 +3,9 @@ package com.qtutils.client.gui;
 import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.config.ConfigManager;
 import com.qtutils.client.featuremanager.core.Feature;
+import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.gui.model.EditorGeometry;
+import com.qtutils.client.gui.model.EditorOptions;
 import com.qtutils.client.gui.model.GuiTheme;
 import com.qtutils.client.gui.model.HudLayout;
 import com.qtutils.client.gui.model.Rect;
@@ -21,19 +23,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The GUI editor: the whole screen is dimmed and every on-screen element is shown, on or off.
- * Drag an element to move it, scroll over it to resize it, Ctrl and right-click it to put its place
- * and size back, and click the small color square beside it to change its look: primary and secondary
+ * The GUI editor: the whole screen is dimmed and the on-screen elements are shown: those
+ * that are switched on or all of them, of one island or of every island, as {@link EditorOptions} says.
+ * Drag an element to move it, scroll over it to resize it, right-click it to open its settings,
+ * Ctrl and right-click it to put its place and size back, and click the small color square beside it to change its look: primary and secondary
  * color, alignment, background and chroma. Elements that can be widened or made taller, such as the
  * boss health bars, have a small square at each end of the sides that can change; dragging one pulls
  * that side in or out. The name and scale of an element show only while the mouse is over it.
- * Places and looks are saved when the editor closes.
+ * Places and looks are saved when the editor closes, which only Escape does. Cancel puts back everything
+ * changed since it was opened.
  */
 public class HudEditScreen extends Screen {
 
-    private static final int BUTTON_WIDTH = 80;
-    private static final int BUTTON_HEIGHT = 18;
-    private static final int BUTTON_GAP = 8;
+    //The buttons are drawn at half the size of the ones in the settings window, text included
+    private static final int BUTTON_SHRINK = 2;
+    private static final int BUTTON_WIDTH = 43;
+    private static final int BUTTON_HEIGHT = 9;
+    private static final int BUTTON_GAP = 4;
     private static final int BUTTON_BOTTOM_MARGIN = 14;
     private static final int HINT_TOP = 8;
     private static final int HINT_PADDING = 6;
@@ -45,11 +51,23 @@ public class HudEditScreen extends Screen {
     private static final int LEFT_BUTTON = 0;
     private static final int RIGHT_BUTTON = 1;
 
-    //Whether the tip box at the top is shown; kept while the game runs so it stays as you left it
-    private static boolean showTips = true;
+    //How much of the tip box is left while the mouse is over it, so what is behind it can be seen
+    private static final float TIPS_HOVER_OPACITY = 0.05f;
+    private static final List<String> TIPS = List.of(
+            "Drag an element to move it. Scroll over it to resize it.",
+            "Right-click it to open its settings.",
+            "Click the small square beside it to change its colors, alignment, background and chroma.",
+            "Drag the squares on the sides of a bar to make it wider or narrower.",
+            "Ctrl and right-click an element to put its place and size back. Esc saves and closes.");
 
     private final Screen parent;
+    private final EditorOptions options = EditorOptions.current();
+    //How everything was when the editor was opened, also after a visit to the settings
+    private final HudLayout.State before = HudLayout.current().state();
+    //Every element, and the ones shown now, the last on top
+    private final List<Entry> all = new ArrayList<>();
     private final List<Entry> entries = new ArrayList<>();
+    private List<Rect> buttons = List.of();
 
     private UiContext ui;
     private LookPopup popup;
@@ -102,15 +120,44 @@ public class HudEditScreen extends Screen {
         ui = new UiContext(this.font, () -> {}, () -> {});
         popup = new LookPopup(ui);
         popupOwner = null;
-        entries.clear();
+        all.clear();
         for (Feature feature : QTUtilsClient.FEATURES.getFeatures()) {
             for (HudWidget widget : feature.getHudWidgets()) {
-                entries.add(new Entry(feature, widget));
+                all.add(new Entry(feature, widget));
             }
         }
+        buttons = EditorGeometry.buttons(5, BUTTON_WIDTH, BUTTON_HEIGHT, BUTTON_GAP, BUTTON_BOTTOM_MARGIN, this.width, this.height);
+        refilter();
         dragging = null;
         resizing = null;
         HudRenderer.setEditing(true);
+    }
+
+    //Picks the elements to show
+    private void refilter() {
+        entries.clear();
+        for (Entry entry : all) {
+            if (!entry.feature.isStopped() && options.shows(isOn(entry), entry.feature.getIsland())) entries.add(entry);
+        }
+    }
+
+    private static boolean isOn(Entry entry) {
+        return entry.feature.isEnabled() && entry.widget.isSwitchedOn();
+    }
+
+    //Opens the settings window on the switch that shows an element. Closing it comes back here
+    private void openSettings(Entry entry) {
+        if (this.minecraft == null) return;
+        BooleanSetting shownBy = entry.feature.getHudSwitch(entry.widget);
+        this.minecraft.gui.setScreen(QTUtilsConfigScreen.forTarget(this, shownBy != null ? shownBy : entry.feature));
+    }
+
+    //Puts the elements that are shown back to their built-in place, size and look
+    private void resetShown() {
+        for (Entry entry : entries) {
+            HudLayout.current().reset(entry.widget.id());
+            HudLayout.current().resetLook(entry.widget.id());
+        }
     }
 
     /**
@@ -118,7 +165,7 @@ public class HudEditScreen extends Screen {
      */
     private void refresh() {
         for (Entry entry : entries) {
-            HudWidget.Size size = entry.widget.measure(this.font);
+            HudWidget.Size size = entry.feature.guard().ask(new HudWidget.Size(entry.boxW, entry.boxH), () -> entry.widget.measure(this.font));
             entry.boxW = size.w();
             entry.boxH = size.h();
             entry.bounds = HudLayout.bounds(HudLayout.current().get(entry.widget.id()),
@@ -233,23 +280,24 @@ public class HudEditScreen extends Screen {
         popupOwner = null;
     }
 
-    //The three buttons sit in a row in the middle: tips, reset, done
-    private Rect buttonAt(int index) {
-        int total = BUTTON_WIDTH * 3 + BUTTON_GAP * 2;
-        int x = (this.width - total) / 2 + index * (BUTTON_WIDTH + BUTTON_GAP);
-        return new Rect(x, this.height - BUTTON_BOTTOM_MARGIN - BUTTON_HEIGHT, BUTTON_WIDTH, BUTTON_HEIGHT);
+    private Rect tipsButton() {
+        return buttons.get(0);
     }
 
-    private Rect tipsButton() {
-        return buttonAt(0);
+    private Rect showAllButton() {
+        return buttons.get(1);
+    }
+
+    private Rect islandButton() {
+        return buttons.get(2);
     }
 
     private Rect resetButton() {
-        return buttonAt(1);
+        return buttons.get(3);
     }
 
-    private Rect doneButton() {
-        return buttonAt(2);
+    private Rect cancelButton() {
+        return buttons.get(4);
     }
 
     /**
@@ -270,7 +318,7 @@ public class HudEditScreen extends Screen {
         Entry hovered = dragging != null ? dragging : resizing != null ? resizing.entry()
                 : popupHovered ? null : entryAt(mouseX, mouseY);
         for (Entry entry : entries) {
-            HudRenderer.draw(graphics, this.font, entry.widget, entry.bounds);
+            entry.feature.guard().run(() -> HudRenderer.draw(graphics, this.font, entry.widget, entry.bounds));
             boolean active = entry == hovered;
             int outline = active ? ui.color(ThemeColor.ACCENT) : GuiTheme.withAlpha(ui.color(ThemeColor.TEXT_DIM), 0xAA);
             graphics.outline(entry.bounds.x() - 1, entry.bounds.y() - 1, entry.bounds.w() + 2, entry.bounds.h() + 2, outline);
@@ -284,11 +332,25 @@ public class HudEditScreen extends Screen {
             if (!entry.widget.onlyMoves()) drawSwatch(graphics, entry, mouseX, mouseY, !popupHovered);
         }
 
-        if (showTips) drawHint(graphics);
-        ui.button(graphics, tipsButton(), showTips ? "Hide Tips" : "Show Tips", tipsButton().contains(mouseX, mouseY), true);
-        ui.button(graphics, resetButton(), "Reset All", resetButton().contains(mouseX, mouseY), true);
-        ui.button(graphics, doneButton(), "Done", doneButton().contains(mouseX, mouseY), true);
+        if (entries.isEmpty()) {
+            graphics.centeredText(this.font, "Nothing here is switched on. Show All shows every element.",
+                    this.width / 2, this.height / 2, ui.color(ThemeColor.TEXT));
+        }
+        if (options.showTips()) drawHint(graphics, mouseX, mouseY);
+        drawButton(graphics, tipsButton(), options.showTips() ? "Hide Tips" : "Show Tips", mouseX, mouseY, true);
+        drawButton(graphics, showAllButton(), options.showAll() ? "Show All: On" : "Show All: Off", mouseX, mouseY, true);
+        drawButton(graphics, islandButton(), options.island() == null ? "All Islands" : options.island(), mouseX, mouseY, true);
+        drawButton(graphics, resetButton(), entries.size() == all.size() ? "Reset All" : "Reset Shown", mouseX, mouseY, true);
+        drawButton(graphics, cancelButton(), "Cancel", mouseX, mouseY, !HudLayout.current().state().equals(before));
         popup.render(graphics, mouseX, mouseY);
+    }
+
+    private void drawButton(GuiGraphicsExtractor graphics, Rect area, String label, int mouseX, int mouseY, boolean enabled) {
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(1f / BUTTON_SHRINK, 1f / BUTTON_SHRINK);
+        Rect large = new Rect(area.x() * BUTTON_SHRINK, area.y() * BUTTON_SHRINK, area.w() * BUTTON_SHRINK, area.h() * BUTTON_SHRINK);
+        ui.button(graphics, large, label, area.contains(mouseX, mouseY), enabled);
+        graphics.pose().popMatrix();
     }
 
     private void drawSwatch(GuiGraphicsExtractor graphics, Entry entry, int mouseX, int mouseY, boolean canHover) {
@@ -307,35 +369,35 @@ public class HudEditScreen extends Screen {
         Rect part = entry.widget.resizeBox();
         if (entry.widget.resizableWidth()) label.append("  W ").append(part.w());
         if (entry.widget.resizableHeight()) label.append("  H ").append(part.h());
-        if (!entry.feature.isEnabled() || !entry.widget.isSwitchedOn()) label.append("  (off)");
+        if (!isOn(entry)) label.append("  (off)");
         int textY = entry.bounds.y() - this.font.lineHeight - 3;
         //Not enough room above the element, so the name goes below it
         if (textY < 1) textY = entry.bounds.bottom() + 3;
         graphics.text(this.font, label.toString(), entry.bounds.x(), textY, ui.color(ThemeColor.TEXT), true);
     }
 
-    private void drawHint(GuiGraphicsExtractor graphics) {
-        String first = "Drag an element to move it. Scroll over it to resize it.";
-        String second = "Click the small square beside it to change its colors, alignment, background and chroma.";
-        String third = "Drag the squares on the sides of a bar to make it wider or narrower.";
-        String fourth = "Ctrl and right-click an element to put its place and size back. Esc or Done saves.";
-        int width = Math.max(Math.max(this.font.width(first), this.font.width(second)),
-                Math.max(this.font.width(third), this.font.width(fourth))) + HINT_PADDING * 2;
-        int height = this.font.lineHeight * 4 + 9 + HINT_PADDING * 2;
+    private void drawHint(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        int lineStep = this.font.lineHeight + 3;
+        int width = TIPS.stream().mapToInt(this.font::width).max().orElse(0) + HINT_PADDING * 2;
+        int height = lineStep * TIPS.size() - 3 + HINT_PADDING * 2;
         Rect panel = new Rect((this.width - width) / 2, HINT_TOP, width, height);
-        ui.box(graphics, panel, ui.color(ThemeColor.FIELD), ui.color(ThemeColor.BORDER));
-        int textX = this.width / 2;
-        graphics.centeredText(this.font, first, textX, panel.y() + HINT_PADDING, ui.color(ThemeColor.TEXT));
-        graphics.centeredText(this.font, second, textX, panel.y() + HINT_PADDING + this.font.lineHeight + 3,
-                ui.color(ThemeColor.TEXT));
-        graphics.centeredText(this.font, third, textX, panel.y() + HINT_PADDING + (this.font.lineHeight + 3) * 2,
-                ui.color(ThemeColor.TEXT));
-        graphics.centeredText(this.font, fourth, textX, panel.y() + HINT_PADDING + (this.font.lineHeight + 3) * 3,
-                ui.color(ThemeColor.TEXT_DIM));
+        float opacity = panel.contains(mouseX, mouseY) ? TIPS_HOVER_OPACITY : 1f;
+        ui.box(graphics, panel, faded(ThemeColor.FIELD, opacity), faded(ThemeColor.BORDER, opacity));
+        int textY = panel.y() + HINT_PADDING;
+        for (String tip : TIPS) {
+            graphics.centeredText(this.font, tip, this.width / 2, textY, faded(ThemeColor.TEXT, opacity));
+            textY += lineStep;
+        }
+    }
+
+    private int faded(ThemeColor color, float opacity) {
+        int argb = ui.color(color);
+        return GuiTheme.withAlpha(argb, Math.round((argb >>> 24) * opacity));
     }
 
     /**
-     * Starts dragging the element under the cursor, resets it on a Ctrl and right-click, or presses a button.
+     * Starts dragging the element under the cursor, opens its settings on a right-click, resets it on a
+     * Ctrl and right-click, or presses a button.
      *
      * @param event       the mouse event
      * @param doubleClick whether this was a double click
@@ -360,15 +422,25 @@ public class HudEditScreen extends Screen {
                 return true;
             }
             if (tipsButton().contains(x, y)) {
-                showTips = !showTips;
+                options.setShowTips(!options.showTips());
                 return true;
             }
-            if (doneButton().contains(x, y)) {
-                onClose();
+            if (showAllButton().contains(x, y)) {
+                options.setShowAll(!options.showAll());
+                refilter();
+                return true;
+            }
+            if (islandButton().contains(x, y)) {
+                options.nextIsland(all.stream().map(entry -> entry.feature.getIsland()).toList());
+                refilter();
+                return true;
+            }
+            if (cancelButton().contains(x, y)) {
+                HudLayout.current().restore(before);
                 return true;
             }
             if (resetButton().contains(x, y)) {
-                HudLayout.current().resetAll();
+                resetShown();
                 return true;
             }
         }
@@ -397,6 +469,10 @@ public class HudEditScreen extends Screen {
         //Ctrl and right-click, so a stray right-click never throws away a place that took a while to set
         if (event.button() == RIGHT_BUTTON && event.hasControlDown()) {
             HudLayout.current().reset(hit.widget.id());
+            return true;
+        }
+        if (event.button() == RIGHT_BUTTON) {
+            openSettings(hit);
             return true;
         }
         return super.mouseClicked(event, doubleClick);
@@ -564,7 +640,7 @@ public class HudEditScreen extends Screen {
     @Override
     public void onClose() {
         if (this.minecraft != null) {
-            this.minecraft.setScreenAndShow(this.parent);
+            this.minecraft.gui.setScreen(this.parent);
         }
     }
 }

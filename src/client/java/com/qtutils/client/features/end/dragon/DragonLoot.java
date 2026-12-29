@@ -1,5 +1,6 @@
 package com.qtutils.client.features.end.dragon;
 
+import com.qtutils.client.features.end.Rarity;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -74,8 +75,8 @@ public final class DragonLoot {
      * The rarity of an Ender Dragon pet that dropped.
      */
     public enum Pet {
-        EPIC("Epic Ender Dragon Pet", 0xAA00AA),
-        LEGENDARY("Legendary Ender Dragon Pet", 0xFFAA00);
+        EPIC("Epic Ender Dragon Pet", Rarity.EPIC.rgb()),
+        LEGENDARY("Legendary Ender Dragon Pet", Rarity.LEGENDARY.rgb());
 
         private final String display;
         private final int rgb;

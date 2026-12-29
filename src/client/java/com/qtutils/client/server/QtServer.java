@@ -36,8 +36,12 @@ public final class QtServer {
      * @return the request, ready for its method and headers
      */
     public static HttpRequest.Builder request(String path) {
+        return openRequest(path).timeout(Duration.ofSeconds(20));
+    }
+
+    //The same without a time limit, for an answer that goes on
+    static HttpRequest.Builder openRequest(String path) {
         return HttpRequest.newBuilder(URI.create(ADDRESS + path))
-                .timeout(Duration.ofSeconds(20))
                 .header("User-Agent", ModInfo.ID + "/" + ModInfo.version());
     }
 

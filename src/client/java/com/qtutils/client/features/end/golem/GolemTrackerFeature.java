@@ -1,5 +1,6 @@
 package com.qtutils.client.features.end.golem;
 
+import com.qtutils.client.features.end.Rarity;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -10,6 +11,8 @@ import com.qtutils.client.features.end.boss.BossEvents.Boss;
 import com.qtutils.client.features.end.boss.LootScan;
 import com.qtutils.client.features.end.boss.LootWindow;
 import com.qtutils.client.chat.QtChat;
+import com.qtutils.client.config.ConfigFolder;
+import com.qtutils.client.config.PropertiesFile;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
@@ -23,7 +26,6 @@ import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -31,12 +33,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
 
-import java.io.IOException;
-import java.io.StringReader;
-import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -61,7 +57,6 @@ import java.util.function.Supplier;
  */
 public final class GolemTrackerFeature extends Feature {
 
-    private static final String FILE_NAME = "qtutils-golem-tracker.properties";
     private static final String WIDGET_ID = "golem_tracker";
     //The chat line when you break an end crystal in a dragon fight
     private static final String CRYSTAL_DESTROYED = "\u262C You destroyed an Ender Crystal!";
@@ -80,6 +75,7 @@ public final class GolemTrackerFeature extends Feature {
      */
     private record StatLine(BooleanSetting shown, String label, Supplier<String> value) {}
 
+    private final PropertiesFile file = new PropertiesFile(ConfigFolder.file("qtutils-golem-tracker.properties"), "QTUtils Golem Tracker");
     private final GolemStats stats = new GolemStats();
     private final GolemLootTally loot = new GolemLootTally();
     //Labels already shown in debug mode for this kill, by entity id
@@ -104,7 +100,7 @@ public final class GolemTrackerFeature extends Feature {
      */
     public GolemTrackerFeature(BossEvents bosses, LootScan<GolemLootParser.Drop> drops) {
         super("Golem Tracker",
-                "Counts even while this is off.",
+                "Shows your golem kills, fight stats and drops.",
                 Category.END, false);
         observeTabList(tab -> inTheEnd = AREA_THE_END.equals(tab.area()));
         this.endOnly = registerSetting(new BooleanSetting("Only in The End",
@@ -120,7 +116,7 @@ public final class GolemTrackerFeature extends Feature {
         this.showDropRate = registerSetting(new BooleanSetting("Show Droprate",
                 "", false));
         this.countCrystals = registerSetting(new BooleanSetting("Count Dragon Crystals",
-                "Crystal Fragments from end crystals you break.",
+                "Adds the Crystal Fragments you get from end crystals you break.",
                 false));
         for (GolemLootItem item : GolemLootItem.values()) {
             lootShown.put(item, registerSetting(new BooleanSetting(item.display(), "", false)));
@@ -128,15 +124,16 @@ public final class GolemTrackerFeature extends Feature {
         registerHudWidget(new TrackerCard());
         load();
         observeChat((text, now, hidden) -> onChat(text));
-        bosses.onDeath(Boss.GOLEM, this::countKill);
-        bosses.onGolemSpawnWait(wait -> {
+        observeHiddenChat((text, now, hidden) -> onChat(text));
+        bosses.onDeath(Boss.GOLEM, guard().consumer(this::countKill));
+        bosses.onGolemSpawnWait(wait -> guard().run(() -> {
             stats.recordSpawn(wait);
             markDirty();
-        });
-        drops.onDrop(drop -> {
+        }));
+        drops.onDrop(guard().consumer(drop -> {
             if (killCounted) countDrop(drop);
-        });
-        drops.onLabel(this::reportLabel);
+        }));
+        drops.onLabel((entity, distance, reading) -> guard().run(() -> reportLabel(entity, distance, reading)));
     }
 
     //Adds a stat line and its switch
@@ -248,7 +245,7 @@ public final class GolemTrackerFeature extends Feature {
     //A loot line: the name in its in-game color, the count, and the drop rate if asked for
     private Component lootLine(GolemLootItem item, TrackerCard card) {
         MutableComponent line = Component.empty();
-        if (item.rarity() == GolemLootItem.Rarity.CHROMA) {
+        if (item.rarity() == Rarity.CHROMA) {
             line.append(HudText.chroma(item.display(), false));
         } else {
             line.append(Component.literal(item.display()).withColor(item.rarity().rgb()));
@@ -280,6 +277,11 @@ public final class GolemTrackerFeature extends Feature {
         @Override
         public boolean isShown() {
             if (endOnly.getValue() && !inTheEnd) return false;
+            return isSwitchedOn();
+        }
+
+        @Override
+        public boolean isSwitchedOn() {
             for (StatLine stat : statLines) {
                 if (stat.shown().getValue()) return true;
             }
@@ -401,36 +403,19 @@ public final class GolemTrackerFeature extends Feature {
         return millis <= 0 ? "-" : FightClock.format(millis);
     }
 
-    private static Path file() {
-        return FabricLoader.getInstance().getConfigDir().resolve(FILE_NAME);
-    }
-
     private void load() {
-        Path file = file();
-        if (!Files.isRegularFile(file)) return;
-        try {
-            Properties properties = new Properties();
-            properties.load(new StringReader(Files.readString(file, StandardCharsets.UTF_8)));
+        file.load(properties -> {
             stats.load(properties);
             loot.load(properties);
-        } catch (IOException | RuntimeException exception) {
-            //A damaged file starts the totals over
-        }
+        });
     }
 
     private void save() {
-        dirty = false;
-        dirtyTicks = 0;
         Properties properties = new Properties();
         stats.save(properties);
         loot.save(properties);
-        try {
-            StringWriter text = new StringWriter();
-            properties.store(text, "QTUtils Golem Tracker");
-            Files.writeString(file(), text.toString(), StandardCharsets.UTF_8);
-        } catch (IOException exception) {
-            //The totals are tried again with the next change
-            dirty = true;
-        }
+        //Totals that could not be written are tried again
+        dirty = !file.save(properties);
+        dirtyTicks = 0;
     }
 }

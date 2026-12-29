@@ -22,6 +22,7 @@ final class UiContext {
     private final GuiTheme theme = GuiTheme.current();
     private final Runnable onThemeCommitted;
     private final Runnable onLayoutChanged;
+    private final Runnable saver;
     private TextField focused;
     private ColorHost colorHost;
 
@@ -52,6 +53,19 @@ final class UiContext {
      * @param onLayoutChanged  called when a row changed its own height, such as an opened drop-down
      */
     UiContext(Font font, Runnable onThemeCommitted, Runnable onLayoutChanged) {
+        this(font, onThemeCommitted, onLayoutChanged, () -> ConfigManager.save(QTUtilsClient.FEATURES));
+    }
+
+    /**
+     * Creates the shared state for a window that saves something other than the settings.
+     *
+     * @param font             the font
+     * @param onThemeCommitted called when a theme value is final
+     * @param onLayoutChanged  called when a row changed its own height
+     * @param saver            saves what the window edits
+     */
+    UiContext(Font font, Runnable onThemeCommitted, Runnable onLayoutChanged, Runnable saver) {
+        this.saver = saver;
         this.font = font;
         this.onThemeCommitted = onThemeCommitted;
         this.onLayoutChanged = onLayoutChanged;
@@ -144,10 +158,10 @@ final class UiContext {
     }
 
     /**
-     * Saves every feature and setting to the config file.
+     * Saves what the window edits: every feature and setting, or the lists.
      */
     void save() {
-        ConfigManager.save(QTUtilsClient.FEATURES);
+        saver.run();
     }
 
     /**

@@ -76,15 +76,6 @@ public final class TickCountdown {
     }
 
     /**
-     * Returns the time left, on a healthy server's clock.
-     *
-     * @return the seconds left
-     */
-    public double remainingSeconds() {
-        return remainingTicks() / (double) ServerClock.TICKS_PER_SYNC;
-    }
-
-    /**
      * Writes the time left with one decimal, like {@code 7.3s}.
      *
      * @return the time left as text

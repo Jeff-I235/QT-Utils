@@ -65,15 +65,6 @@ public class IntSetting extends Setting<Integer> {
     }
 
     /**
-     * Returns the display unit suffix for this setting.
-     *
-     * @return the unit suffix string
-     */
-    public String getSuffix() {
-        return suffix;
-    }
-
-    /**
      * Clamps the incoming integer to {@code [min, max]} before storing it.
      *
      * @param value the requested integer value
@@ -129,17 +120,43 @@ public class IntSetting extends Setting<Integer> {
     }
 
     /**
-     * Formats the current value for display, with its unit and, for tick values, the seconds.
+     * Returns the value as the player reads and types it, without its unit.
      *
-     * @return the display text, such as {@code "25 ticks (1.25s)"} or {@code "8 px"}
+     * @return the text, such as {@code 25}, {@code 1.50} or {@code Unlimited}
      */
-    public String formatValue() {
-        int current = getValue();
-        if (unlimitedAtMax && current >= max) return "Unlimited";
-        String text = displayDivisor > 1
-                ? String.format(Locale.ROOT, "%.2f", current / (double) displayDivisor) + suffix
-                : current + suffix;
-        if (!showSeconds) return text;
-        return text + String.format(Locale.ROOT, " (%.2fs)", current / TICKS_PER_SECOND);
+    public String valueText() {
+        return isUnlimited() ? "Unlimited" : numberText();
+    }
+
+    /**
+     * Returns the value as a number, also when it counts as unlimited.
+     *
+     * @return the text, such as {@code 25} or {@code 1.50}
+     */
+    public String numberText() {
+        if (!isDecimal()) return String.valueOf(getValue());
+        return String.format(Locale.ROOT, "%.2f", getValue() / (double) displayDivisor);
+    }
+
+    /**
+     * Returns what goes after the number: its unit and, for tick values, the seconds.
+     *
+     * @return the text, such as {@code "ticks (1.25s)"}, possibly empty
+     */
+    public String unitText() {
+        if (!showSeconds) return suffix.trim();
+        return suffix.trim() + String.format(Locale.ROOT, " (%.2fs)", getValue() / TICKS_PER_SECOND);
+    }
+
+    public boolean isUnlimited() {
+        return unlimitedAtMax && getValue() >= max;
+    }
+
+    public boolean isDecimal() {
+        return displayDivisor > 1;
+    }
+
+    public int getDisplayDivisor() {
+        return displayDivisor;
     }
 }

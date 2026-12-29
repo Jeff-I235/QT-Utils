@@ -27,12 +27,15 @@ public final class ServerChat {
     }
 
     /**
-     * Tells whether commands can be sent right now.
+     * Sends a chat message to the server as if the player typed it.
      *
-     * @return {@code true} when the player is connected
+     * @param message the message, which is not a command
+     * @return {@code true} if it was sent, {@code false} when there is no connection
      */
-    public static boolean isConnected() {
+    public static boolean sendMessage(String message) {
         LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && player.connection != null;
+        if (player == null || player.connection == null || message.isBlank()) return false;
+        player.connection.sendChat(message);
+        return true;
     }
 }

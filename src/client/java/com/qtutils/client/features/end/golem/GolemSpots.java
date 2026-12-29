@@ -10,8 +10,6 @@ import java.util.Map;
  */
 public final class GolemSpots {
 
-    //How far across (blocks) a position may be from a spot and still count as it
-    public static final double RADIUS = 6.0;
     //How far above or below (blocks), since the body rises out of the ground as the stages go on
     public static final double HEIGHT = 12.0;
     //How far across (blocks) from a spot the golem's head block is looked for
@@ -75,18 +73,6 @@ public final class GolemSpots {
         int x = (int) Math.floor(at[0]);
         int z = (int) Math.floor(at[2]);
         return new int[] {x - HEAD_RADIUS, x + HEAD_RADIUS, HEAD_MIN_Y, HEAD_MAX_Y, z - HEAD_RADIUS, z + HEAD_RADIUS};
-    }
-
-    /**
-     * Finds the spot a position belongs to: the nearest one within reach.
-     *
-     * @param x the x position
-     * @param y the y position
-     * @param z the z position
-     * @return the spot, or {@code null} if none is close enough
-     */
-    public GolemSpot classify(double x, double y, double z) {
-        return nearest(x, y, z, RADIUS);
     }
 
     /**

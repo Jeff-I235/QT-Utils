@@ -15,9 +15,9 @@ import java.util.List;
 final class AboutTitleRow extends Row {
 
     private static final float TITLE_SCALE = 3f;
-    private static final int TOP_PAD = 16;
-    private static final int TITLE_GAP = 14;
-    private static final int BOTTOM_PAD = 20;
+    private static final int TOP_PAD = 4;
+    private static final int TITLE_GAP = 6;
+    private static final int BOTTOM_PAD = 6;
     private static final int MAX_TEXT_WIDTH = 300;
 
     private final String title;

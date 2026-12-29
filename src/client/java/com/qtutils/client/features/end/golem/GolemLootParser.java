@@ -1,5 +1,6 @@
 package com.qtutils.client.features.end.golem;
 
+import com.qtutils.client.features.end.boss.LootCount;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,11 +21,6 @@ public final class GolemLootParser {
      */
     public record Drop(GolemLootItem item, int count) {}
 
-    private static final Pattern FORMATTING = Pattern.compile("\u00A7.");
-    //A count behind the name: "Crystal Fragment x2", "Crystal Fragment (2)"
-    private static final Pattern COUNT_LAST = Pattern.compile("^(.+?)\\s*(?:x\\s*(\\d[\\d,]*)|\\((\\d[\\d,]*)\\))$");
-    //A count in front of the name: "2x Crystal Fragment"
-    private static final Pattern COUNT_FIRST = Pattern.compile("^(\\d[\\d,]*)\\s*x\\s+(.+)$");
     //A pet label: "[Lvl 1] Golem"
     private static final Pattern PET = Pattern.compile("(?i)^\\[lvl \\d+]\\s*golem$");
     private static final String EPIC_CODE = "\u00A75";
@@ -45,22 +41,9 @@ public final class GolemLootParser {
      */
     public static Drop parse(String label) {
         if (label == null) return null;
-        String plain = FORMATTING.matcher(label).replaceAll("").trim();
-        if (plain.isEmpty()) return null;
-        int count = 1;
-        String name = plain;
-        Matcher last = COUNT_LAST.matcher(plain);
-        Matcher first = COUNT_FIRST.matcher(plain);
-        if (last.matches()) {
-            name = last.group(1);
-            count = number(last.group(2) != null ? last.group(2) : last.group(3));
-        } else if (first.matches()) {
-            count = number(first.group(1));
-            name = first.group(2);
-        }
-        GolemLootItem item = itemFor(name.trim(), label);
-        if (item == null || count <= 0) return null;
-        return new Drop(item, count);
+        LootCount loot = LootCount.of(label);
+        GolemLootItem item = itemFor(loot.name(), label);
+        return item == null || loot.count() <= 0 ? null : new Drop(item, loot.count());
     }
 
     //The item a plain name stands for; the color only matters for the pet
@@ -94,16 +77,8 @@ public final class GolemLootParser {
      */
     public static int shardsIn(String line) {
         if (line == null) return 0;
-        Matcher matcher = SHARD_MESSAGE.matcher(FORMATTING.matcher(line).replaceAll("").trim());
+        Matcher matcher = SHARD_MESSAGE.matcher(LootCount.plain(line));
         if (!matcher.find()) return 0;
-        return matcher.group(1) == null ? 1 : Math.max(1, number(matcher.group(1)));
-    }
-
-    private static int number(String digits) {
-        try {
-            return Math.min(1_000_000, Integer.parseInt(digits.replace(",", "")));
-        } catch (NumberFormatException exception) {
-            return 0;
-        }
+        return matcher.group(1) == null ? 1 : Math.max(1, LootCount.number(matcher.group(1)));
     }
 }

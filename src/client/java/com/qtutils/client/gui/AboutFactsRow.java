@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
  */
 final class AboutFactsRow extends Row {
 
-    private static final int HEIGHT = 30;
+    private static final int HEIGHT = 20;
 
     private final String version;
     private final String author;
@@ -46,7 +46,7 @@ final class AboutFactsRow extends Row {
         Component left = Component.literal("V. " + version).withStyle(ChatFormatting.BOLD);
         graphics.centeredText(ui.font, left, bounds.x() + halfWidth / 2, y, ui.color(ThemeColor.TEXT));
 
-        Component right = Component.literal("Made by ").withStyle(ChatFormatting.BOLD)
+        Component right = Component.literal("Designed by ").withStyle(ChatFormatting.BOLD)
                 .append(Component.literal(author).withColor(ui.color(ThemeColor.ACCENT)));
         graphics.centeredText(ui.font, right, bounds.x() + halfWidth + halfWidth / 2, y, ui.color(ThemeColor.TEXT));
     }

@@ -20,6 +20,11 @@ public final class MenuWatcher {
 
     private final List<MenuObserver> observers = new ArrayList<>();
     private String lastContent = "";
+    //What was in the menu at the last look. The server puts a new stack in a slot it changes, so the same stacks are the same menu
+    private AbstractContainerMenu lastMenu;
+    private String lastTitle = "";
+    private final List<ItemStack> lastStacks = new ArrayList<>();
+    private final List<Integer> lastCounts = new ArrayList<>();
 
     //Creates a watcher with no observers
     public MenuWatcher() {
@@ -43,11 +48,12 @@ public final class MenuWatcher {
     public void poll(Minecraft client, long now) {
         Screen screen = client.gui.screen();
         if (!(screen instanceof AbstractContainerScreen<?> container)) {
-            lastContent = "";
+            if (lastMenu != null) forget();
             return;
         }
         Component titleComponent = screen.getTitle();
         String title = titleComponent.getString();
+        if (!hasNewStacks(container.getMenu(), title)) return;
         List<ItemSnapshot> items = menuItems(container);
         String content = title + items;
         if (content.equals(lastContent)) return;
@@ -55,6 +61,40 @@ public final class MenuWatcher {
         for (MenuObserver observer : observers) {
             observer.onMenu(title, items, now);
         }
+    }
+
+    private void forget() {
+        lastContent = "";
+        lastMenu = null;
+        lastTitle = "";
+        lastStacks.clear();
+        lastCounts.clear();
+    }
+
+    //Notes the menu's stacks, and says whether any of them is another one than at the last look. Reading their text is the slow part
+    private boolean hasNewStacks(AbstractContainerMenu menu, String title) {
+        boolean changed = menu != lastMenu || !title.equals(lastTitle) || lastStacks.size() != menu.slots.size();
+        if (changed) {
+            lastMenu = menu;
+            lastTitle = title;
+            lastStacks.clear();
+            lastCounts.clear();
+        }
+        boolean found = changed;
+        for (int i = 0; i < menu.slots.size(); i++) {
+            Slot slot = menu.slots.get(i);
+            //The player's own items are not read
+            ItemStack stack = slot.container instanceof Inventory ? ItemStack.EMPTY : slot.getItem();
+            if (changed) {
+                lastStacks.add(stack);
+                lastCounts.add(stack.getCount());
+            } else if (stack != lastStacks.get(i) || stack.getCount() != lastCounts.get(i)) {
+                lastStacks.set(i, stack);
+                lastCounts.set(i, stack.getCount());
+                found = true;
+            }
+        }
+        return found;
     }
 
     /**

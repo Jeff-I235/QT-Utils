@@ -37,7 +37,7 @@ public class CustomHandFeature extends Feature {
      */
     public CustomHandFeature() {
         super("Custom Hand",
-                "Only changes what you see.",
+                "Changes how your hand looks in first person.",
                 Category.VISUALS, false);
         registerSetting(new HeadingSetting("Position"));
         this.positionX = registerSetting(new IntSetting("Position X",
@@ -74,7 +74,7 @@ public class CustomHandFeature extends Feature {
                 "",
                 false));
         this.blockHit = registerSetting(new BooleanSetting("1.7 Block Hit",
-                "The old sword blocking pose.",
+                "Shows the old sword blocking pose.",
                 false));
         instance = this;
     }

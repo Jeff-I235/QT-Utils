@@ -26,7 +26,7 @@ public class HudFpsLimiterFeature extends Feature {
                 "Redraws the HUD less often for better performance.",
                 Category.VISUALS, false);
         this.hudFps = registerSetting(new IntSetting("HUD FPS",
-                "",
+                "How many times a second the HUD updates.",
                 DEFAULT_FPS, HudCacheMath.MIN_FPS, HudCacheMath.UNLIMITED_FPS, FPS_STEP, " fps").unlimitedAtMax());
         instance = this;
     }

@@ -1,5 +1,6 @@
 package com.qtutils.client.gui;
 
+import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.ChoiceSetting;
@@ -9,6 +10,7 @@ import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -16,13 +18,18 @@ import java.util.Set;
 
 /**
  * The page of one feature, or of one part of it: its on and off switch, one row for each of its
- * settings (a heading setting starts a group), then the feature's buttons, if it has any.
+ * settings (a heading setting starts a group), then the feature's buttons, if it has any. The
+ * features that need it follow, each under a heading.
  */
 final class FeaturePage extends Page {
+
+    private static final String STOPPED = "Stopped by an error. Restart the game to use it again.";
 
     private final Feature feature;
     private final Feature.Part part;
     private final List<Row> rows = new ArrayList<>();
+    //The row of each setting, and of each feature switched on this page
+    private final Map<Object, Row> rowOf = new HashMap<>();
 
     /**
      * Builds the page of a feature with a single page.
@@ -46,32 +53,59 @@ final class FeaturePage extends Page {
         this.feature = feature;
         this.part = part;
         List<Setting<?>> settings;
+        List<Feature> dependents = List.of();
         if (part == null) {
-            rows.add(new ToggleRow(ui, feature.getSwitchName(), "",
-                    feature::isEnabled, value -> {
-                        feature.setEnabled(value);
-                        ui.save();
-                    }));
+            dependents = QTUtilsClient.FEATURES.dependentsOf(feature);
+            addSwitch(ui, feature, dependents.isEmpty() ? "" : "Turning this off turns off everything below.");
             settings = feature.getSettings();
         } else {
             rows.add(new ToggleRow(ui, feature.getSwitchName(), "",
-                    () -> feature.isPartOn(part), value -> {
+                    () -> feature.isPartSwitchedOn(part), value -> {
                         feature.setPartEnabled(part, value);
                         ui.save();
                     }));
             settings = settingsOf(feature, part);
         }
-        for (Setting<?> setting : settings) {
-            Row row = rowFor(ui, setting);
-            if (row == null) continue;
-            if (setting.isAyor()) row.markRisky();
-            rows.add(row);
-        }
+        addSettings(ui, settings);
         List<Feature.Part> parts = feature.getParts();
         if (part == null || part == parts.get(parts.size() - 1)) {
             for (Map.Entry<String, Runnable> action : feature.getPageActions().entrySet()) {
-                rows.add(new ConfirmButtonRow(ui, action.getKey(), action.getValue()));
+                rows.add(new ConfirmButtonRow(ui, action.getKey(), () -> feature.guard().attempt(action.getValue())));
             }
+        }
+        for (Feature dependent : dependents) {
+            rows.add(new HeadingRow(ui, dependent.getPageTitle()));
+            addSwitch(ui, dependent, dependent.getDescription());
+            addSettings(ui, dependent.getSettings());
+        }
+    }
+
+    private void addSwitch(UiContext ui, Feature feature, String description) {
+        Row row = new ToggleRow(ui, feature.getSwitchName(), description, feature::isSwitchedOn, value -> {
+            QTUtilsClient.FEATURES.switchTo(feature, value);
+            ui.save();
+        });
+        rowOf.put(feature, row);
+        rows.add(row);
+    }
+
+    /**
+     * Returns the row that switches something on: a setting, or a feature as a whole.
+     *
+     * @param target the setting or the feature
+     * @return the row, or {@code null} if it is not on this page
+     */
+    Row rowOf(Object target) {
+        return rowOf.get(target);
+    }
+
+    private void addSettings(UiContext ui, List<Setting<?>> settings) {
+        for (Setting<?> setting : settings) {
+            Row row = setting.isHidden() ? null : rowFor(ui, setting);
+            if (row == null) continue;
+            if (setting.isAyor()) row.markRisky();
+            rowOf.put(setting, row);
+            rows.add(row);
         }
     }
 
@@ -121,6 +155,7 @@ final class FeaturePage extends Page {
 
     @Override
     String description() {
+        if (feature.isStopped()) return STOPPED;
         return part == null ? feature.getDescription() : part.description();
     }
 

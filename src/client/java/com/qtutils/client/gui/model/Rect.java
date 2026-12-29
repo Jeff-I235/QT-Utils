@@ -54,24 +54,4 @@ public record Rect(int x, int y, int w, int h) {
     public Rect inset(int left, int top, int right, int bottom) {
         return new Rect(x + left, y + top, Math.max(0, w - left - right), Math.max(0, h - top - bottom));
     }
-
-    /**
-     * Returns the same rectangle moved to another top edge.
-     *
-     * @param newY the new top edge
-     * @return the moved rectangle
-     */
-    public Rect withY(int newY) {
-        return new Rect(x, newY, w, h);
-    }
-
-    /**
-     * Returns the same rectangle with another height.
-     *
-     * @param newH the new height
-     * @return the resized rectangle
-     */
-    public Rect withHeight(int newH) {
-        return new Rect(x, y, w, newH);
-    }
 }

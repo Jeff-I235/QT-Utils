@@ -2,6 +2,7 @@ package com.qtutils.client.gui.model;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -31,6 +32,13 @@ public final class HudLayout {
      * @param scale the size in percent
      */
     public record Placement(double x, double y, int scale) {}
+
+    /**
+     * Every element's place, size and look at one moment, to go back to. See {@link #state()}.
+     */
+    public record State(Map<String, Placement> placements, Map<String, Integer> accents, Map<String, Integer> primaries,
+                        Map<String, HudAlign> aligns, Map<String, Boolean> backgrounds, Map<String, Boolean> chromas,
+                        Map<String, Boolean> secondaryChromas, Map<String, List<Integer>> sizes) {}
 
     private static final HudLayout CURRENT = new HudLayout();
 
@@ -85,13 +93,37 @@ public final class HudLayout {
     }
 
     /**
-     * Tells whether an id was registered.
+     * Copies how everything is now. Two copies are equal if nothing changed between them.
      *
-     * @param id the element id
-     * @return {@code true} if known
+     * @return the copy, which later changes do not touch
      */
-    public boolean isRegistered(String id) {
-        return defaults.containsKey(id);
+    public State state() {
+        Map<String, List<Integer>> sizeCopy = new LinkedHashMap<>();
+        sizes.forEach((id, size) -> sizeCopy.put(id, List.of(size[0], size[1])));
+        return new State(new LinkedHashMap<>(placements), new LinkedHashMap<>(accents), new LinkedHashMap<>(primaries),
+                new LinkedHashMap<>(aligns), new LinkedHashMap<>(backgrounds), new LinkedHashMap<>(chromas),
+                new LinkedHashMap<>(secondaryChromas), sizeCopy);
+    }
+
+    /**
+     * Puts everything back to how it was.
+     *
+     * @param state what {@link #state()} returned then
+     */
+    public void restore(State state) {
+        //Every element has these, so an element added since keeps its own
+        placements.putAll(state.placements());
+        aligns.putAll(state.aligns());
+        backgrounds.putAll(state.backgrounds());
+        chromas.putAll(state.chromas());
+        secondaryChromas.putAll(state.secondaryChromas());
+        //Only elements that were changed have these
+        accents.clear();
+        accents.putAll(state.accents());
+        primaries.clear();
+        primaries.putAll(state.primaries());
+        sizes.clear();
+        state.sizes().forEach((id, size) -> sizes.put(id, new int[]{size.get(0), size.get(1)}));
     }
 
     /**
@@ -228,15 +260,6 @@ public final class HudLayout {
      */
     public boolean isAccentDefault(String id) {
         return !accents.containsKey(id);
-    }
-
-    /**
-     * Returns the elements that have an accent color of their own, for saving.
-     *
-     * @return id to color, in the order they were set
-     */
-    public Map<String, Integer> savedAccents() {
-        return new LinkedHashMap<>(accents);
     }
 
     /**

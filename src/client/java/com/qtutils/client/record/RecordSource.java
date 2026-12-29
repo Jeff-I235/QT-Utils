@@ -6,6 +6,7 @@ package com.qtutils.client.record;
 public enum RecordSource {
 
     ZEALOT(Group.TRACKER, "Zealot Replay Lines", "The lines the replay tool reads. Needs the Zealot Tracker on."),
+    LOBBY_ZEALOTS(Group.TRACKER, "Lobby Zealot Lines", "Zealot deaths and where you are, to combine with another player's. Needs Lobby Zealots on."),
 
     ENTITIES(Group.VIEW, "Entities", "Each entity that appears, changes or goes, and who shot projectiles."),
     POSITIONS(Group.VIEW, "Positions", "Where you and nearby entities are, twice a second."),
@@ -16,6 +17,7 @@ public enum RecordSource {
     MENUS(Group.VIEW, "Screens & Menus", "Each screen opened, with the items in menus."),
     INVENTORY(Group.VIEW, "Inventory", "Your items and held slot whenever they change."),
     BLOCKS_AROUND(Group.VIEW, "Blocks Around You", "Which blocks you can see near you, as you move."),
+    CHUNK_TIMES(Group.VIEW, "Chunk Times", "How fast the world fills in after you join a lobby."),
 
     ENTITY_SPAWNS(Group.PACKETS, "Entity Spawns", "Entities added, removed and picked up."),
     ENTITY_MOVES(Group.PACKETS, "Entity Movement", "Moves, teleports and velocity. Large."),

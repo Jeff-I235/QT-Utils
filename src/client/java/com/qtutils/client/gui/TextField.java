@@ -9,6 +9,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -22,7 +23,10 @@ final class TextField {
     private final Consumer<String> onCommit;
     private Rect bounds = Rect.EMPTY;
     private boolean numeric;
+    private boolean decimal;
     private boolean clearOnEscape;
+    private boolean flat;
+    private BooleanSupplier dimmed = () -> false;
     private String hint;
     private String committed = "";
     private boolean hit;
@@ -53,6 +57,12 @@ final class TextField {
         return this;
     }
 
+    //Lets a numeric field take a point as well
+    TextField decimal() {
+        this.decimal = true;
+        return this;
+    }
+
     /**
      * Makes Escape clear the text instead of putting the old text back, and pass through when
      * the field is already empty. For a search box.
@@ -61,6 +71,18 @@ final class TextField {
      */
     TextField clearOnEscape() {
         this.clearOnEscape = true;
+        return this;
+    }
+
+    /**
+     * Makes the field look like plain text until the cursor is over it or it is being edited. For a table.
+     *
+     * @param dimmed tells whether the text is gray
+     * @return this field
+     */
+    TextField flat(BooleanSupplier dimmed) {
+        this.flat = true;
+        this.dimmed = dimmed;
         return this;
     }
 
@@ -185,8 +207,8 @@ final class TextField {
      */
     void render(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int border = box.isFocused() ? ui.color(ThemeColor.ACCENT) : ui.color(ThemeColor.BORDER);
-        ui.box(graphics, bounds, ui.color(ThemeColor.FIELD), border);
-        box.setTextColor(ui.color(ThemeColor.TEXT));
+        if (!flat || box.isFocused() || bounds.contains(mouseX, mouseY)) ui.box(graphics, bounds, ui.color(ThemeColor.FIELD), border);
+        box.setTextColor(ui.color(dimmed.getAsBoolean() ? ThemeColor.TEXT_DIM : ThemeColor.TEXT));
         if (hint != null) {
             box.setHint(Component.literal(hint).withStyle(style -> style.withColor(ui.color(ThemeColor.TEXT_DIM) & 0xFFFFFF)));
         }
@@ -242,7 +264,7 @@ final class TextField {
      */
     boolean charTyped(CharacterEvent event) {
         if (!box.isFocused()) return false;
-        if (numeric && !Character.isDigit(event.codepoint()) && event.codepoint() != '-') return true;
+        if (numeric && !Character.isDigit(event.codepoint()) && event.codepoint() != '-' && !(decimal && event.codepoint() == '.')) return true;
         return box.charTyped(event);
     }
 }

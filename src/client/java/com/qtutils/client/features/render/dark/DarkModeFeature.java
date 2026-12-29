@@ -1,11 +1,14 @@
 package com.qtutils.client.features.render.dark;
 
+import com.qtutils.client.data.TabList;
 import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.features.warp.WarpIslands;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 
 import java.util.EnumMap;
 import java.util.Locale;
@@ -20,14 +23,21 @@ public final class DarkModeFeature extends Feature {
     //How long a slider must stand still before the world is drawn again (20 ticks = 1 second)
     private static final int SETTLE_TICKS = 10;
     private static final int DEFAULT_BRIGHTNESS = 30;
+    //After this long in a world, an area row that never changed is taken to be about this one
+    private static final int STALE_TICKS = 60;
 
     //The settings of one area
     private record Choice(BooleanSetting on, IntSetting brightness) {}
 
     private final Map<DarkArea, Choice> choices = new EnumMap<>(DarkArea.class);
     private final ShadeSwitch shade = new ShadeSwitch(SETTLE_TICKS);
-    //The island the player is on, as WarpIslands.areaKey writes it
-    private String island = "";
+    private final IslandWatch islands = new IslandWatch();
+    private ClientLevel lastLevel;
+    private int ticksInLevel;
+    //The tab list's area row now, the last one there was, and the one left over from the world before
+    private TabList.Line areaLine;
+    private TabList.Line lastAreaLine;
+    private TabList.Line staleAreaLine;
     private boolean reloadAsked;
 
     /**
@@ -36,12 +46,7 @@ public final class DarkModeFeature extends Feature {
     public DarkModeFeature() {
         super("Dark Mode", "Turns bright blocks dark grey.", Category.VISUALS, false);
         for (DarkArea area : DarkArea.values()) choices.put(area, addChoice(area));
-        observeTabList(tab -> {
-            //Between two lobbies the tab list names no area; the last one is kept, so the world is not drawn twice
-            String area = tab.area();
-            if (area != null) island = WarpIslands.areaKey(area);
-            else if (!tab.connected()) island = "";
-        });
+        observeTabList(tab -> areaLine = tab.areaLine());
         GreySprites.register();
         DarkBlockModel.register();
     }
@@ -74,7 +79,25 @@ public final class DarkModeFeature extends Feature {
             reloadAsked = true;
             client.reloadResourcePacks();
         }
-        show(client, DarkArea.shades(island, this::brightness));
+        //Between two worlds nothing changes, or the one that is still on screen would
+        if (client.level == null || client.player == null) return;
+        show(client, DarkArea.shades(island(client), this::brightness));
+    }
+
+    //The island the player is on, as WarpIslands.areaKey writes it
+    private String island(Minecraft client) {
+        if (client.level != lastLevel) {
+            lastLevel = client.level;
+            ticksInLevel = 0;
+            staleAreaLine = lastAreaLine;
+            islands.newWorld();
+        }
+        ticksInLevel++;
+        if (areaLine != null) lastAreaLine = areaLine;
+        boolean known = areaLine != null && (!areaLine.equals(staleAreaLine) || ticksInLevel > STALE_TICKS);
+        BlockPos pos = client.player.blockPosition();
+        return islands.update(new IslandWatch.Spot(pos.getX(), pos.getY(), pos.getZ()),
+                known ? WarpIslands.areaKey(TabList.areaName(areaLine)) : null);
     }
 
     //An area's brightness, or null while it is switched off

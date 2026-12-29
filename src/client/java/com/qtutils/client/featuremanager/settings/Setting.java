@@ -15,6 +15,7 @@ public abstract class Setting<T> {
     private T value;
     private String keyOverride;
     private boolean ayor;
+    private boolean hidden;
 
     /**
      * Constructs a new configurable setting with a default value.
@@ -90,6 +91,15 @@ public abstract class Setting<T> {
      */
     public boolean isAyor() {
         return ayor;
+    }
+
+    //Keeps the value in the config without a row in the settings window, for one the mod finds out itself
+    public void hide() {
+        this.hidden = true;
+    }
+
+    public boolean isHidden() {
+        return hidden;
     }
 
     /**

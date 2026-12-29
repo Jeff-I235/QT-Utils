@@ -48,6 +48,11 @@ public record PlayerLook(int rgb, int secondary, boolean chroma, int speed) {
         return rgb < 0;
     }
 
+    //Whether the color changes over time: the rainbow, or two different colors
+    public boolean moves() {
+        return !isUnknown() && (chroma || rgb != secondary);
+    }
+
     private static boolean isHex(String color) {
         return color != null && HEX.matcher(color).matches();
     }

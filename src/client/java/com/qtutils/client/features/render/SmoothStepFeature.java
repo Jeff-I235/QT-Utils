@@ -21,9 +21,9 @@ public final class SmoothStepFeature extends Feature {
     private static SmoothStepFeature instance;
 
     private final BooleanSetting autostep = registerSetting(new BooleanSetting("Autostep Talisman",
-            "Smooth the steps up full blocks that the talisman makes.", true));
+            "Smooths the full blocks the talisman walks you up.", true));
     private final BooleanSetting slabs = registerSetting(new BooleanSetting("Slabs & Stairs",
-            "Smooth walking up slabs and stairs, with or without the talisman.", false));
+            "Smooths walking up slabs and stairs.", false));
     private final IntSetting time = registerSetting(new IntSetting("Smoothing Time",
             "How long the camera takes to glide up one step.", 150, 100, 400, 10, " ms"));
     private final StepSmoother smoother = new StepSmoother();
@@ -51,10 +51,14 @@ public final class SmoothStepFeature extends Feature {
     public static void moved(LocalPlayer player, boolean groundBefore, double rise) {
         SmoothStepFeature feature = instance;
         if (feature == null || !feature.isEnabled()) return;
-        if (!feature.smooths(StepSmoother.kindOf(groundBefore, player.onGround(), rise))) return;
-        if (feature.stepping != player) feature.smoother.clear();
-        feature.stepping = player;
-        feature.smoother.add(rise, player.tickCount);
+        feature.guard().run(() -> feature.add(player, groundBefore, rise));
+    }
+
+    private void add(LocalPlayer player, boolean groundBefore, double rise) {
+        if (!smooths(StepSmoother.kindOf(groundBefore, player.onGround(), rise))) return;
+        if (stepping != player) smoother.clear();
+        stepping = player;
+        smoother.add(rise, player.tickCount);
     }
 
     /**
@@ -65,7 +69,7 @@ public final class SmoothStepFeature extends Feature {
      */
     public static double cameraBelow(float partialTick) {
         SmoothStepFeature feature = instance;
-        return feature == null || !feature.smoother.isActive() ? 0 : feature.below(partialTick);
+        return feature == null || !feature.smoother.isActive() ? 0 : feature.guard().ask(0.0, () -> feature.below(partialTick));
     }
 
     private boolean smooths(StepSmoother.Kind kind) {

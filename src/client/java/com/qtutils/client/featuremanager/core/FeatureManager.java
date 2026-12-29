@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.joml.Matrix3x2f;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,7 +16,7 @@ import java.util.List;
 
 /**
  * Holds every feature and passes each game event on to the ones that are switched on, in the order
- * they were registered.
+ * they were registered. Each is called through its {@link Guard}, so an error in one stops only that one.
  */
 public class FeatureManager {
 
@@ -29,7 +30,39 @@ public class FeatureManager {
     public void register(Feature feature) {
         features.add(feature);
         if (feature.isEnabled()) {
-            feature.onEnable();
+            feature.guard().run(feature::onEnable);
+        }
+    }
+
+    /**
+     * Switches a feature because the player asked for it. Turning one on also turns on what it needs,
+     * and turning one off also turns off everything that needs it.
+     *
+     * @param feature the feature
+     * @param on      the new state
+     */
+    public void switchTo(Feature feature, boolean on) {
+        if (!on) {
+            for (Feature other : dependentsOf(feature)) switchTo(other, false);
+        } else if (feature.getRequirement() != null) {
+            switchTo(feature.getRequirement(), true);
+        }
+        feature.setEnabled(on);
+    }
+
+    //The features that need this one
+    public List<Feature> dependentsOf(Feature feature) {
+        return features.stream().filter(other -> other.getRequirement() == feature).toList();
+    }
+
+    /**
+     * Turns off every feature that needs one that is off. For after loading, which must never turn on
+     * something the player did not turn on.
+     */
+    public void settleRequirements() {
+        for (Feature feature : features) {
+            Feature needed = feature.getRequirement();
+            if (needed != null && !needed.isSwitchedOn()) switchTo(feature, false);
         }
     }
 
@@ -60,11 +93,11 @@ public class FeatureManager {
      *
      * @param text   the message without formatting
      * @param now    the current time in milliseconds
-     * @param hidden {@code true} if another mod cancelled the message
+     * @param hidden {@code true} if a feature or another mod cancelled the message
      */
     public void dispatchChat(String text, long now, boolean hidden) {
         for (Feature feature : features) {
-            if (feature.isEnabled() || feature.tracksWhileDisabled()) feature.deliverChat(text, now, hidden);
+            if (runs(feature)) feature.guard().run(() -> feature.deliverChat(text, now, hidden));
         }
     }
 
@@ -77,7 +110,9 @@ public class FeatureManager {
     public Component dispatchModifyGameMessage(Component message) {
         Component current = message;
         for (Feature feature : features) {
-            if (feature.isEnabled()) current = feature.onModifyGameMessage(current);
+            if (!feature.isEnabled()) continue;
+            Component before = current;
+            current = feature.guard().ask(before, () -> feature.onModifyGameMessage(before));
         }
         return current;
     }
@@ -90,7 +125,7 @@ public class FeatureManager {
     public void dispatchActionBarMessage(Component message) {
         for (Feature feature : features) {
             if (feature.isEnabled()) {
-                feature.onActionBarMessage(message);
+                feature.guard().run(() -> feature.onActionBarMessage(message));
             }
         }
     }
@@ -102,8 +137,21 @@ public class FeatureManager {
      */
     public void dispatchCommandSent(String command) {
         for (Feature feature : features) {
-            if (feature.isEnabled()) feature.onCommandSent(command);
+            if (feature.isEnabled()) feature.guard().run(() -> feature.onCommandSent(command));
         }
+    }
+
+    /**
+     * Asks the enabled features whether a chat message should not be shown.
+     *
+     * @param text the message without formatting
+     * @return {@code true} if one of them hides it
+     */
+    public boolean hidesChat(String text) {
+        for (Feature feature : features) {
+            if (feature.isEnabled() && feature.guard().test(() -> feature.hidesChat(text))) return true;
+        }
+        return false;
     }
 
     /**
@@ -114,7 +162,7 @@ public class FeatureManager {
      */
     public boolean blocksSound(Identifier soundId) {
         for (Feature feature : features) {
-            if (feature.isEnabled() && feature.blocksSound(soundId)) return true;
+            if (feature.isEnabled() && feature.guard().test(() -> feature.blocksSound(soundId))) return true;
         }
         return false;
     }
@@ -132,7 +180,7 @@ public class FeatureManager {
     public void dispatchSoundEvent(Identifier soundId, double x, double y, double z, float volume, float pitch) {
         for (Feature feature : features) {
             if (feature.isEnabled()) {
-                feature.onSoundEvent(soundId, x, y, z, volume, pitch);
+                feature.guard().run(() -> feature.onSoundEvent(soundId, x, y, z, volume, pitch));
             }
         }
     }
@@ -145,13 +193,18 @@ public class FeatureManager {
      */
     public void dispatchClientTick(Minecraft client) {
         GameData data = GameData.shared();
-        data.newTick();
         for (Feature feature : features) {
-            if (feature.isEnabled() || feature.tracksWhileDisabled()) {
+            feature.cleanUpIfStopped();
+            if (!runs(feature)) continue;
+            feature.guard().run(() -> {
                 feature.deliver(data);
                 feature.onClientTick(client);
-            }
+            });
         }
+    }
+
+    private static boolean runs(Feature feature) {
+        return feature.isEnabled() || feature.tracksWhileDisabled() && !feature.isStopped();
     }
 
     /**
@@ -161,11 +214,15 @@ public class FeatureManager {
      * @param partialTick the frame interpolation tick delta
      */
     public void dispatchRenderHud(GuiGraphicsExtractor graphics, float partialTick) {
+        Matrix3x2f start = new Matrix3x2f(graphics.pose());
         for (Feature feature : features) {
-            if (feature.isEnabled()) {
+            if (!feature.isEnabled()) continue;
+            feature.guard().run(() -> {
                 feature.onRenderHud(graphics, partialTick);
                 HudRenderer.drawInGame(graphics, feature.getHudWidgets());
-            }
+            });
+            //An error can leave the drawing moved or scaled for the next one
+            if (feature.isStopped()) graphics.pose().set(start);
         }
     }
 
@@ -174,7 +231,7 @@ public class FeatureManager {
      */
     public void dispatchShutdown() {
         for (Feature feature : features) {
-            feature.onShutdown();
+            feature.guard().attempt(feature::onShutdown);
         }
     }
 
@@ -185,7 +242,7 @@ public class FeatureManager {
      */
     public void registerAllCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         for (Feature feature : features) {
-            feature.registerCommands(dispatcher);
+            feature.guard().attempt(() -> feature.registerCommands(dispatcher));
         }
     }
 }

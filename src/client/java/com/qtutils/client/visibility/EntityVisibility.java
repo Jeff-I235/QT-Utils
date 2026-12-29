@@ -1,5 +1,6 @@
 package com.qtutils.client.visibility;
 
+import com.qtutils.client.featuremanager.core.Guard;
 import com.qtutils.client.rules.TypeRules;
 import net.minecraft.world.entity.Entity;
 
@@ -28,17 +29,18 @@ public final class EntityVisibility {
     /**
      * Adds a rule that hides entities.
      *
+     * @param guard the guard of whatever adds it
      * @param type  the type of entity it is for
      * @param on    whether it applies at the moment, looked at once a tick
      * @param hides whether it hides this one, asked each time one is about to be drawn
      */
-    public <T extends Entity> void hideEntities(Class<T> type, BooleanSupplier on, Predicate<? super T> hides) {
-        entities.add(type, on, entity -> hides.test(entity) ? true : null);
+    public <T extends Entity> void hideEntities(Guard guard, Class<T> type, BooleanSupplier on, Predicate<? super T> hides) {
+        entities.add(type, guard.condition(on), entity -> guard.test(() -> hides.test(entity)) ? true : null);
     }
 
     //Adds a rule that hides floating names, in the same way
-    public <T extends Entity> void hideNameTags(Class<T> type, BooleanSupplier on, Predicate<? super T> hides) {
-        nameTags.add(type, on, entity -> hides.test(entity) ? true : null);
+    public <T extends Entity> void hideNameTags(Guard guard, Class<T> type, BooleanSupplier on, Predicate<? super T> hides) {
+        nameTags.add(type, guard.condition(on), entity -> guard.test(() -> hides.test(entity)) ? true : null);
     }
 
     //Whether an entity is left out of the drawing

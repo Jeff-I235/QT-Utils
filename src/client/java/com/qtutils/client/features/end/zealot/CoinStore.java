@@ -1,10 +1,9 @@
 package com.qtutils.client.features.end.zealot;
 
-import net.fabricmc.loader.api.FabricLoader;
+import com.qtutils.client.config.ConfigFolder;
+import com.qtutils.client.config.SafeFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 //Keeps CoinSources in a file in the config folder, so the next session starts with it
@@ -13,6 +12,7 @@ final class CoinStore {
     private static final long NEVER = -1_000_000_000_000L;
     private static final long SAVE_DELAY_MS = 5_000L;
 
+    private final Path file = ConfigFolder.file("qtutils-coin-data.properties");
     private long changedSince = NEVER;
 
     //Creates a store
@@ -25,14 +25,7 @@ final class CoinStore {
      * @param sources the cache to fill
      */
     void load(CoinSources sources) {
-        Path file = file();
-        if (!Files.isRegularFile(file)) return;
-        try {
-            String text = Files.readString(file, StandardCharsets.UTF_8);
-            sources.load(text);
-        } catch (IOException exception) {
-            //The menus will teach it again
-        }
+        SafeFile.read(file, sources::load);
     }
 
     /**
@@ -47,7 +40,8 @@ final class CoinStore {
         boolean due = changedSince != NEVER && now - changedSince >= SAVE_DELAY_MS;
         if (!due) return;
         changedSince = NEVER;
-        write(sources);
+        //Tried again a little later if it fails
+        if (!write(sources)) changedSince = now;
     }
 
     /**
@@ -68,24 +62,16 @@ final class CoinStore {
      * Writes the data to the file.
      *
      * @param sources the cache
+     * @return {@code false} if it failed
      */
-    private void write(CoinSources sources) {
+    private boolean write(CoinSources sources) {
         String text = sources.save();
-        if (text.isEmpty()) return;
+        if (text.isEmpty()) return true;
         try {
-            Files.writeString(file(), text, StandardCharsets.UTF_8);
+            SafeFile.write(file, text);
+            return true;
         } catch (IOException exception) {
-            //Saving is a convenience only
+            return false;
         }
-    }
-
-    /**
-     * Returns where the data is kept.
-     *
-     * @return the file in the config folder
-     */
-    private static Path file() {
-        Path folder = FabricLoader.getInstance().getConfigDir();
-        return folder.resolve("qtutils-coin-data.properties");
     }
 }

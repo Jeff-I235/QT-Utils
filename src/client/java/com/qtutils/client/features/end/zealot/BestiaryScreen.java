@@ -1,5 +1,6 @@
 package com.qtutils.client.features.end.zealot;
 
+import com.qtutils.client.featuremanager.core.Guard;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -46,10 +47,10 @@ final class BestiaryScreen {
     }
 
     //Hooks the outline drawing into every screen. Call once.
-    void register() {
+    void register(Guard guard) {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
                 ScreenEvents.afterExtract(screen).register(
-                        (current, graphics, mouseX, mouseY, tickProgress) -> draw(current, graphics)));
+                        (current, graphics, mouseX, mouseY, tickProgress) -> guard.run(() -> draw(current, graphics))));
     }
 
     /**
@@ -115,8 +116,9 @@ final class BestiaryScreen {
     private void draw(Screen screen, GuiGraphicsExtractor graphics) {
         if (!active.getAsBoolean()) return;
         if (!(screen instanceof AbstractContainerScreen<?> container)) return;
-        List<BestiaryCheckpoint.Entry> entries = entries(container);
         String title = screen.getTitle().getString();
+        if (!BestiaryCheckpoint.mayLeadOn(title)) return;
+        List<BestiaryCheckpoint.Entry> entries = entries(container);
         BestiaryCheckpoint.Page page = BestiaryCheckpoint.pageOf(title, entries);
         if (page != BestiaryCheckpoint.Page.ROOT && page != BestiaryCheckpoint.Page.THE_END) return;
 

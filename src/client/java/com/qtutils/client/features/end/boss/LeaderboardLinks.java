@@ -26,18 +26,6 @@ public final class LeaderboardLinks {
     }
 
     /**
-     * Finds the player's name on a leaderboard line.
-     *
-     * @param plain the line without formatting
-     * @return the name, or {@code null} if the line is not a damager line
-     */
-    public static String nameIn(String plain) {
-        if (plain == null) return null;
-        Matcher match = LINE.matcher(plain);
-        return match.matches() ? match.group(1) : null;
-    }
-
-    /**
      * Returns the line with its player name clickable. The text and every color stay as they were.
      *
      * @param message the leaderboard line

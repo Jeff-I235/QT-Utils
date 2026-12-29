@@ -21,24 +21,38 @@ public final class MuteSoundsFeature extends Feature {
 
     private final Set<Identifier> muted;
     private final SkyBlockPresence presence = new SkyBlockPresence();
+    private final boolean onlyInVoidstorm;
+    //Whether a Voidstorm is going on, looked at once a tick
+    private boolean voidstorm;
 
-    private MuteSoundsFeature(String name, String description, SoundEvent... sounds) {
+    private MuteSoundsFeature(String name, String description, boolean onlyInVoidstorm, SoundEvent... sounds) {
         super(name, description, Category.GENERAL, false);
+        this.onlyInVoidstorm = onlyInVoidstorm;
         muted = Stream.of(sounds).map(SoundEvent::location).collect(Collectors.toUnmodifiableSet());
         observeSidebar(this::readSidebar);
+        if (onlyInVoidstorm) {
+            observeTabList(tab ->
+                    voidstorm = Voidstorm.isActive(System.currentTimeMillis(), tab.area(), tab.texts()));
+        }
     }
 
     //Standing near a portal, standing in it and going through
     public static MuteSoundsFeature portals() {
-        return new MuteSoundsFeature("Mute Portal Sounds", "Near a portal and going through it, on SkyBlock.",
+        return new MuteSoundsFeature("Mute Portal Sounds", "Mutes the sounds of standing near a portal and going through it, on SkyBlock.", false,
                 SoundEvents.PORTAL_AMBIENT, SoundEvents.PORTAL_TRIGGER, SoundEvents.PORTAL_TRAVEL);
     }
 
     //Being hit and teleporting still sound
     public static MuteSoundsFeature endermen() {
-        return new MuteSoundsFeature("Mute Enderman Sounds", "Ambient, scream, stare and death, on SkyBlock.",
+        return new MuteSoundsFeature("Mute Enderman Sounds", "Mutes their ambient, scream, stare and death sounds on SkyBlock.", false,
                 SoundEvents.ENDERMAN_AMBIENT, SoundEvents.ENDERMAN_SCREAM, SoundEvents.ENDERMAN_STARE,
                 SoundEvents.ENDERMAN_DEATH);
+    }
+
+    //Lightning outside a Voidstorm, such as a slayer boss's, still sounds
+    public static MuteSoundsFeature voidstormThunder() {
+        return new MuteSoundsFeature("Mute Thunder from Voidstorm", "Thunder at other times still plays.", true,
+                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundEvents.LIGHTNING_BOLT_IMPACT);
     }
 
     @Override
@@ -48,7 +62,7 @@ public final class MuteSoundsFeature extends Feature {
 
     @Override
     public boolean blocksSound(Identifier soundId) {
-        return presence.isOnSkyBlock() && muted.contains(soundId);
+        return (!onlyInVoidstorm || voidstorm) && presence.isOnSkyBlock() && muted.contains(soundId);
     }
 
     private void readSidebar(Sidebar sidebar) {

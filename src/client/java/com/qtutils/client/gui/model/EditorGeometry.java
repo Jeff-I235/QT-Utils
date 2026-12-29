@@ -1,5 +1,8 @@
 package com.qtutils.client.gui.model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Where the small parts of the GUI editor go: the color square next to an element and the color
  * panel it opens. No game code.
@@ -25,6 +28,33 @@ public final class EditorGeometry {
         int left = element.x() - gap - size;
         if (left >= 0) return new Rect(left, top, size, size);
         return new Rect(Math.max(0, element.right() - size - 2), top + 2, size, size);
+    }
+
+    /**
+     * Returns the buttons at the bottom of the screen, centered. They go in one row, or in more when
+     * the screen is too narrow for that.
+     *
+     * @param count   how many buttons
+     * @param width   a button's width
+     * @param height  a button's height
+     * @param gap     the space between two buttons, and the least space beside a row
+     * @param margin  the space under the last row
+     * @param screenW the screen width
+     * @param screenH the screen height
+     * @return the rectangles, in order
+     */
+    public static List<Rect> buttons(int count, int width, int height, int gap, int margin, int screenW, int screenH) {
+        int perRow = Math.max(1, Math.min(count, (screenW - gap) / (width + gap)));
+        int rows = (count + perRow - 1) / perRow;
+        List<Rect> buttons = new ArrayList<>();
+        for (int index = 0; index < count; index++) {
+            int row = index / perRow;
+            int inRow = Math.min(perRow, count - row * perRow);
+            int left = (screenW - (inRow * (width + gap) - gap)) / 2;
+            int top = screenH - margin - (rows - row) * (height + gap) + gap;
+            buttons.add(new Rect(left + (index % perRow) * (width + gap), top, width, height));
+        }
+        return buttons;
     }
 
     /**
