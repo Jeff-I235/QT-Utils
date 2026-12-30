@@ -3,8 +3,6 @@ package com.qtutils.client.features.end.zealot;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -14,7 +12,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -25,23 +22,17 @@ import java.util.Set;
 import java.util.StringJoiner;
 
 /**
- * Adds two possible sources of kill information to a recording, so they can be studied before the
- * tracker relies on them: the SkyBlock data of the hotbar items, which holds weapon counters, and
- * the health name tags of nearby mobs. It only reads what the client already has.
+ * Writes the mobs around the player to a recording: each one that dies, with the health and block the
+ * counting goes by, and the health name tags to check them against. It only reads what the client
+ * already has.
  */
 final class ZealotWorldRecorder {
 
-    private static final int HOTBAR_SIZE = 9;
-    //Armor and the off hand, which the inventory numbers after the main slots
-    private static final int FIRST_EXTRA_SLOT = 36;
-    private static final int LAST_EXTRA_SLOT = 40;
-    private static final int TRACKED_SLOTS = LAST_EXTRA_SLOT + 1;
     private static final String HEALTH_MARK = "❤";
     //A health tag floats straight above its mob, within this many blocks sideways and up
     private static final double TAG_REACH = 1.0;
     private static final double TAG_HEIGHT = 4.0;
 
-    private final String[] itemData = new String[TRACKED_SLOTS];
     private final Map<Integer, Tag> tags = new HashMap<>();
     //Mobs already logged as dying, and the health tag last seen above each living mob
     private final Set<Integer> loggedDeaths = new HashSet<>();
@@ -78,9 +69,6 @@ final class ZealotWorldRecorder {
 
     //Forgets what was seen, so that everything is written again
     void reset() {
-        for (int slot = 0; slot < TRACKED_SLOTS; slot++) {
-            itemData[slot] = null;
-        }
         tags.clear();
         loggedDeaths.clear();
         tagAbove.clear();
@@ -97,7 +85,6 @@ final class ZealotWorldRecorder {
      * @param now      the current time
      */
     void capture(Iterable<Entity> entities, ClientLevel level, LocalPlayer player, ZealotRecorder recorder, long now) {
-        captureItems(player, recorder, now);
         captureTags(entities, player, recorder, now);
         captureDeaths(entities, level, player, recorder, now);
     }
@@ -106,7 +93,7 @@ final class ZealotWorldRecorder {
      * Logs each mob that starts its death animation (it tips over and turns red), with its entity
      * type, distance and the health tag last seen above it. The server sends the death of any mob
      * the client can see, even beyond the range where its name tag still updates, so this may count
-     * kills the tags miss. The counting reads the same deaths through NestTagScanner.
+     * kills the tags miss. The counting reads the same deaths through NestDeathScanner.
      *
      * @param entities the entities to look through
      * @param level    the client world
@@ -133,7 +120,8 @@ final class ZealotWorldRecorder {
             String position = position(entity.getX(), entity.getY(), entity.getZ());
             String tag = tagAbove.getOrDefault(id, "");
             recorder.log(now, "DEATH", singleLine("id=" + id + " type=" + type + " dist=" + range
-                    + " at=" + position + " tag=" + tag));
+                    + " at=" + position + " health=" + NestDeathScanner.healthOf(living)
+                    + " holds=" + (NestDeathScanner.isSpecial(living) ? "end_portal_frame" : "") + " tag=" + tag));
             recorder.log(now, "DEATHINFO", singleLine("id=" + id + " " + describeBody(living, now)));
         }
         loggedDeaths.retainAll(present);
@@ -219,30 +207,6 @@ final class ZealotWorldRecorder {
             }
         }
         return best;
-    }
-
-    /**
-     * Writes an {@code ITEM} line for each hotbar, armor and off hand slot whose data changed.
-     *
-     * @param player   the player
-     * @param recorder the running recording
-     * @param now      the current time
-     */
-    private void captureItems(LocalPlayer player, ZealotRecorder recorder, long now) {
-        for (int slot = 0; slot < TRACKED_SLOTS; slot++) {
-            boolean tracked = slot < HOTBAR_SIZE || slot >= FIRST_EXTRA_SLOT;
-            if (!tracked) continue;
-            ItemStack stack = player.getInventory().getItem(slot);
-            CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-            if (customData == null) continue;
-            CompoundTag tag = customData.copyTag();
-            Component hoverName = stack.getHoverName();
-            String name = plainText(hoverName);
-            String line = "slot=" + slot + " name=" + name + " data=" + tag;
-            if (line.equals(itemData[slot])) continue;
-            itemData[slot] = line;
-            recorder.log(now, "ITEM", singleLine(line));
-        }
     }
 
     /**

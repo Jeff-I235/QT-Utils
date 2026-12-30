@@ -28,12 +28,30 @@ public enum ZealotKind {
      * @return {@code true} if it is one
      */
     public static boolean isZealotHealth(double maxHealth) {
-        return isHealth(maxHealth) || isHealth(maxHealth / DERPY);
+        return isHealthOf(maxHealth, ZEALOT_HEALTH) || isHealthOf(maxHealth, BRUISER_HEALTH);
     }
 
-    private static boolean isHealth(double health) {
-        return health == ZEALOT_HEALTH || health == BRUISER_HEALTH
-                || health == ZEALOT_HEALTH * RUNIC || health == BRUISER_HEALTH * RUNIC;
+    /**
+     * Tells whether a maximum health is that of a mob, Runic or not, also while Derpy is mayor.
+     *
+     * @param maxHealth the maximum health the server gave, before the game caps it
+     * @param base      the mob's own maximum health
+     * @return {@code true} if it is
+     */
+    static boolean isHealthOf(double maxHealth, double base) {
+        double times = maxHealth / base;
+        return times == 1 || times == RUNIC || times == DERPY || times == RUNIC * DERPY;
+    }
+
+    //Whether a maximum health is a Bruiser's, Runic or not
+    static boolean isBruiserHealth(double maxHealth) {
+        return isHealthOf(maxHealth, BRUISER_HEALTH);
+    }
+
+    //Whether a maximum health is a Runic Zealot's or Bruiser's
+    static boolean isRunicZealotHealth(double maxHealth) {
+        double times = maxHealth / (isBruiserHealth(maxHealth) ? BRUISER_HEALTH : ZEALOT_HEALTH);
+        return times == RUNIC || times == RUNIC * DERPY;
     }
 
     //Whether a name tag is a Zealot's, for one whose health something else changed

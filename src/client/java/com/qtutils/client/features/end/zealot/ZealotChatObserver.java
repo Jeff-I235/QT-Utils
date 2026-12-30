@@ -22,7 +22,7 @@ final class ZealotChatObserver implements ChatObserver {
     }
 
     /**
-     * Reacts to Special Zealot, charm, Runecrafting, Summoning Eye, boss, loadout and pet messages.
+     * Reacts to Special Zealot, charm, Runecrafting, Summoning Eye and boss messages.
      *
      * @param text   the message without formatting
      * @param now    the current time in milliseconds
@@ -41,21 +41,6 @@ final class ZealotChatObserver implements ChatObserver {
             engine.onSpecialCharmed();
         } else if (BOSS_DOWN.matcher(trimmed).matches()) {
             engine.onBossDown(now);
-        } else if (changesSetup(trimmed)) {
-            engine.onSetupChanged(now);
         }
-    }
-
-    /**
-     * Tells whether a message means the loadout or pet changed, which changes the XP bonus.
-     *
-     * @param text the trimmed message
-     * @return {@code true} for a loadout, summon, despawn or Autopet message
-     */
-    private static boolean changesSetup(String text) {
-        return text.startsWith("You equipped Loadout")
-                || text.startsWith("You summoned your")
-                || text.startsWith("You despawned your")
-                || text.startsWith("Autopet equipped your");
     }
 }

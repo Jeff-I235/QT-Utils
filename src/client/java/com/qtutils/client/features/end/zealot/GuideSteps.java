@@ -13,14 +13,8 @@ final class GuideSteps {
 
     //Prompt id for Combat Wisdom on the tab list
     static final String COMBAT_WISDOM = "combat_wisdom";
-    //Prompt id for the Bestiary coin bonus
-    static final String BESTIARY = "bestiary";
     //Prompt id for the Pets menu
     static final String PETS = "pets";
-    //Prompt id for the Accessory Bag
-    static final String ACCESSORIES = "accessories";
-    //Prompt id for the Midas Touch attribute
-    static final String MIDAS = "midas";
     //Prompt id for the Special Zealot pity tab widget
     static final String PITY_WIDGET = "pity_widget";
 
@@ -52,10 +46,7 @@ final class GuideSteps {
         if ((wisdom || pity) && (title.equals("Tablist Widgets") || title.startsWith("Widgets in "))) return true;
         if (wisdom && (title.startsWith("Stats Widget Settings") || title.startsWith("Shown Stats Setting"))) return true;
         if (pity && (title.startsWith("Pity Widget Settings") || title.startsWith("Shown Pity Setting"))) return true;
-        return missing.contains(BESTIARY) && title.equals("Bestiary")
-                || missing.contains(PETS) && title.endsWith("Pets")
-                || missing.contains(ACCESSORIES) && title.contains("Accessory Bag")
-                || missing.contains(MIDAS) && title.contains("Attribute");
+        return missing.contains(PETS) && title.endsWith("Pets");
     }
 
     /**
@@ -70,12 +61,7 @@ final class GuideSteps {
         List<Integer> slots = new ArrayList<>();
         if (missing.contains(COMBAT_WISDOM)) combatWisdom(title, items, slots);
         if (missing.contains(PITY_WIDGET)) pityWidget(title, items, slots);
-        if (missing.contains(BESTIARY) && title.equals("Bestiary")) addExact(items, "The End", slots);
         if (missing.contains(PETS) && title.endsWith("Pets")) addExact(items, NEXT_PAGE, slots);
-        if (missing.contains(ACCESSORIES) && title.contains("Accessory Bag")) addExact(items, NEXT_PAGE, slots);
-        if (missing.contains(MIDAS) && title.contains("Attribute") && !hasContaining(items, "Midas Touch")) {
-            addExact(items, NEXT_PAGE, slots);
-        }
         return slots;
     }
 
