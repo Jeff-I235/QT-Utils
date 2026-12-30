@@ -140,7 +140,7 @@ public final class ItemCooldownFeature extends Feature {
         return items.computeIfAbsent(stack, key -> {
             ItemSnapshot raw = ItemReader.snapshot(key);
             List<String> lore = raw.lore().stream().map(ItemCooldownFeature::plain).toList();
-            ItemSnapshot clean = new ItemSnapshot(plain(raw.name()), lore, raw.id(), raw.petInfo(), raw.bank());
+            ItemSnapshot clean = new ItemSnapshot(plain(raw.name()), lore, raw.id(), raw.petInfo());
             return new Item(clean, ItemAbility.read(lore));
         });
     }

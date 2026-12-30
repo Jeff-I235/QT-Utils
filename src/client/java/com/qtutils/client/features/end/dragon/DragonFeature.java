@@ -13,6 +13,7 @@ import com.qtutils.client.featuremanager.core.Category;
 import com.qtutils.client.featuremanager.core.Feature;
 import com.qtutils.client.config.DebugMode;
 import com.qtutils.client.featuremanager.settings.BooleanSetting;
+import com.qtutils.client.featuremanager.settings.ColorSetting;
 import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.Setting;
 import com.qtutils.client.features.end.boss.BossHealth;
@@ -24,7 +25,9 @@ import com.qtutils.client.features.highlight.HighlightMode;
 import com.qtutils.client.features.highlight.HighlightSettings;
 import com.qtutils.client.features.highlight.HighlightStyle;
 import com.qtutils.client.features.highlight.Highlights;
+import com.qtutils.client.features.highlight.WorldGizmos;
 import com.qtutils.client.features.util.ServerClock;
+import com.qtutils.client.features.util.ServerPing;
 import com.qtutils.client.features.util.TickCountdown;
 import com.qtutils.client.features.warp.WarpRule;
 import com.qtutils.client.features.warp.WarpRules;
@@ -46,6 +49,7 @@ import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
@@ -57,12 +61,13 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  * Follows the Ender Dragon fights in The End. Helper GUIs shows a countdown from the eighth
- * Summoning Eye to the spawn. Utilities prints your loot quality, with the drops it reaches for
+ * Summoning Eye to the spawn, and one from the dragon's death until its egg is back. Utilities prints your loot quality, with the drops it reaches for
  * that dragon, and the fight time with your damage per second after the dragon dies, highlights
  * the dragon and its end crystals, makes the names on the leaderboard open the profile viewer when
  * clicked, drops a queued warp when the dragon spawns or an eye goes in, and shows a rare drop
@@ -72,6 +77,7 @@ import java.util.UUID;
 public final class DragonFeature extends Feature implements WarpRule {
 
     private static final String SPAWN_ID = "dragon_spawn";
+    private static final String EGG_ID = "dragon_egg";
     private static final long NANOS_PER_MILLI = 1_000_000L;
     //How often the tab list is read (half a second), and how long after a death it is left alone (5 seconds)
     private static final int TAB_READ_TICKS = 10;
@@ -80,6 +86,8 @@ public final class DragonFeature extends Feature implements WarpRule {
     private static final int HEALTH_LINGER_TICKS = 200;
     //How long after the spawn message the egg's blocks may still be flying (10 seconds)
     private static final int EGG_LINGER_TICKS = 200;
+    //How long a late egg is waited for (45 seconds)
+    private static final int EGG_LATE_TICKS = 900;
     //Where the egg stands, and how far from there its blocks start
     private static final double EGG_X = -671.0;
     private static final double EGG_Z = -276.0;
@@ -95,6 +103,7 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final Part warps;
     private final RareStreak rareStreak = new RareStreak();
     private final BooleanSetting showSpawn;
+    private final BooleanSetting showEgg;
     private final BooleanSetting showHealthBar;
     private final BooleanSetting matchHealthBar;
     private final BooleanSetting hideVanillaBar;
@@ -109,6 +118,11 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final BooleanSetting cancelOnEyes;
     private final BooleanSetting hideEggBlocks;
     private final BooleanSetting hideArrows;
+    private final BooleanSetting showAim;
+    private final ColorSetting aimColor;
+    private final AimMarker aimMarker = new AimMarker();
+    //Whether the dragon died since the last tick, so the marker can be judged
+    private boolean judgeAim;
     //Ticks left of the window after the spawn message
     private int eggTicks;
     //What the tab list last said about the dragon, read twice a second and on joining
@@ -128,6 +142,9 @@ public final class DragonFeature extends Feature implements WarpRule {
     private final Map<UUID, String> hiddenBars = new HashMap<>();
     private final BossEvents bosses;
     private final TickCountdown countdown = new TickCountdown(ServerClock.shared());
+    //From a death until the egg is back, and the ticks it is late
+    private final TickCountdown eggCountdown = new TickCountdown(ServerClock.shared());
+    private int eggLate;
     private final FightClock fightClock = new FightClock();
 
     private ClientLevel lastLevel;
@@ -163,6 +180,7 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.hud = startPart("HUD", "");
         hud.on().key("helper_guis");
         this.showSpawn = registerSetting(new BooleanSetting("Spawn Timer", "", false).key("show_spawn_timer"));
+        this.showEgg = registerSetting(new BooleanSetting("Egg Respawn Timer", "", false));
         this.showHealthBar = registerSetting(new BooleanSetting("Health Bar", "", false).key("show_health_bar"));
         this.matchHealthBar = registerSetting(new BooleanSetting("Match Health Bar to Dragon",
                 "Colors it by dragon type.", false));
@@ -199,12 +217,23 @@ public final class DragonFeature extends Feature implements WarpRule {
         this.cleanBossBar = registerSetting(new BooleanSetting("Remove Stuck Boss Bar",
                 "Hides the dragon's boss bar if it stays after the dragon is gone.", false));
 
+        registerSetting(new HeadingSetting("Aim Marker"));
+        this.showAim = registerSetting(new BooleanSetting("Show Where to Aim",
+                "Shows where to shoot a bow to hit the dragon.", false));
+        //Hypixel's rules may not allow it
+        showAim.markAyor();
+        this.aimColor = registerSetting(new ColorSetting("Aim Marker Color", "", GuiTheme.current()::accent));
+        WorldGizmos.register(guard(), (client, level, partialTick) -> {
+            if (showsAim() && level == lastLevel) aimMarker.draw(client, partialTick, aimColor.getValue() & 0xFFFFFF);
+        });
+
         this.warps = startPart("Warps", "");
         warps.on().key("warps").formerKey(FORMER_PART);
         this.cancelOnSpawn = registerSetting(new BooleanSetting("Cancel Queued Warp on Dragon Spawn", "", false));
         this.cancelOnEyes = registerSetting(new BooleanSetting("Cancel Queued Warp on Eye Placed",
                 "Also cancels it when 5 or more eyes are already in.", false));
         registerHudWidget(new SpawnCard(), showSpawn);
+        registerHudWidget(new EggCard(), showEgg);
         registerHudWidget(new HealthBarWidget("dragon_health", "Dragon Health", 0.37, 0.07,
                 () -> isPartOn(hud) && showHealthBar.getValue(),
                 this::healthDisplay, this::healthBarRgb,
@@ -249,11 +278,15 @@ public final class DragonFeature extends Feature implements WarpRule {
     private void resetLobby() {
         tracker.reset();
         countdown.cancel();
+        eggCountdown.cancel();
         fightClock.reset();
         pendingReport = null;
         health.reset();
         barWatch.reset();
         hiddenBars.clear();
+        aimMarker.restart();
+        aimMarker.takeReport();
+        judgeAim = false;
         healthTicks = 0;
         healthLinger = 0;
         tabReading = DragonTab.NONE;
@@ -266,11 +299,19 @@ public final class DragonFeature extends Feature implements WarpRule {
     private void onChat(String text) {
         for (String line : text.split("\n")) {
             DragonTracker.Event event = tracker.onChat(line);
+            if (event == DragonTracker.Event.DIED) {
+                eggCountdown.start(DragonTracker.EGG_TICKS);
+                eggLate = 0;
+            } else if (event != DragonTracker.Event.NONE) {
+                //Eyes can only go in once the egg is back
+                eggCountdown.cancel();
+            }
             if (event == DragonTracker.Event.ALL_EYES) {
                 countdown.start(DragonTracker.SPAWN_TICKS);
             } else if (event == DragonTracker.Event.SPAWNED) {
                 countdown.cancel();
                 eggTicks = EGG_LINGER_TICKS;
+                aimMarker.restart();
                 health.reset();
                 healthLinger = 0;
                 //Still running if the last leaderboard was missed
@@ -295,6 +336,7 @@ public final class DragonFeature extends Feature implements WarpRule {
     private void onDragonDied(BossLeaderboardReader.Result result) {
         if (result.damaged()) rareStreak.onKill();
         if (!isEnabled()) return;
+        judgeAim = true;
         DragonType type = currentType() != null ? currentType() : DragonType.fromName(result.boss());
         boolean timed = fightClock.isRunning();
         //Server ticks, so a lagging server does not lower the DPS
@@ -327,8 +369,26 @@ public final class DragonFeature extends Feature implements WarpRule {
         }
         if (tabQuiet > 0) tabQuiet--;
         if (eggTicks > 0) eggTicks--;
+        if (eggCountdown.isFinished() && ++eggLate > EGG_LATE_TICKS) eggCountdown.cancel();
         if (++tabTicks % TAB_READ_TICKS == 0) refreshTab(client);
         watchDragons(client);
+        followAim(client);
+    }
+
+    private boolean showsAim() {
+        return isEnabled() && isPartOn(visuals) && showAim.getValue();
+    }
+
+    private void followAim(Minecraft client) {
+        if (showsAim() && client.level != null && client.player != null) aimMarker.tick(client, nearby);
+        else aimMarker.restart();
+        if (!judgeAim) return;
+        judgeAim = false;
+        String report = aimMarker.takeReport();
+        if (report == null || !DebugMode.isEnabled()) return;
+        ServerPing ping = ServerPing.shared();
+        long now = Util.getMillis();
+        QtChat.detail(report + String.format(Locale.ROOT, " (ping %s%.0f ms).", ping.isKnown(now) ? "" : "unknown, taken as ", ping.millis(now)));
     }
 
     //Shows the rare drop notice for an Ender Dragon pet, a Power VII book or a dye
@@ -442,7 +502,7 @@ public final class DragonFeature extends Feature implements WarpRule {
     }
 
     //Not once it is dead: its body stays for the death animation
-    private static boolean isUp(EnderDragon dragon) {
+    static boolean isUp(EnderDragon dragon) {
         return dragon.isAlive() && !dragon.isDeadOrDying();
     }
 
@@ -576,6 +636,40 @@ public final class DragonFeature extends Feature implements WarpRule {
         public Size measure(Font font) {
             String value = countdown.isRunning() ? countdown.format() : TickCountdown.format(DragonTracker.SPAWN_TICKS);
             lines = List.of(HudText.keyValue(id(), "Dragon Spawn", Component.literal(value)));
+            size = measureCard(font, lines);
+            return size;
+        }
+
+        @Override
+        public void draw(GuiGraphicsExtractor graphics, Font font) {
+            drawCard(graphics, font, lines, size);
+        }
+    }
+
+    private final class EggCard extends HudWidget {
+
+        private List<Component> lines = List.of();
+        private Size size = new Size(0, 0);
+
+        EggCard() {
+            super(EGG_ID, "Dragon Egg", 0.02, 0.60);
+        }
+
+        @Override
+        public boolean isShown() {
+            return isSwitchedOn() && (eggCountdown.isRunning() || eggCountdown.isFinished());
+        }
+
+        @Override
+        public boolean isSwitchedOn() {
+            return isPartOn(hud) && showEgg.getValue();
+        }
+
+        @Override
+        public Size measure(Font font) {
+            String value = eggCountdown.isRunning() ? eggCountdown.format()
+                    : eggCountdown.isFinished() ? "any second" : TickCountdown.format(DragonTracker.EGG_TICKS);
+            lines = List.of(HudText.keyValue(id(), "Dragon Egg", Component.literal(value)));
             size = measureCard(font, lines);
             return size;
         }

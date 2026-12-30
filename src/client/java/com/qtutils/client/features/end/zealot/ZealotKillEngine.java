@@ -4,7 +4,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,8 +27,8 @@ import java.util.regex.Pattern;
  * {@link ZealotNestSolver} splits each rise there into mobs, and only the Zealots are counted.
  *
  * <p>A runic mob gives Runecrafting XP and no Combat XP, so it is counted from the Runecrafting
- * message instead. In Dragon's Nest it is left out if the purse payment is exactly what
- * {@link CoinEngine} calculates for another mob.
+ * message instead. In Dragon's Nest it is left out if another mob was seen dying for it. If a Combat
+ * message replaced the Runecrafting one, a runic Zealot or Bruiser counts by its health.
  */
 final class ZealotKillEngine {
 
@@ -47,14 +46,6 @@ final class ZealotKillEngine {
         double tabWisdom = -1;
         //Champion or Toxophilite level of the weapon; the two give the same Combat XP bonus
         int xpEnchantLevel;
-        int scavengerLevel;
-        int championCoinLevel;
-        //Flat coins of the held weapon, such as a Raider Sword
-        int weaponCoins;
-        //Everything else that adds coins, as learned by CoinSources
-        CoinEngine.Sources coinSources = CoinEngine.none();
-        //Pet coins that are possible while it is not known which pet is out
-        int[] alternatePetCoins = new int[0];
 
         //Creates stats with the default bonuses
         Stats() {
@@ -65,16 +56,12 @@ final class ZealotKillEngine {
     private static final long IDLE_PAUSE_MS = 30_000L;
     private static final long LONG_GAP_MS = 5_000L;
     private static final long STALE_GAP_MS = 60_000L;
-    //Less XP than this before the latest kill cannot be another kill
-    private static final double HIDDEN_SMALLEST_REWARD = 100;
-    //Bonuses closer than this are the same; combo steps and rounding move it a little
-    private static final double SAME_BONUS = 0.04;
     private static final long RECENT_DING_MS = 1_500L;
     //A boss's own kill dings arrive within this time of its DOWN! message
     private static final long BOSS_DING_MS = 300L;
     private static final int MAX_KILLS_PER_GAIN = 40;
-    //How far back the purse payments count when telling Endermen from Zealots
-    private static final long ENDERMAN_PAYMENT_WINDOW_MS = 2_500L;
+    //How far back the kills count when telling Endermen from Zealots
+    private static final long ENDERMAN_WINDOW_MS = 2_500L;
     //A Zealot among Bruisers must fit the XP this many points better than Bruisers alone would
     private static final double ZEALOT_SPLIT_COST = 2;
     //How far a split of a Hideout rise may be from the XP: the hidden fraction of the running total
@@ -103,27 +90,19 @@ final class ZealotKillEngine {
     private static final long RUNE_MEMORY_MS = 120_000L;
     private static final int MOST_HIDDEN_RUNIC = 3;
     private static final double HIDDEN_RUNIC_SLACK = 0.05;
-    //A kill's payment usually shows about this long after its XP would
-    private static final long RUNIC_PAYMENT_OFFSET_MS = 250L;
-    private static final long RUNIC_PAYMENT_BEFORE_MS = 500L;
-    private static final long RUNIC_PAYMENT_AFTER_MS = 1_000L;
-    private static final long RUNIC_MEMORY_PAYMENTS_MS = 5_000L;
-    //Projectiles can land after a weapon swap, so recently held weapons still count
-    private static final long WEAPON_MEMORY_MS = 60_000L;
-    private static final int COMBO_TIERS = 3;
+    //A runic mob's death and ding come within this time of its Runecrafting message
+    private static final long RUNIC_WINDOW_MS = 300L;
+    //A runic mob whose Runecrafting message has not come by then is counted without it
+    private static final long RUNIC_WAIT_MS = 1_500L;
     //A rise with this many kill dings, and XP of that many of the latest reward, is a swarm
     private static final int BULK_MIN_DINGS = 8;
     private static final double BULK_TOLERANCE = 0.04;
-    private static final CoinEngine.Mob[] OTHER_NEST_MOBS = {
-        CoinEngine.WATCHER, CoinEngine.OBSIDIAN_DEFENDER,
-        CoinEngine.ENDERMITE, CoinEngine.NEST_ENDERMITE};
 
     private final Deque<Long> recentDings = new ArrayDeque<>();
     private final ZealotNestSolver nestSolver = new ZealotNestSolver();
-    private final NestKillTags killTags = new NestKillTags();
-    //When the previous Nest rise was counted
+    private final NestKills nestKills = new NestKills();
+    //When the previous Nest rise was counted, or a Hideout one came
     private long lastNestRiseMillis = NEVER;
-    private final Map<Weapon, Long> recentWeapons = new HashMap<>();
     private final Map<ZealotNestSolver.Mob, Integer> nestTally = new EnumMap<>(ZealotNestSolver.Mob.class);
 
     private Stats stats = new Stats();
@@ -152,21 +131,10 @@ final class ZealotKillEngine {
     private boolean startingOver;
 
     private long lastXpTotal = -1;
-    private long previousXpTotal = -1;
-    private long nestCarryTotal = -1;
-    private ZealotNestSolver.Carry nestCarry = ZealotNestSolver.Carry.UNKNOWN;
     //The latest Nest kill before this one, for kills hidden while the player's bonus changed
     private ZealotNestSolver.Latest previousLatest;
     //The player values that went with #previousLatest
     private ZealotNestSolver.Player previousPlayer;
-    //When the player last changed loadout or pet, which changes the XP bonus
-    private long setupChangedMillis = NEVER;
-    //The Zealot multiplier that went with #previousLatest
-    private double previousMultiplier = 1;
-    //When #previousLatest was shown
-    private long previousNestMillis = NEVER;
-    //The XP shown for #previousLatest
-    private double previousPerKill;
     private String lastProgress = "";
     private long lastRuneTotal = -1;
     private String lastRuneProgress = "";
@@ -174,8 +142,9 @@ final class ZealotKillEngine {
     private long lastRuneNoticeMillis = NEVER;
     private int runicKills;
     private int runicOtherMobs;
+    //Runic mobs counted by their health, whose XP the next Runecrafting total still holds
+    private int runicAhead;
     private final List<RunicGain> pendingRunic = new ArrayList<>();
-    private final Deque<Payment> recentPayments = new ArrayDeque<>();
     private double lastXpPerKill;
     private boolean exactTotalSeen;
     private double lastMultiplier;
@@ -183,38 +152,18 @@ final class ZealotKillEngine {
     private double candidateMultiplier;
     private int candidateSamples;
     private int candidateKills;
-    private double lastPurse = -1;
 
     private long lastKillMillis = NEVER;
     private long lastTickMillis = NEVER;
     private long activeMillis;
 
     /**
-     * A Runecrafting rise waiting for its purse payment.
+     * A Runecrafting rise waiting for the deaths around it.
      *
      * @param time  when it arrived
      * @param kills how many runic mobs it holds
      */
     private record RunicGain(long time, int kills) {
-    }
-
-    /**
-     * A recent purse payment.
-     *
-     * @param time   when it showed
-     * @param amount the {@code (+N)} shown
-     */
-    private record Payment(long time, int amount) {
-    }
-
-    /**
-     * The enchants of a held weapon that change its coins.
-     *
-     * @param scavengerLevel the Scavenger level
-     * @param championLevel  the Champion level
-     * @param weaponCoins    the flat coins of the weapon
-     */
-    private record Weapon(int scavengerLevel, int championLevel, int weaponCoins) {
     }
 
     //Creates an empty engine
@@ -230,12 +179,10 @@ final class ZealotKillEngine {
      */
     void configure(Stats newStats, Area newArea, boolean areaOk) {
         stats = newStats;
-        //Payments waiting from one area say nothing about the other
         if (newArea != Area.NONE && newArea != area) {
-            dropPendingPayments();
             areaChangePending = true;
+            area = newArea;
         }
-        if (newArea != Area.NONE) area = newArea;
         areaAllowed = areaOk;
     }
 
@@ -301,16 +248,6 @@ final class ZealotKillEngine {
     }
 
     /**
-     * Notes that the player changed loadout or pet. Kills hidden behind another action bar message
-     * around then may have been worth the old bonus.
-     *
-     * @param now the current time
-     */
-    void onSetupChanged(long now) {
-        setupChangedMillis = now;
-    }
-
-    /**
      * Notes that a dragon or End Stone Protector died. Its Combat XP arrives in a later rise with no
      * message of its own, so that rise is counted from the kill dings heard after this.
      *
@@ -342,7 +279,7 @@ final class ZealotKillEngine {
         noteAreaChange(now);
         dingsSinceAreaChange++;
         if (now - bossDownMillis > BOSS_DING_MS) dingsSinceBoss++;
-        killTags.onDing(now);
+        nestKills.onDing(now);
         dingsSinceXp++;
         recentDings.addLast(now);
         dropOldDings(now);
@@ -426,26 +363,31 @@ final class ZealotKillEngine {
         boolean unclear = lastRuneNoticeMillis >= now - since;
         //Outside a farming session a Runecrafting rise is not a kill to count
         boolean farming = now - lastKillMillis <= STALE_GAP_MS;
+        int ahead = runicAhead;
+        runicAhead = 0;
+        nestKills.onRunicMessage();
         if (announced || !allowed() || !farming) return;
         //Its ding must not suggest an extra kill in the next Combat XP rise
         if (dingsSinceXp > 0) dingsSinceXp--;
         recentDings.pollLast();
 
         int kills = 1;
-        if (!unclear && previous >= 0 && total > previous && since <= RUNE_MEMORY_MS) {
+        if (!unclear && previous >= 0 && total > previous) {
             double hidden = (total - previous - perKill) / perKill;
             long whole = Math.round(hidden);
-            boolean clean = Math.abs(hidden - whole) <= HIDDEN_RUNIC_SLACK;
-            if (clean && whole > 0 && whole <= MOST_HIDDEN_RUNIC) kills += (int) whole;
+            boolean clean = whole >= 0 && Math.abs(hidden - whole) <= HIDDEN_RUNIC_SLACK;
+            if (clean && whole <= MOST_HIDDEN_RUNIC && since <= RUNE_MEMORY_MS) kills += (int) whole;
+            //Those already counted by their health are in this rise too
+            if (clean) kills = (int) Math.min(kills, Math.max(0, whole + 1 - ahead));
         }
+        if (kills == 0) return;
         pendingRunic.add(new RunicGain(now, kills));
         if (area != Area.DRAGONS_NEST) settleRunic(now);
     }
 
     /**
-     * Counts the runic mobs whose purse payment has had time to show. In Dragon's Nest the mob
-     * paid for at that moment is left out if the amount is clearly another mob's. Hidden kills
-     * found in the same Runecrafting rise have no payment to check and are counted.
+     * Counts the runic mobs once their deaths have been seen. In Dragon's Nest one is left out if
+     * another mob died for it. Hidden kills found in the same Runecrafting rise are counted.
      *
      * @param now the current time
      */
@@ -453,10 +395,10 @@ final class ZealotKillEngine {
         while (!pendingRunic.isEmpty()) {
             RunicGain gain = pendingRunic.get(0);
             boolean nest = area == Area.DRAGONS_NEST;
-            if (nest && now - gain.time() < RUNIC_PAYMENT_AFTER_MS) return;
+            if (nest && now - gain.time() < RUNIC_WINDOW_MS) return;
             pendingRunic.remove(0);
             int kills = gain.kills();
-            if (nest && paidForOtherMob(paymentFor(gain.time()))) {
+            if (nest && wasOtherMob(gain.time(), now)) {
                 kills--;
                 runicOtherMobs++;
             }
@@ -467,143 +409,17 @@ final class ZealotKillEngine {
     }
 
     /**
-     * Indicates whether a purse payment is for a mob other than a Zealot. Every recently held weapon
-     * and every combo tier is tried, with and without the Champion second-hit coins. The answer is
-     * yes only if no Zealot kill pays this amount and another mob's kill does.
-     *
-     * @param amount the {@code (+N)} shown, or {@code 0} if there was none
-     * @return {@code true} if the amount fits only other mobs
-     */
-    private boolean paidForOtherMob(int amount) {
-        boolean other = false;
-        List<Integer> petOptions = petCoinOptions();
-        for (Weapon weapon : recentWeapons.keySet()) {
-            for (int petCoins : petOptions) {
-                if (payable(CoinEngine.ZEALOT, weapon, petCoins, amount)) return false;
-                for (CoinEngine.Mob mob : OTHER_NEST_MOBS) {
-                    if (payable(mob, weapon, petCoins, amount)) other = true;
-                }
-            }
-        }
-        return other;
-    }
-
-    /**
-     * Tells whether the recent purse payments show Enderman kills rather than Zealot kills. It needs
-     * a payment that only an Enderman could have made, none that a Zealot could have made, and more
-     * Enderman payments than payments neither mob explains. Payments another Nest mob could have
-     * made are left out: the Seers and Defenders killed around a Zealot pay amounts that can match
-     * an Enderman's. A payment that neither explains, such
-     * as two kills in one update, or one the coin formula does not know, counts against the idea.
+     * Counts the runic Zealots and Bruisers the player was seen killing whose Runecrafting message
+     * never showed, as another message took its place.
      *
      * @param now the current time
-     * @return {@code true} if the payments point to Endermen
      */
-    private boolean coinsSayEnderman(long now) {
-        int endermanPayments = 0;
-        int unexplained = 0;
-        List<Integer> petOptions = petCoinOptions();
-        List<Weapon> weapons = new ArrayList<>(recentWeapons.keySet());
-        if (weapons.isEmpty()) {
-            weapons.add(new Weapon(stats.scavengerLevel, stats.championCoinLevel, stats.weaponCoins));
-        }
-        for (Payment payment : recentPayments) {
-            if (now - payment.time() > ENDERMAN_PAYMENT_WINDOW_MS) continue;
-            boolean enderman = false;
-            boolean otherMob = false;
-            for (Weapon weapon : weapons) {
-                for (int petCoins : petOptions) {
-                    if (payable(CoinEngine.ZEALOT, weapon, petCoins, payment.amount())) return false;
-                    if (payable(CoinEngine.ENDERMAN, weapon, petCoins, payment.amount())) {
-                        enderman = true;
-                    }
-                    for (CoinEngine.Mob mob : OTHER_NEST_MOBS) {
-                        if (payable(mob, weapon, petCoins, payment.amount())) otherMob = true;
-                    }
-                }
-            }
-            //A Seer's or Defender's payment can equal an Enderman's, so it shows nothing either way
-            if (otherMob) continue;
-            if (enderman) {
-                endermanPayments++;
-            } else {
-                unexplained++;
-            }
-        }
-        return endermanPayments > 0 && endermanPayments > unexplained;
-    }
-
-    /**
-     * Lists the pet coins to try: the pet that is out, and every other coin pet while it is unknown
-     * which one is out.
-     *
-     * @return the pet coin amounts
-     */
-    private List<Integer> petCoinOptions() {
-        List<Integer> options = new ArrayList<>();
-        options.add(stats.coinSources.petCoins());
-        for (int coins : stats.alternatePetCoins) {
-            if (!options.contains(coins)) options.add(coins);
-        }
-        return options;
-    }
-
-    /**
-     * Tells whether a kill of a mob could have paid an amount, over every combo step and with or
-     * without the Champion second hit.
-     *
-     * @param mob      the mob
-     * @param weapon   the weapon enchants
-     * @param petCoins the pet coins to assume
-     * @param amount   the amount shown
-     * @return {@code true} if some way of killing it pays exactly that
-     */
-    private boolean payable(CoinEngine.Mob mob, Weapon weapon, int petCoins, int amount) {
-        CoinEngine.Sources sources = stats.coinSources.withPetCoins(petCoins);
-        int[] championChoices = {weapon.championLevel(), 0};
-        for (int champion : championChoices) {
-            for (int steps = 0; steps <= COMBO_TIERS; steps++) {
-                CoinEngine.Hit hit = new CoinEngine.Hit(weapon.scavengerLevel(), champion, steps,
-                        weapon.weaponCoins());
-                if (CoinEngine.perKill(mob, sources, hit) == amount) return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Calculates what a kill pays with the player's bonuses.
-     *
-     * @param mob       the mob
-     * @param weapon    the weapon enchants
-     * @param comboTier the number of combo coin bonuses active
-     * @return the coins
-     */
-    private int coins(CoinEngine.Mob mob, Weapon weapon, int comboTier) {
-        CoinEngine.Hit hit = new CoinEngine.Hit(weapon.scavengerLevel(), weapon.championLevel(),
-                comboTier, weapon.weaponCoins());
-        return CoinEngine.perKill(mob, stats.coinSources, hit);
-    }
-
-    /**
-     * Finds the purse payment closest to when a kill at the given time would be paid.
-     *
-     * @param time when the Runecrafting XP arrived
-     * @return the amount shown, or {@code 0} if there was no payment then
-     */
-    private int paymentFor(long time) {
-        long expected = time + RUNIC_PAYMENT_OFFSET_MS;
-        long closest = Long.MAX_VALUE;
-        int amount = 0;
-        for (Payment payment : recentPayments) {
-            long offset = payment.time() - time;
-            if (offset < -RUNIC_PAYMENT_BEFORE_MS || offset > RUNIC_PAYMENT_AFTER_MS) continue;
-            long distance = Math.abs(payment.time() - expected);
-            if (distance >= closest) continue;
-            closest = distance;
-            amount = payment.amount();
-        }
-        return amount;
+    private void countSilentRunic(long now) {
+        int kills = nestKills.takeRunic(now - RUNIC_WAIT_MS, now);
+        if (kills == 0 || !allowed()) return;
+        runicAhead += kills;
+        runicKills += kills;
+        addXpKills(now, kills);
     }
 
     /**
@@ -618,7 +434,6 @@ final class ZealotKillEngine {
     private void onExactTotal(long now, double perKill, long total, String requirement) {
         long previous = lastXpTotal;
         boolean sameLevel = requirement.equals(lastProgress);
-        previousXpTotal = previous;
         lastXpTotal = total;
         lastProgress = requirement;
         exactTotalSeen = true;
@@ -656,6 +471,8 @@ final class ZealotKillEngine {
         } else {
             countXp(now, perKill, rise, heard);
         }
+        //Mobs killed in the Hideout say nothing about the next Nest rise
+        if (area != Area.DRAGONS_NEST) lastNestRiseMillis = now;
     }
 
     /**
@@ -689,6 +506,10 @@ final class ZealotKillEngine {
             return;
         }
         Reward reward = classify(perKill);
+        if (reward != Reward.MAIN && wasEnderman(now)) {
+            countBesideEnderman(now);
+            return;
+        }
         if (reward == Reward.UNKNOWN) {
             //Nothing in this rise can be trusted, but the reward may still help with learning
             learn(now, perKill, 1);
@@ -719,8 +540,13 @@ final class ZealotKillEngine {
         }
 
         Reward reward = classify(perKill);
+        if (reward != Reward.MAIN && wasEnderman(now)) {
+            countBesideEnderman(now);
+            return;
+        }
         if (reward != Reward.UNKNOWN) {
-            int kills = killsFor(reward, rise, perKill);
+            double bruisers = (reward == Reward.MAIN) ? withoutEndermen(now, perKill, rise) : rise;
+            int kills = killsFor(reward, bruisers, perKill);
             accept(now, reward, perKill, kills);
             return;
         }
@@ -739,19 +565,45 @@ final class ZealotKillEngine {
     }
 
     /**
-     * Checks whether counting is on. While it is off, anything waiting for a payment is dropped.
+     * Counts a Hideout rise whose latest kill was a plain Enderman, which live between the Hideout and
+     * the Nest and give about as much as a Special Zealot. Only the Bruisers seen dying count.
+     *
+     * @param now the current time
+     */
+    private void countBesideEnderman(long now) {
+        ignoredXp++;
+        addXpKills(now, nestKills.bruisersSince(lastNestRiseMillis, now));
+    }
+
+    /**
+     * Takes the XP of plain Endermen the player was seen killing since the previous rise out of a
+     * Bruiser rise, if what is left is then closer to whole Bruisers.
+     *
+     * @param now     the current time
+     * @param perKill the reward of a Bruiser
+     * @param rise    the XP gained
+     * @return the XP without the Endermen
+     */
+    private double withoutEndermen(long now, double perKill, double rise) {
+        int[] seen = nestKills.killsIn(lastNestRiseMillis, now, now);
+        double xp = 0;
+        for (ZealotNestSolver.Mob mob : ZealotNestSolver.Mob.values()) {
+            boolean plain = mob.isEnderman() && mob != ZealotNestSolver.Mob.ZEALOT;
+            if (plain) xp += seen[mob.ordinal()] * mob.baseXp() * perKill / BRUISER_BASE_XP;
+        }
+        double left = rise - xp;
+        boolean closer = Math.abs(Math.IEEEremainder(left, perKill)) < Math.abs(Math.IEEEremainder(rise, perKill));
+        return (left > 0 && closer) ? left : rise;
+    }
+
+    /**
+     * Checks whether counting is on. While it is off, runic mobs still waiting are dropped.
      *
      * @return {@code true} if a rise may be counted
      */
     private boolean allowed() {
-        if (!areaAllowed) dropPendingPayments();
+        if (!areaAllowed) pendingRunic.clear();
         return areaAllowed;
-    }
-
-    //Drops everything still waiting for a purse payment
-    private void dropPendingPayments() {
-        pendingRunic.clear();
-        recentPayments.clear();
     }
 
     /**
@@ -771,115 +623,95 @@ final class ZealotKillEngine {
             ignoredXp++;
             return;
         }
-        //An Enderman's reward can pass for a Zealot's without the pet. The purse tells them apart.
+        //An Enderman's reward can pass for a Zealot's without the pet. The mob seen dying tells.
         boolean zealotGuess = latest.mob() == ZealotNestSolver.Mob.ZEALOT;
-        if (zealotGuess && coinsSayEnderman(now)) {
+        if (zealotGuess && wasEnderman(now)) {
             ZealotNestSolver.Latest other = nestSolver.identify(perKill, player,
                     ZealotNestSolver.Mob.ZEALOT);
             if (other != null) latest = other;
         }
         List<ZealotNestSolver.Mob> kills = new ArrayList<>();
         kills.add(latest.mob());
-        if (countBulk(now, perKill, rise, heard, latest, player, kills)) return;
-        //The fraction only carries over if this rise starts where the last solved one ended
-        boolean wholeRise = rise == lastXpTotal - previousXpTotal;
-        boolean continuous = wholeRise && previousXpTotal == nestCarryTotal;
-        ZealotNestSolver.Carry carry = continuous ? nestCarry : ZealotNestSolver.Carry.UNKNOWN;
-        nestSolver.setHint(tagHint(now));
-        nestSolver.setPrevious(previousLatest, previousPlayer);
-        ZealotNestSolver.Split split = nestSolver.explain(rise, latest, player, heard - 1, carry);
-        nestSolver.setPrevious(null, null);
-        nestSolver.setHint(null);
-        boolean accepted = split.earlier().size() <= most;
-        List<ZealotNestSolver.Mob> hidden = accepted ? split.earlier() : List.of();
-        boolean bonusChanged = previousLatest != null
-                && setupChangedMillis > previousNestMillis
-                && Math.abs(zealotMultiplier(latest, player) / previousMultiplier - 1) > SAME_BONUS;
-        boolean tryOld = hidden.isEmpty() || bonusChanged;
-        if (tryOld && !wholeRiseIsLatest(rise, perKill)) {
-            List<ZealotNestSolver.Mob> old = explainWithPreviousBonus(rise, perKill, heard, most);
-            if (!old.isEmpty()) hidden = old;
+        if (isSwarm(perKill, rise, heard)) {
+            for (int index = 1; index < heard; index++) kills.add(latest.mob());
+        } else {
+            nestSolver.setHint(killsSeen(now));
+            nestSolver.setPrevious(previousLatest, previousPlayer);
+            List<ZealotNestSolver.Mob> hidden = nestSolver.explain(rise, latest, player, heard - 1);
+            nestSolver.setPrevious(null, null);
+            nestSolver.setHint(null);
+            if (hidden.size() <= most) kills.addAll(hidden);
         }
-        kills.addAll(hidden);
-        nestCarry = split.carry();
-        nestCarryTotal = (wholeRise && accepted) ? lastXpTotal : -1;
 
         int zealots = 0;
         for (ZealotNestSolver.Mob mob : kills) {
             nestTally.merge(mob, 1, Integer::sum);
             if (mob == ZealotNestSolver.Mob.ZEALOT) zealots++;
         }
-
-        //The Zealot multiplier is also what the HUD shows and what carries over to the Hideout
         previousLatest = latest;
-        previousNestMillis = now;
         previousPlayer = player;
-        previousMultiplier = zealotMultiplier(latest, player);
-        previousPerKill = perKill;
-
+        //The Zealot multiplier is also what the HUD shows and what carries over to the Hideout
         lastMultiplier = zealotMultiplier(latest, player);
         lastXpPerKill = lastMultiplier * ZEALOT_BASE_XP;
-
         addXpKills(now, zealots);
         lastNestRiseMillis = now;
     }
 
     /**
-     * Returns the mobs the name tags showed dying for the kills since the previous Nest rise.
+     * Returns the mobs the player was seen killing since the previous Nest rise.
      *
      * @param now the current time
-     * @return the counts by mob ordinal, or {@code null} if no kill was paired with a tag
+     * @return the counts by mob ordinal, or {@code null} if none was seen
      */
-    private int[] tagHint(long now) {
-        int mobs = ZealotNestSolver.Mob.values().length;
-        int[] kinds = killTags.kindsIn(lastNestRiseMillis, now, now);
-        int[] hint = new int[mobs];
-        int seen = 0;
-        for (int index = 0; index < mobs; index++) {
-            hint[index] = kinds[index];
-            seen += kinds[index];
+    private int[] killsSeen(long now) {
+        int[] seen = nestKills.killsIn(lastNestRiseMillis, now, now);
+        for (int count : seen) {
+            if (count > 0) return seen;
         }
-        return (seen > 0) ? hint : null;
+        return null;
     }
 
     /**
-     * Counts a rise that holds a swarm: many kills at once, such as a pack of Endermites, which the
+     * Tells whether the latest kill was an Enderman and not a Zealot.
+     *
+     * @param now the current time
+     * @return {@code true} if the player was seen killing Endermen and no Zealot
+     */
+    private boolean wasEnderman(long now) {
+        int[] seen = nestKills.killsIn(Math.max(lastNestRiseMillis, now - ENDERMAN_WINDOW_MS), now, now);
+        if (seen[ZealotNestSolver.Mob.ZEALOT.ordinal()] > 0) return false;
+        for (ZealotNestSolver.Mob mob : ZealotNestSolver.Mob.values()) {
+            if (mob.isEnderman() && seen[mob.ordinal()] > 0) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Tells whether a runic mob was one that does not count.
+     *
+     * @param time when its Runecrafting message came
+     * @param now  the current time
+     * @return {@code true} if the player was seen killing another mob then and no Zealot
+     */
+    private boolean wasOtherMob(long time, long now) {
+        int[] seen = nestKills.killsIn(time - RUNIC_WINDOW_MS, time + RUNIC_WINDOW_MS, now);
+        int others = 0;
+        for (int count : seen) others += count;
+        return others > 0 && seen[ZealotNestSolver.Mob.ZEALOT.ordinal()] == 0;
+    }
+
+    /**
+     * Tells whether a rise holds a swarm: many kills at once, such as a pack of Endermites, which the
      * solver cannot split because it only tries a few earlier kills. If the kill dings say there
      * were many and the XP is that many of the latest reward, they were all that mob.
      *
-     * @param now     the current time
      * @param perKill the reward of the latest kill
      * @param rise    the XP gained since the previous message
      * @param heard   the kill dings since the previous message
-     * @param latest  the identified latest kill
-     * @param player  the player values
-     * @param kills   receives the mobs of the rise
-     * @return {@code true} if the rise was a swarm and has been counted
+     * @return {@code true} if every ding was a mob like the latest
      */
-    private boolean countBulk(long now, double perKill, double rise, int heard,
-                              ZealotNestSolver.Latest latest, ZealotNestSolver.Player player,
-                              List<ZealotNestSolver.Mob> kills) {
-        if (heard < BULK_MIN_DINGS) return false;
-        double expected = heard * perKill;
-        if (Math.abs(rise - expected) > BULK_TOLERANCE * rise) return false;
-        for (int index = 1; index < heard; index++) kills.add(latest.mob());
-        nestCarry = ZealotNestSolver.Carry.UNKNOWN;
-        nestCarryTotal = -1;
-        int zealots = 0;
-        for (ZealotNestSolver.Mob mob : kills) {
-            nestTally.merge(mob, 1, Integer::sum);
-            if (mob == ZealotNestSolver.Mob.ZEALOT) zealots++;
-        }
-        previousLatest = latest;
-        previousNestMillis = now;
-        previousPlayer = player;
-        previousMultiplier = zealotMultiplier(latest, player);
-        previousPerKill = perKill;
-        lastMultiplier = previousMultiplier;
-        lastXpPerKill = lastMultiplier * ZEALOT_BASE_XP;
-        addXpKills(now, zealots);
-        lastNestRiseMillis = now;
-        return true;
+    private static boolean isSwarm(double perKill, double rise, int heard) {
+        return heard >= BULK_MIN_DINGS && Math.abs(rise - heard * perKill) <= BULK_TOLERANCE * rise;
     }
 
     /**
@@ -895,46 +727,6 @@ final class ZealotKillEngine {
         double bonus = latest.champion() ? player.champion() : 1;
         double wisdom = latest.wisdom() + (latest.pet() ? player.petWisdom() : 0);
         return (1 + wisdom / 100) * bonus * player.event();
-    }
-
-    /**
-     * Tells whether a rise is no more than the latest kill, give or take the hidden fraction.
-     *
-     * @param rise    the XP gained since the previous message
-     * @param perKill the reward of the latest kill
-     * @return {@code true} if nothing else can be inside the rise
-     */
-    private static boolean wholeRiseIsLatest(double rise, double perKill) {
-        return rise - perKill < HIDDEN_SMALLEST_REWARD;
-    }
-
-    /**
-     * Explains the part of a rise before the latest kill with the bonus of the kill before it.
-     * Kills can hide behind another action bar message, such as Hunting XP from a charm, while
-     * the player changes loadout; those kills were worth the old bonus, which the latest kill no
-     * longer shows.
-     *
-     * @param rise    the XP gained since the previous message
-     * @param perKill the reward of the latest kill
-     * @param heard   the kill dings since the previous message
-     * @param most    the most earlier kills allowed
-     * @return the hidden kills, empty if they do not add up to whole mobs
-     */
-    private List<ZealotNestSolver.Mob> explainWithPreviousBonus(double rise, double perKill,
-                                                                int heard, int most) {
-        if (previousLatest == null || previousPlayer == null) return List.of();
-        double hiddenXp = rise - perKill;
-        //The solver expects the rise to end with a kill of the old kind, so one is added on top
-        double asIfOld = hiddenXp + previousPerKill;
-        ZealotNestSolver.Split old = nestSolver.explain(asIfOld, previousLatest, previousPlayer,
-                heard - 1, ZealotNestSolver.Carry.UNKNOWN);
-        //The added kill is not real; what the solver puts before it are the hidden kills
-        List<ZealotNestSolver.Mob> found = new ArrayList<>(old.earlier());
-        //Each hidden kill should have made a ding; one may be missed
-        boolean heardEnough = !found.isEmpty() && found.size() <= heard;
-        boolean allowed = found.size() <= most;
-        if (!heardEnough || !allowed) return List.of();
-        return found;
     }
 
     /**
@@ -1115,56 +907,14 @@ final class ZealotKillEngine {
     }
 
     /**
-     * Returns the fewest coins any Nest kill can pay, so smaller purse gains can be ignored.
-     *
-     * @return the coins of the cheapest mob with no Scavenger and no combo
-     */
-    private int smallestKillCoins() {
-        CoinEngine.Hit bare = new CoinEngine.Hit(0, 0, 0, 0);
-        CoinEngine.Sources sources = stats.coinSources.withPetCoins(0);
-        int smallest = Integer.MAX_VALUE;
-        for (CoinEngine.Mob mob : OTHER_NEST_MOBS) {
-            smallest = Math.min(smallest, CoinEngine.perKill(mob, sources, bare));
-        }
-        return smallest;
-    }
-
-    /**
-     * Notes a purse change, used to check which mob a runic kill was.
-     *
-     * @param now    the current time
-     * @param purse  the purse balance
-     * @param latest the {@code (+N)} shown beside it, or {@code -1}
-     */
-    void onPurse(long now, double purse, int latest) {
-        double previous = lastPurse;
-        lastPurse = purse;
-        if (previous < 0 || purse == previous) {
-            settleRunic(now);
-            return;
-        }
-        if (area != Area.DRAGONS_NEST || !areaAllowed) return;
-        //A few coins from a Talisman of Coins pickup or an Emerald Ring are no kill's payment
-        if (latest >= smallestKillCoins() && purse > previous) {
-            recentPayments.addLast(new Payment(now, latest));
-            while (now - recentPayments.getFirst().time() > RUNIC_MEMORY_PAYMENTS_MS) {
-                recentPayments.removeFirst();
-            }
-        }
-        settleRunic(now);
-    }
-
-    /**
      * Advances the active timer.
      *
      * @param now the current time
      */
     void tick(long now) {
         noteAreaChange(now);
-        Weapon held = new Weapon(stats.scavengerLevel, stats.championCoinLevel, stats.weaponCoins);
-        recentWeapons.put(held, now);
-        recentWeapons.values().removeIf(seen -> now - seen > WEAPON_MEMORY_MS);
         settleRunic(now);
+        countSilentRunic(now);
         if (!isPaused(now) && lastTickMillis != NEVER) {
             activeMillis += Math.min(now - lastTickMillis, 1_000L);
         }
@@ -1172,29 +922,21 @@ final class ZealotKillEngine {
     }
 
     /**
-     * Passes on a health name tag seen near the player. A tag with zero health is a mob that has
-     * just died, which together with the kill ding tells which mob the player killed.
+     * Notes a mob in its death animation, so a kill ding can be paired with it.
      *
-     * @param now      the current time
-     * @param id       the entity number
-     * @param distance how far the mob is from the player
-     * @param text     the tag text without formatting
+     * @param now       the current time
+     * @param id        the entity id
+     * @param distance  how far the mob is from the player
+     * @param mob       what it was, {@code null} if not a mob of the Nest
+     * @param maxHealth its maximum health, {@code 0} if not known
+     * @param special   whether it was a Special Zealot
      */
-    void onNameTag(long now, int id, double distance, String text) {
-        killTags.onTag(now, id, distance, text);
-    }
-
-    /**
-     * Notes a mob that started its death animation, so a kill ding can be paired with its kind
-     * even when its name tag is too far away to have loaded.
-     *
-     * @param now      the current time
-     * @param id       the entity number
-     * @param distance how far the mob is from the player
-     * @param type     the entity type, such as {@code minecraft:enderman}
-     */
-    void onDeath(long now, int id, double distance, String type) {
-        killTags.onDeath(now, id, distance, type);
+    void onDeath(long now, int id, double distance, ZealotNestSolver.Mob mob, double maxHealth, boolean special) {
+        boolean nest = area == Area.DRAGONS_NEST;
+        //Seen from the Nest, a Bruiser is someone else's
+        if (nest && mob == null) return;
+        //Elsewhere the charm message tells of a Special Zealot
+        nestKills.onDeath(now, id, distance, mob, maxHealth, special && nest);
     }
 
     //Records a Special Zealot spawn
@@ -1214,8 +956,7 @@ final class ZealotKillEngine {
         runicKills = 0;
         runicOtherMobs = 0;
         pendingRunic.clear();
-        recentPayments.clear();
-        killTags.reset();
+        nestKills.reset();
         charmedSpecials = 0;
         lastNestRiseMillis = NEVER;
         dings = 0;
@@ -1235,21 +976,20 @@ final class ZealotKillEngine {
     }
 
     /**
-     * Forgets the purse reading after a world change. The Combat XP total belongs to the
+     * Forgets runic mobs still waiting after a world change. The Combat XP total belongs to the
      * profile, so it is kept and kills just before or after the change are not lost.
      */
     void clearBaselines() {
-        dropPendingPayments();
-        lastPurse = -1;
+        pendingRunic.clear();
     }
 
     //Forgets everything about Combat XP, used when the feature is turned off
     void forgetXp() {
         lastXpTotal = -1;
-        nestCarryTotal = -1;
         previousLatest = null;
         previousPlayer = null;
         lastRuneTotal = -1;
+        runicAhead = 0;
         lastRuneProgress = "";
         lastRuneMillis = NEVER;
         lastRuneNoticeMillis = NEVER;
@@ -1303,17 +1043,17 @@ final class ZealotKillEngine {
     }
 
     /**
-     * Returns how many Special Zealots the player killed: in the Nest as told by their tags dying
+     * Returns how many Special Zealots the player killed: in the Nest as told by one dying
      * with a kill ding, elsewhere by the charm message.
      *
      * @return the Special Zealot kills
      */
     int specialKills() {
-        return killTags.specialKills() + charmedSpecials;
+        return nestKills.specialKills() + charmedSpecials;
     }
 
     /**
-     * Notes a charmed Special Zealot, which is the player's kill. In the Nest its tag already tells
+     * Notes a charmed Special Zealot, which is the player's kill. In the Nest its death already tells
      * that, so only charms elsewhere are counted, to count each Special once.
      */
     void onSpecialCharmed() {
@@ -1448,11 +1188,6 @@ final class ZealotKillEngine {
         lines.add("XP kills: " + xpKills + " (unrecognized rewards held: " + ignoredXp + ")");
         lines.add("Total: " + total() + ", kill dings: " + dings);
         lines.add("Runic kills counted: " + runicKills + ", other mobs left out: " + runicOtherMobs);
-        Weapon held = new Weapon(stats.scavengerLevel, 0, stats.weaponCoins);
-        lines.add("Calculated coins at full combo (Scavenger " + stats.scavengerLevel + "): Zealot "
-                + coins(CoinEngine.ZEALOT, held, COMBO_TIERS) + ", Watcher "
-                + coins(CoinEngine.WATCHER, held, COMBO_TIERS) + ", Defender "
-                + coins(CoinEngine.OBSIDIAN_DEFENDER, held, COMBO_TIERS));
         lines.add(String.format(Locale.ROOT, "Exact XP total: %s, last XP/kill %.1f, learned multiplier %.3f",
                 exactTotalSeen, lastXpPerKill, learnedMultiplier));
         String wisdom = (stats.tabWisdom >= 0)

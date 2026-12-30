@@ -9,32 +9,34 @@ import java.util.List;
  * <p>Every reward is {@code base XP x (1 + Combat Wisdom / 100) x Champion x event}, and Endermen
  * (Zealots included) also get the Enderman pet's wisdom. The latest message therefore reveals the
  * player's wisdom, which fixes what each other mob must have given. The earlier part of the rise is
- * then split into whole mobs, using the number of kill dings to choose between equal sums.
+ * then split into whole mobs, using the kill dings and the mobs seen dying to choose between equal sums.
  *
  * <p>A Zealot killed with another pet out (in another loadout, say) is recognized by the reward it
  * gives without the Enderman bonus. The solver remembers that, because other mobs' rewards do not
  * show which pet is out.
  *
- * <p>The running total only shows whole points, but the fraction behind it carries over. Following
- * that fraction decides between sums that otherwise look equally likely, such as one Zealot against
- * two Obsidian Defenders.
- *
  * <p>Ender Dragons and End Stone Protectors are left out. Their large rewards simply fail to add up.
  */
 final class ZealotNestSolver {
 
-    //Mobs that share Dragon's Nest, with their base Combat XP
+    //Mobs that share Dragon's Nest, with their entity type, maximum health and base Combat XP
     enum Mob {
-        ZEALOT("Zealot", 109, true, 0, 0),
-        SEER("Watcher/Seer", 82, false, 0, 1),
-        DEFENDER("Obsidian Defender", 66, false, 0, 4),
-        ENDERMITE_37("Endermite 37", 55, false, 0, ZealotNestSolver.ENDERMITE_COST),
-        ENDERMAN_59("Enderman 59", 88, true, 1, ZealotNestSolver.RARE_COST),
-        ENDERMITE_34("Endermite 34", 51, false, 3, ZealotNestSolver.RARE_COST * 3),
-        ENDERMAN_51("Enderman 51", 76, true, 3, ZealotNestSolver.RARE_COST * 3),
-        ENDERMAN_45("Enderman 45", 67, true, 3, ZealotNestSolver.RARE_COST * 3);
+        ZEALOT("Zealot", "enderman", 13_000, 109, true, 0, 0),
+        SEER("Watcher/Seer", "skeleton", 9_500, 82, false, 0, 1),
+        DEFENDER("Obsidian Defender", "wither_skeleton", 10_000, 66, false, 0, 4),
+        ENDERMITE_37("Endermite 37", "endermite", 2_300, 55, false, 0, ZealotNestSolver.ENDERMITE_COST),
+        ENDERMAN_59("Enderman 59", "enderman", 9_000, 88, true, 1, ZealotNestSolver.RARE_COST),
+        ENDERMITE_34("Endermite 34", "endermite", 2_000, 51, false, 3, ZealotNestSolver.RARE_COST * 3),
+        ENDERMAN_51("Enderman 51", "enderman", 6_000, 76, true, 3, ZealotNestSolver.RARE_COST * 3),
+        ENDERMAN_45("Enderman 45", "enderman", 4_500, 67, true, 3, ZealotNestSolver.RARE_COST * 3);
+
+        private static final String ENDERMAN = "enderman";
+        //What a mob has for a moment before the server says more
+        private static final double UNSET_ENDERMAN_HEALTH = 40;
 
         private final String label;
+        private final String type;
+        private final double health;
         private final double baseXp;
         private final boolean enderman;
         private final int rarity;
@@ -44,18 +46,47 @@ final class ZealotNestSolver {
          * Defines a mob.
          *
          * @param label    the display name
+         * @param type     the entity type
+         * @param health   the maximum health
          * @param baseXp   the base Combat XP
          * @param enderman {@code true} if the Enderman pet bonus applies
          * @param rarity   how reluctant the solver is to read the latest reward as this mob;
          *                 {@code 0} for common ones
          * @param splitCost the penalty for assuming one of these among earlier kills
          */
-        Mob(String label, double baseXp, boolean enderman, int rarity, double splitCost) {
+        Mob(String label, String type, double health, double baseXp, boolean enderman, int rarity,
+            double splitCost) {
             this.label = label;
+            this.type = type;
+            this.health = health;
             this.baseXp = baseXp;
             this.enderman = enderman;
             this.rarity = rarity;
             this.splitCost = splitCost;
+        }
+
+        /**
+         * Tells which mob of the Nest an entity is.
+         *
+         * @param type      the entity type, such as {@code enderman}
+         * @param maxHealth the maximum health the server gave, before the game caps it
+         * @return the mob, or {@code null} if it is none of them, such as a Bruiser or a Voidling
+         */
+        static Mob of(String type, double maxHealth) {
+            //Exact first: with Derpy as mayor some Endermen have the health of another kind
+            for (Mob mob : values()) {
+                if (mob.type.equals(type) && mob.health == maxHealth) return mob;
+            }
+            for (Mob mob : values()) {
+                if (mob.type.equals(type) && ZealotKind.isHealthOf(maxHealth, mob.health)) return mob;
+            }
+            //Endermen come in many kinds, so another health means another mob. The rest take the common one.
+            boolean isOther = type.equals(ENDERMAN) && maxHealth != UNSET_ENDERMAN_HEALTH;
+            if (isOther) return null;
+            for (Mob mob : values()) {
+                if (mob.type.equals(type)) return mob;
+            }
+            return null;
         }
 
         /**
@@ -65,6 +96,11 @@ final class ZealotNestSolver {
          */
         String label() {
             return label;
+        }
+
+        //The base Combat XP
+        double baseXp() {
+            return baseXp;
         }
 
         /**
@@ -104,25 +140,6 @@ final class ZealotNestSolver {
     }
 
     /**
-     * What is known about the hidden fraction of the running total: it lies between the bounds.
-     *
-     * @param low  the lowest possible fraction
-     * @param high the highest possible fraction
-     */
-    record Carry(double low, double high) {
-        static final Carry UNKNOWN = new Carry(0, 1);
-    }
-
-    /**
-     * A solved rise.
-     *
-     * @param earlier the kills before the latest one, empty if there were none or nothing added up
-     * @param carry   the fraction now known
-     */
-    record Split(List<Mob> earlier, Carry carry) {
-    }
-
-    /**
      * One possible earlier kill.
      *
      * @param mob       the mob
@@ -135,8 +152,9 @@ final class ZealotNestSolver {
     }
 
     private static final double WISDOM_TOLERANCE = 0.1;
-    //Slack for the server's own arithmetic when comparing exact rewards with the total
-    private static final double ROUNDING_SLACK = 0.01;
+    //The total only shows whole points, so a sum may be this far off either way, with some slack for the
+    //server's own arithmetic
+    private static final double SUM_TOLERANCE = 1.01;
     private static final int MOST_EARLIER_KILLS = 6;
     private static final double SMALLEST_REWARD = 40;
     private static final int VERY_RARE = 3;
@@ -148,7 +166,7 @@ final class ZealotNestSolver {
     private static final double SWAP_PENALTY = 15;
     private static final double PET_PENALTY = 15;
     private static final double TIER_PENALTY = 6;
-    //Penalties for each mob an explanation lacks that the name tags showed dying, or has beyond them
+    //Penalties for each mob an explanation lacks that was seen dying, or has beyond them
     private static final double HINT_MISSING_PENALTY = 12;
     private static final double HINT_EXTRA_PENALTY = 3;
     private static final double DING_PENALTY = 10;
@@ -165,11 +183,9 @@ final class ZealotNestSolver {
     private double needed;
     //The latest kill; more of a rare mob like it are not unlikely among the earlier kills
     private Mob latestMob;
-    private Carry known = Carry.UNKNOWN;
-    private double bestSum;
     private List<Mob> best;
     private double bestScore;
-    //How many of each mob the name tags showed dying for the rise, or null; see setHint
+    //How many of each mob the player was seen killing during the rise, or null; see setHint
     private int[] hint;
     //The kill before the latest and its player values, or null; see setPrevious
     private Latest previous;
@@ -182,7 +198,7 @@ final class ZealotNestSolver {
     }
 
     /**
-     * Sets what the name tags showed dying for the next rise. An explanation that agrees with it is
+     * Sets which mobs the player was seen killing for the next rise. An explanation that agrees with it is
      * preferred. The counts are indexed by mob ordinal, and are only used if at least one mob was
      * seen.
      *
@@ -220,7 +236,7 @@ final class ZealotNestSolver {
     /**
      * Identifies the mob behind a reward, leaving one mob out. This is for a reward that fits two
      * mobs, such as a Zealot without the pet and an Enderman with it, when something else, like the
-     * coins paid, shows the first guess is wrong.
+     * mob seen dying, shows the first guess is wrong.
      *
      * @param reward   the reward shown
      * @param player   the player values
@@ -297,50 +313,16 @@ final class ZealotNestSolver {
      * @param player   the player values
      * @param expected how many earlier kills the dings suggest, only a hint because other players'
      *                 kills can ding too
-     * @param carry    what is known about the fraction before the rise
-     * @return the earlier kills and the fraction afterwards
+     * @return the earlier kills, empty if there were none or nothing adds up
      */
-    Split explain(double rise, Latest latest, Player player, int expected, Carry carry) {
+    List<Mob> explain(double rise, Latest latest, Player player, int expected) {
         latestMob = latest.mob();
         double latestReward = reward(latest.mob(), latest.wisdom(), latest.champion(),
                 latest.pet(), player);
-        //The earlier kills plus the old fraction must account for the rest of the rise
         needed = rise - latestReward;
-        if (needed < SMALLEST_REWARD) {
-            Carry next = narrow(carry, needed);
-            return new Split(new ArrayList<>(), next);
-        }
-        buildOptions(latest, player);
-        List<Mob> found = solve(expected, carry);
-        double foundScore = bestScore;
-        double foundSum = bestSum;
-        Carry used = carry;
-        //The remembered fraction is wrong after an earlier misreading, and would then force an
-        //unlikely sum. It only settles choices between equally likely ones.
-        if (!carry.equals(Carry.UNKNOWN)) {
-            List<Mob> free = solve(expected, Carry.UNKNOWN);
-            boolean likelier = bestScore < foundScore;
-            if (likelier) {
-                found = free;
-                foundSum = bestSum;
-                used = Carry.UNKNOWN;
-            }
-        }
-        if (found.isEmpty()) return new Split(found, Carry.UNKNOWN);
-        Carry next = narrow(used, needed - foundSum);
-        return new Split(found, next);
-    }
-
-    /**
-     * Searches for the best set of earlier kills.
-     *
-     * @param expected how many earlier kills the dings suggest
-     * @param carry    what is known about the fraction before the rise
-     * @return the kills, empty if nothing adds up
-     */
-    private List<Mob> solve(int expected, Carry carry) {
-        known = carry;
         best = new ArrayList<>();
+        if (needed < SMALLEST_REWARD) return best;
+        buildOptions(latest, player);
         bestScore = Double.MAX_VALUE;
         int wanted = Math.max(1, Math.min(expected, MOST_EARLIER_KILLS));
         for (int count = 1; count <= MOST_EARLIER_KILLS; count++) {
@@ -350,23 +332,6 @@ final class ZealotNestSolver {
             search(0, 0, count, 0, countScore);
         }
         return best;
-    }
-
-    /**
-     * Updates the fraction once the XP of a rise is accounted for. The old fraction must lie within
-     * one point above what is left over.
-     *
-     * @param before   the fraction known before the rise
-     * @param leftOver the rise minus the exact XP of its kills
-     * @return the fraction afterwards, unknown if the two cannot both be right
-     */
-    private static Carry narrow(Carry before, double leftOver) {
-        double low = Math.max(before.low(), leftOver - ROUNDING_SLACK);
-        double high = Math.min(before.high(), leftOver + 1 + ROUNDING_SLACK);
-        if (high <= low) return Carry.UNKNOWN;
-        double newLow = Math.max(0, low - leftOver);
-        double newHigh = Math.min(1, high - leftOver);
-        return new Carry(newLow, newHigh);
     }
 
     /**
@@ -447,7 +412,7 @@ final class ZealotNestSolver {
     }
 
     /**
-     * Rates how far an explanation is from the mobs the name tags showed dying.
+     * Rates how far an explanation is from the mobs the player was seen killing.
      *
      * @param earlier the earlier kills of the explanation; the latest kill is added
      * @return the penalty, {@code 0} without a hint
@@ -459,7 +424,7 @@ final class ZealotNestSolver {
         for (Mob mob : earlier) counts[mob.ordinal()]++;
         double penalty = 0;
         for (int index = 0; index < counts.length; index++) {
-            //The tags can miss a kill, so a mob they did not show costs less than one they did
+            //A kill can go unseen, so a mob that was not seen dying costs less than a missing one
             int missing = Math.max(0, hint[index] - counts[index]);
             int extra = Math.max(0, counts[index] - hint[index]);
             penalty += missing * HINT_MISSING_PENALTY + extra * HINT_EXTRA_PENALTY;
@@ -479,10 +444,7 @@ final class ZealotNestSolver {
     private void search(int from, int depth, int count, double sum, double score) {
         if (score >= bestScore) return;
         if (depth == count) {
-            double leftOver = needed - sum;
-            double low = Math.max(known.low(), leftOver - ROUNDING_SLACK);
-            double high = Math.min(known.high(), leftOver + 1 + ROUNDING_SLACK);
-            if (high <= low) return;
+            if (Math.abs(needed - sum) >= SUM_TOLERANCE) return;
             List<Mob> mobs = new ArrayList<>();
             for (int index = 0; index < count; index++) {
                 Option option = options.get(chosen[index]);
@@ -491,7 +453,6 @@ final class ZealotNestSolver {
             double total = score + hintPenalty(mobs);
             if (total >= bestScore) return;
             bestScore = total;
-            bestSum = sum;
             best = mobs;
             return;
         }
@@ -501,9 +462,8 @@ final class ZealotNestSolver {
             Option option = options.get(index);
             double reward = option.reward();
             //Later options are smaller, so once even this size is too little, stop
-            if (sum + reward * left < needed - known.high() - ROUNDING_SLACK) return;
-            double most = needed - known.low() + 1 + ROUNDING_SLACK;
-            if (sum + reward + smallest * (left - 1) > most) continue;
+            if (sum + reward * left < needed - SUM_TOLERANCE) return;
+            if (sum + reward + smallest * (left - 1) > needed + SUM_TOLERANCE) continue;
             boolean sameRare = option.mob() == latestMob && option.mob().rarity >= 1;
             double splitCost = sameRare ? 0 : option.mob().splitCost;
             double penalty = splitCost + option.swapped() * SWAP_PENALTY
