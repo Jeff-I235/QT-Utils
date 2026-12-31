@@ -3,6 +3,7 @@ package com.qtutils.client.mixin;
 import com.qtutils.client.QTUtilsClient;
 import com.qtutils.client.features.chat.ChatHistoryHooks;
 import com.qtutils.client.features.util.ServerClock;
+import com.qtutils.client.features.util.ServerPing;
 import com.qtutils.client.features.util.TpsMeter;
 import com.qtutils.client.features.warp.WarpCooldownFeature;
 import com.qtutils.client.features.warp.WarpHooks;
@@ -13,8 +14,10 @@ import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundStartConfigurationPacket;
+import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -69,6 +72,17 @@ public class ClientPacketListenerMixin {
     @Inject(method = "handleConfigurationStart", at = @At("HEAD"))
     private void qtutils$onConfigurationStart(ClientboundStartConfigurationPacket packet, CallbackInfo ci) {
         ChatHistoryHooks.reconfigurationStarted();
+    }
+
+    /**
+     * Tells the shared ping about each answer to a ping request, whoever asked.
+     *
+     * @param packet the answer
+     * @param ci     the SpongePowered Mixin callback info
+     */
+    @Inject(method = "handlePongResponse", at = @At("TAIL"))
+    private void qtutils$onPong(ClientboundPongResponsePacket packet, CallbackInfo ci) {
+        ServerPing.shared().onPong(packet.time(), Util.getMillis());
     }
 
     /**

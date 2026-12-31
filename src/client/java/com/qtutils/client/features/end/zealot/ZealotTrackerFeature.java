@@ -16,8 +16,6 @@ import com.qtutils.client.featuremanager.settings.BooleanSetting;
 import com.qtutils.client.featuremanager.settings.HeadingSetting;
 import com.qtutils.client.featuremanager.settings.IntSetting;
 import com.qtutils.client.data.ChatObserver;
-import com.qtutils.client.features.util.ItemReader;
-import com.qtutils.client.features.util.ItemSnapshot;
 import com.qtutils.client.features.util.MenuWatcher;
 import com.qtutils.client.hud.HudText;
 import com.qtutils.client.hud.HudWidget;
@@ -79,9 +77,6 @@ public class ZealotTrackerFeature extends Feature {
     private static final long TAB_READ_INTERVAL_MS = 1_000L;
     private static final String TAB_AREA_PREFIX = "Area:";
     private static final String AREA_THE_END = "The End";
-    private static final Pattern PURSE_PATTERN =
-            Pattern.compile("(?:Purse|Piggy):\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)");
-    private static final Pattern PURSE_GAIN_PATTERN = Pattern.compile("\\(\\+([0-9][0-9,]{0,8})");
     //Time in an End area before tips about missing values start, so menus and the tab list load
     private static final long PROMPT_SETTLE_MS = 10_000L;
     //Least time between two tips, so they never arrive as a wall of text
@@ -99,13 +94,13 @@ public class ZealotTrackerFeature extends Feature {
     private final ZealotKillEngine engine = new ZealotKillEngine();
     private final ZealotRecorder recorder = new ZealotRecorder();
     private final ZealotWorldRecorder worldRecorder = new ZealotWorldRecorder();
-    private final CoinSources coinSources = new CoinSources();
+    private final PetBonuses pets = new PetBonuses();
     private final EventXpWatcher eventXp = new EventXpWatcher();
     //The sidebar, tab list and entities handed over this tick
     private Sidebar sidebar;
     private TabList tabList;
     private Iterable<Entity> nearby;
-    private final CoinStore coinStore = new CoinStore();
+    private final PetStore petStore = new PetStore();
     private final SessionStore sessionStore = new SessionStore();
     private final MenuWatcher menus = new MenuWatcher();
     private final BestiaryCheckpoint bestiary = new BestiaryCheckpoint();
@@ -116,11 +111,8 @@ public class ZealotTrackerFeature extends Feature {
     private ClientLevel lastLevel;
     private ZealotKillEngine.Area lastSeenArea = ZealotKillEngine.Area.NONE;
     private long lastSeenAreaMillis = NEVER;
-    private int scavengerLevel;
-    private int championLevel;
     private int xpEnchantLevel;
     private String recordedEnchants = "";
-    private double recordedPurse = -1;
     private String recordedHeld = "";
     private String recordedWisdom = "";
     private String recordedMenu = "";
@@ -128,8 +120,6 @@ public class ZealotTrackerFeature extends Feature {
     private final PityCheck pityCheck = new PityCheck();
     private int specialsAtPity;
     private int specialKillsAtPity;
-    private int weaponCoins;
-    private long lastArmorReadMillis = NEVER;
     private double tabWisdom = -1;
     private long lastTabReadMillis = NEVER;
     //What the tab list's "Area:" line last said: in The End, elsewhere, or not shown
@@ -175,16 +165,15 @@ public class ZealotTrackerFeature extends Feature {
 
         bestiaryScreen.register(guard());
         promptGuide.register(guard());
-        coinStore.load(coinSources);
+        petStore.load(pets);
         sessionStore.load(engine);
         readChat(new ChatRecorder(recorder));
         readChat(new ZealotChatObserver(engine));
-        readChat(coinSources);
+        readChat(pets);
         //Hypixel only says it on joining SkyBlock, so it is read even while the tracker is off
         GameData.shared().chat().observe((text, now, hidden) -> guard().run(() -> eventXp.onChat(text, now, hidden)));
         GameData.shared().chat().observeHidden((text, now, hidden) -> guard().run(() -> eventXp.onChat(text, now, hidden)));
-        menus.add(coinSources);
-        menus.add(new CoinMenuRecorder(recorder));
+        menus.add(pets);
         Recorder.shared().addListener(new Recorder.Listener() {
             @Override
             public void sourceStarted(RecordSource source, long now) {
@@ -267,16 +256,13 @@ public class ZealotTrackerFeature extends Feature {
     //Writes the opening lines when the replay lines are switched into a recording
     private void startRecordedRun(long now) {
         worldRecorder.reset();
-        recordedPurse = -1;
         recordedHeld = "";
         recordedWisdom = "";
         recordedEnchants = "";
         recordedMenu = "";
         recordedTabLines.clear();
         bestiary.reset();
-        for (String line : coinSources.describe()) {
-            recorder.log(now, "COINDATA", line);
-        }
+        recorder.log(now, "PETS", pets.describe());
         if (!isEnabled()) {
             QtChat.info("Zealot replay lines need the Zealot Tracker on.");
             return;
@@ -321,7 +307,7 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Polls the area, held item, tab list and purse.
+     * Polls the area, held item and tab list.
      *
      * @param client the client
      */
@@ -334,7 +320,7 @@ public class ZealotTrackerFeature extends Feature {
             engine.clearBaselines();
             engine.startLobby();
             worldRecorder.reset();
-            coinStore.flush(coinSources);
+            petStore.flush(pets);
             lastLevel = level;
             lastSeenAreaMillis = NEVER;
             lastTabReadMillis = NEVER;
@@ -352,15 +338,13 @@ public class ZealotTrackerFeature extends Feature {
         updateHeld(player, now);
         updateTabWisdom(now);
         applyContext(now);
-        if (effectiveArea(now) == ZealotKillEngine.Area.DRAGONS_NEST) {
-            NestTagScanner.scan(nearby, player, engine, now);
+        if (inTheEnd(now)) {
+            NestDeathScanner.scan(nearby, player, engine, now);
         }
-        readPurse(sidebarLines, now);
         engine.tick(now);
         readBestiary(client, now);
         menus.poll(client, now);
-        readArmor(player, now);
-        coinStore.tick(coinSources, now);
+        petStore.tick(pets, now);
         sessionStore.tick(engine, now);
         if (recorder.isRecording()) worldRecorder.capture(nearby, level, player, recorder, now);
         promptForMissingValues(now);
@@ -431,8 +415,6 @@ public class ZealotTrackerFeature extends Feature {
             if (!tabWidget && QtChat.dismissedPrompts().contains(missing.id())) continue;
             //The widgets only show on the tab list in The End
             if (tabWidget && !inTheEnd(now)) continue;
-            //While recording, the checkpoint's own Bestiary outlines take over
-            if (missing.id().equals(GuideSteps.BESTIARY) && recorder.isRecording()) continue;
             targets.add(missing.id());
         }
         return targets;
@@ -452,25 +434,10 @@ public class ZealotTrackerFeature extends Feature {
                             + " turn on Combat Wisdom.",
                     "Open /tablist", "/tablist", "Open the tab list widget settings"));
         }
-        if (!coinSources.knowsBestiary()) {
-            missing.add(new MissingValue(GuideSteps.BESTIARY,
-                    "The Zealot Tracker needs your Bestiary coin bonus. Open The End page once.",
-                    "Open /be", "/be", "Open the Bestiary"));
-        }
-        if (!coinSources.knowsPets()) {
+        if (!pets.isComplete()) {
             missing.add(new MissingValue(GuideSteps.PETS,
                     "The Zealot Tracker needs to see your pets once to know their bonuses. Flip through every page.",
                     "Open /pets", "/pets", "Open your Pets menu"));
-        }
-        if (!coinSources.knowsAccessories()) {
-            missing.add(new MissingValue(GuideSteps.ACCESSORIES,
-                    "The Zealot Tracker looks for a Scavenger accessory. Flip through every Accessory Bag page once.",
-                    "Open /ab", "/ab", "Open your Accessory Bag"));
-        }
-        if (!coinSources.knowsMidas()) {
-            missing.add(new MissingValue(GuideSteps.MIDAS,
-                    "If you have the Midas Touch attribute, open your Attribute Menu once.",
-                    "Open /attributes", "/attributes", "Open the Attribute Menu"));
         }
         if (pityCorrect.getValue() && pityWidget.isMissing()) {
             missing.add(new MissingValue(GuideSteps.PITY_WIDGET,
@@ -483,25 +450,12 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Saves the kill counts and coin data when the game closes, so the session carries on next time.
+     * Saves the kill counts and pet bonuses when the game closes, so the session carries on next time.
      */
     @Override
     public void onShutdown() {
         sessionStore.flush(engine);
-        coinStore.flush(coinSources);
-    }
-
-    /**
-     * Reads the worn armor about once a second.
-     *
-     * @param player the player
-     * @param now    the current time
-     */
-    private void readArmor(LocalPlayer player, long now) {
-        if (now - lastArmorReadMillis < TAB_READ_INTERVAL_MS) return;
-        lastArmorReadMillis = now;
-        List<ItemSnapshot> pieces = ItemReader.wornArmor(player);
-        coinSources.readArmor(pieces);
+        petStore.flush(pets);
     }
 
     /**
@@ -725,7 +679,7 @@ public class ZealotTrackerFeature extends Feature {
     }
 
     /**
-     * Tracks the held item and reads the Scavenger, Champion and Toxophilite levels of any
+     * Tracks the held item and reads the Champion and Toxophilite levels of any
      * enchanted item. The Combat XP bonus is kept from the last weapon that had Champion or
      * Toxophilite.
      *
@@ -740,17 +694,13 @@ public class ZealotTrackerFeature extends Feature {
             recorder.log(now, "HELD", name);
         }
         CompoundTag data = readCustomData(held);
-        String itemId = (data == null) ? "" : data.getStringOr("id", "");
-        boolean raider = itemId.toUpperCase(Locale.ROOT).contains("RAIDER");
-        weaponCoins = raider ? CoinEngine.RAIDER_COINS : 0;
         if (data == null || !data.contains("enchantments")) return;
         CompoundTag enchantments = data.getCompoundOrEmpty("enchantments");
-        scavengerLevel = enchantments.getIntOr("scavenger", 0);
-        championLevel = enchantments.getIntOr("champion", 0);
+        int championLevel = enchantments.getIntOr("champion", 0);
         int toxophiliteLevel = enchantments.getIntOr("toxophilite", 0);
         int bonusLevel = Math.max(championLevel, toxophiliteLevel);
         if (bonusLevel > 0) xpEnchantLevel = bonusLevel;
-        String summary = "scavenger=" + scavengerLevel + " champion=" + championLevel
+        String summary = "champion=" + championLevel
                 + " toxophilite=" + toxophiliteLevel;
         if (recorder.isRecording() && !summary.equals(recordedEnchants)) {
             recordedEnchants = summary;
@@ -844,54 +794,14 @@ public class ZealotTrackerFeature extends Feature {
      */
     private void applyContext(long now) {
         ZealotKillEngine.Stats stats = new ZealotKillEngine.Stats();
-        stats.petWisdom = coinSources.endermanPetWisdom();
-        stats.comboWisdomPerTier = coinSources.comboWisdomPerTier();
+        stats.petWisdom = pets.endermanWisdom();
+        stats.comboWisdomPerTier = pets.comboWisdom();
         stats.eventXpPercent = eventPercent.getValue();
         stats.tabWisdom = tabWisdom;
         stats.xpEnchantLevel = xpEnchantLevel;
-        stats.scavengerLevel = scavengerLevel;
-        stats.championCoinLevel = championLevel;
-        stats.weaponCoins = weaponCoins;
-        stats.coinSources = coinSources.sources();
-        stats.alternatePetCoins = coinSources.possiblePetCoins();
 
         //Kills count anywhere in The End; Only in End Areas just hides the HUD elsewhere
         engine.configure(stats, effectiveArea(now), inTheEnd(now));
-    }
-
-    /**
-     * Reads the purse from the sidebar.
-     *
-     * @param sidebar the sidebar rows
-     * @param now     the current time
-     */
-    private void readPurse(List<String> sidebar, long now) {
-        for (String line : sidebar) {
-            Matcher matcher = PURSE_PATTERN.matcher(line);
-            if (!matcher.find()) continue;
-            String digits = matcher.group(1).replace(",", "");
-            double purse = Double.parseDouble(digits);
-            if (recorder.isRecording() && purse != recordedPurse) {
-                recordedPurse = purse;
-                recorder.log(now, "PURSE", line);
-            }
-            int latestGain = readPurseGain(line);
-            engine.onPurse(now, purse, latestGain);
-            return;
-        }
-    }
-
-    /**
-     * Reads the {@code (+N)} the sidebar shows beside the purse after gaining coins.
-     *
-     * @param line the purse row
-     * @return the coins of the latest gain, or {@code -1} if none is shown
-     */
-    private static int readPurseGain(String line) {
-        Matcher matcher = PURSE_GAIN_PATTERN.matcher(line);
-        if (!matcher.find()) return -1;
-        String digits = matcher.group(1).replace(",", "");
-        return Integer.parseInt(digits);
     }
 
     /**

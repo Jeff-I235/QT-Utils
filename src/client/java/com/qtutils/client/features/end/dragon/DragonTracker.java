@@ -5,23 +5,27 @@ import java.util.regex.Pattern;
 
 /**
  * Follows one lobby's dragon from chat: the Summoning Eyes placed, how many were yours, when the
- * eighth goes in, and which dragon spawned. No game code.
+ * eighth goes in, which dragon spawned, when it dies and when the egg is back. No game code.
  */
 public final class DragonTracker {
 
     /**
      * What a chat line meant.
      */
-    public enum Event { NONE, EYE, ALL_EYES, SPAWNED }
+    public enum Event { NONE, EYE, ALL_EYES, SPAWNED, DIED, EGG }
 
     //Server ticks from the eighth eye to the spawn; 13 fights logged took 9.5 to 10.5 seconds
     public static final long SPAWN_TICKS = 200;
+    //Server ticks from a death to the egg; 570 of 657 waits logged took 60 or 61 seconds, none less than 59
+    public static final long EGG_TICKS = 1200;
 
     private static final Pattern FORMATTING = Pattern.compile("\u00A7.");
     private static final Pattern EYE = Pattern.compile(
             "^\u262C (\\S+) placed a (?:powerful )?Summoning Eye!(?: Brace yourselves!)? \\((\\d)/8\\)$");
     private static final Pattern SPAWN = Pattern.compile("^\u262C The (\\w+) Dragon has spawned!$");
     private static final Pattern RECOVERED = Pattern.compile("^(?:\u262C )?You recovered a Summoning Eye!$");
+    private static final Pattern DIED = Pattern.compile("^\\w+ DRAGON DOWN!$");
+    private static final Pattern EGG = Pattern.compile("^\u262C The Dragon Egg has spawned!$");
     private static final String YOU = "You";
 
     private int placed;
@@ -50,6 +54,8 @@ public final class DragonTracker {
             yours = Math.max(0, yours - 1);
             return Event.NONE;
         }
+        if (DIED.matcher(plain).matches()) return Event.DIED;
+        if (EGG.matcher(plain).matches()) return Event.EGG;
         Matcher spawn = SPAWN.matcher(plain);
         if (spawn.matches()) {
             DragonType spawned = DragonType.fromName(spawn.group(1));
